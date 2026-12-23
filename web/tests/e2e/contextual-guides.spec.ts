@@ -648,11 +648,35 @@ for (const available of [true, false]) {
     await expect(
       page.getByRole('tab', { name: 'Run logs', exact: true }),
     ).toHaveAttribute('data-state', 'active');
-    await guide.getByRole('button', { name: 'Previous', exact: true }).click();
-    await expect(
-      page.getByRole('tab', { name: 'Configure & debug', exact: true }),
-    ).toHaveAttribute('data-state', 'active');
-    await guide.getByRole('button', { name: 'Next', exact: true }).click();
+    // Each tab switch remounts the target and can temporarily unmount the tour.
+    // Wait for the actual step as well as its tab before clicking its controls.
+    for (let round = 0; round < 2; round += 1) {
+      await guide
+        .getByRole('button', { name: 'Previous', exact: true })
+        .click();
+      await expect(guide).toHaveAttribute(
+        'data-active-step',
+        available ? 'debug' : 'select',
+      );
+      await expect(
+        guide.getByRole('heading', {
+          name: available
+            ? 'Test plugin event handling'
+            : 'Choose a plugin Runner',
+        }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('tab', { name: 'Configure & debug', exact: true }),
+      ).toHaveAttribute('data-state', 'active');
+      await guide.getByRole('button', { name: 'Next', exact: true }).click();
+      await expect(guide).toHaveAttribute('data-active-step', 'logs');
+      await expect(
+        guide.getByRole('heading', { name: 'Review execution results' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('tab', { name: 'Run logs', exact: true }),
+      ).toHaveAttribute('data-state', 'active');
+    }
     if (available) {
       await guide.getByRole('button', { name: 'Next', exact: true }).click();
       await expect(
