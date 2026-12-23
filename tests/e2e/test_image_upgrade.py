@@ -126,6 +126,10 @@ def image_instance(tmp_path):
             'SPACE__DISABLE_MODELS_SERVICE=true',
             '-e',
             'LANGBOT_PLUGIN_FILE_STORAGE_DIR=/app/data/plugin-runtime',
+            # Fresh-template acceptance must keep the actual default file but
+            # supply the private network broker through the supported runtime override.
+            '-e',
+            'LANGBOT_KAFKA_BOOTSTRAP_SERVERS=langbot_test_kafka:9092',
             image,
         )
         containers.append((name, phase))

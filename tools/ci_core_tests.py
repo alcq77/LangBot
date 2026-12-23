@@ -234,7 +234,8 @@ def build_plan(*, now=None):
         'test': unit,
         'sqlalchemy-compat': flags['compatibility'] or flags['persistence'],
         'integration': unit and integration == FULL[1],
-        'api-contracts': unit and os.environ.get('GITHUB_EVENT_NAME') == 'pull_request',
+        'api-contracts': unit
+        and (os.environ.get('GITHUB_EVENT_NAME') == 'pull_request' or os.environ.get('ISOLATED_VALIDATION') == 'true'),
         'postgres-contracts': heartbeat or flags['persistence'] or flags['permissions'] or flags['compatibility'],
         'scheduled-tasks-contracts': scheduled_tasks,
         'e2e': full_e2e or flags['frontend'],

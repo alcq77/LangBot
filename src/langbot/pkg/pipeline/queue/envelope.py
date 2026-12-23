@@ -37,7 +37,7 @@ class QueuePrincipal(BaseModel):
 class QueueScope(BaseModel):
     model_config = ConfigDict(extra='forbid', frozen=True, strict=True)
     instance_uuid: str = Field(min_length=1, max_length=255)
-    workspace_uuid: str = Field(min_length=1, max_length=255)
+    workspace_uuid: str = Field(min_length=1, max_length=36)
     placement_generation: int = Field(gt=0)
     bot_uuid: str = Field(min_length=1, max_length=255)
     query_uuid: str = Field(min_length=1, max_length=255)

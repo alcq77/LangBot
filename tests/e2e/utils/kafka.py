@@ -56,7 +56,16 @@ async def _create_topics() -> None:
     await admin.start()
     try:
         existing = set(await admin.list_topics())
-        missing = [NewTopic(topic, 3, 1) for topic in names if topic not in existing]
+        # Load gates use the same partition topology as deployment; small
+        # isolated functional fixtures retain three partitions by default.
+        partitions = int(os.getenv('LANGBOT_TEST_KAFKA_PARTITIONS', '3'))
+        if not 1 <= partitions <= 32:
+            raise ValueError('Invalid disposable Kafka partition count')
+        missing = [
+            NewTopic(topic, min(4, partitions) if topic == names[2] else partitions, 1)
+            for topic in names
+            if topic not in existing
+        ]
         if missing:
             await admin.create_topics(missing)
         async with asyncio.timeout(30):

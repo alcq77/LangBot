@@ -45,6 +45,10 @@ async def test_real_postgres_migration_rls_and_atomic_claim():
     migration = importlib.import_module('langbot.pkg.persistence.alembic.versions.0080_pipeline_deliveries')
     routing_migration = importlib.import_module('langbot.pkg.persistence.alembic.versions.0081_pipeline_route_receipts')
 
+    identity_migration = importlib.import_module(
+        'langbot.pkg.persistence.alembic.versions.0083_pipeline_receipt_identity_width'
+    )
+
     def migrate(connection, fn):
         with Operations.context(MigrationContext.configure(connection)):
             fn()
@@ -53,6 +57,7 @@ async def test_real_postgres_migration_rls_and_atomic_claim():
         async with admin.begin() as conn:
             await conn.run_sync(migrate, migration.upgrade)
             await conn.run_sync(migrate, routing_migration.upgrade)
+            await conn.run_sync(migrate, identity_migration.upgrade)
             await conn.execute(
                 sa.text('GRANT SELECT, INSERT, UPDATE ON pipeline_deliveries, pipeline_route_receipts TO queue_runtime')
             )
@@ -142,6 +147,28 @@ async def test_real_postgres_migration_rls_and_atomic_claim():
                     )
                 )
             assert getattr(error.value.orig, 'sqlstate', None) == '42501'
+        # Core creates prefixed instance and debug identifiers, not bare UUIDs.
+        long_scope = a.scope.model_copy(
+            update={
+                'instance_uuid': 'instance_12345678-1234-1234-1234-123456789abc',
+                'query_uuid': 'debug:11111111-1111-1111-1111-111111111111:22222222-2222-2222-2222-222222222222',
+            }
+        )
+        long_event = {**a.event}
+        if long_event.get('instance_uuid') is not None:
+            long_event['instance_uuid'] = long_scope.instance_uuid
+        long = QueueEnvelope.model_validate({**a.model_dump(), 'event': long_event, 'scope': long_scope.model_dump()})
+        long_delivery = await ledger.claim(long)
+        assert long_delivery.acquired
+        await ledger.finish(long, long_delivery.owner, DeliveryStatus.SUCCEEDED)
+        assert (await ledger.claim(long)).status is DeliveryStatus.SUCCEEDED
+        long_route = await routes.claim(long)
+        assert long_route.acquired
+        await routes.finish(long, long_route.owner, RouteStatus.FORWARD)
+        assert (await routes.claim(long)).status is RouteStatus.FORWARD
+        async with admin.begin() as conn:
+            with pytest.raises(RuntimeError, match='extended receipt identifiers'):
+                await conn.run_sync(migrate, identity_migration.downgrade)
         async with admin.begin() as conn:
             with pytest.raises(RuntimeError, match='Export and remove'):
                 await conn.run_sync(migrate, migration.downgrade)

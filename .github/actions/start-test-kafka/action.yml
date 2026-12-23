@@ -31,9 +31,25 @@ runs:
           sleep 1
         done
         if [[ "$ready" != true ]]; then docker logs langbot-ci-kafka; exit 1; fi
-        for topic in langbot.pipeline.v1 langbot.pipeline.v1.admission langbot.pipeline.dlq.v1; do
-          topics --create --if-not-exists --topic "$topic" --partitions 3 --replication-factor 1
+        for topic in langbot.pipeline.v1 langbot.pipeline.v1.admission; do
+          topics --create --if-not-exists --topic "$topic" --partitions 16 --replication-factor 1
         done
+        topics --create --if-not-exists --topic langbot.pipeline.dlq.v1 --partitions 4 --replication-factor 1
+        # Listing topics proves metadata availability but not group-coordinator
+        # readiness. Warm a separate test group and require a real consumed record
+        # before exposing this disposable broker to Core processes.
+        topics --create --if-not-exists --topic langbot.ci.readiness --partitions 1 --replication-factor 1
+        printf 'ready\n' | docker exec -i langbot-ci-kafka /opt/kafka/bin/kafka-console-producer.sh \
+          --bootstrap-server 127.0.0.1:19092 --topic langbot.ci.readiness
+        ready=false
+        for i in $(seq 1 3); do
+          if docker exec langbot-ci-kafka /opt/kafka/bin/kafka-console-consumer.sh \
+              --bootstrap-server 127.0.0.1:19092 --topic langbot.ci.readiness \
+              --group "langbot.ci.readiness.$i" --from-beginning --max-messages 1 --timeout-ms 15000; then
+            ready=true; break
+          fi
+        done
+        if [[ "$ready" != true ]]; then docker logs langbot-ci-kafka; exit 1; fi
         {
           echo 'LANGBOT_KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:19092'
           echo 'LANGBOT_TEST_KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:19092'

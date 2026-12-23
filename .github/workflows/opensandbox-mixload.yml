@@ -26,6 +26,8 @@ jobs:
       SPACE__DISABLE_TELEMETRY: 'true'
       ANONYMIZED_TELEMETRY: 'False'
       LITELLM_LOCAL_MODEL_COST_MAP: 'True'
+      # Match Docker and Kubernetes deployment queue capacity; do not change the measured delivery floor.
+      LANGBOT_TEST_KAFKA_PARTITIONS: '16'
       LANGBOT_OPENSANDBOX_URL: http://127.0.0.1:18089
       LANGBOT_OPENSANDBOX_IMAGE: python:3.12-slim-trixie
       LANGBOT_OPENSANDBOX_EGRESS_MODE: dns+nft

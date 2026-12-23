@@ -170,6 +170,24 @@ def host_environment(private, wheelhouse):
     loopback = '127.0.0.1,localhost,::1'
     keep = ('PATH', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TZ')
     env = {name: os.environ[name] for name in keep if name in os.environ}
+    # Preserve only the explicitly opted-in disposable loopback Kafka broker.
+    # Do not inherit arbitrary production Kafka settings or credentials.
+    if os.environ.get('LANGBOT_TEST_KAFKA_ISOLATE') == '1':
+        address = os.environ.get('LANGBOT_TEST_KAFKA_BOOTSTRAP_SERVERS', '')
+        host, separator, port = address.rpartition(':')
+        if (
+            not separator
+            or host not in ('127.0.0.1', 'localhost')
+            or not port.isdigit()
+            or not 1 <= int(port) <= 65535
+            or os.environ.get('LANGBOT_KAFKA_BOOTSTRAP_SERVERS') != address
+        ):
+            raise ValueError('Host test Kafka isolation requires a disposable loopback broker')
+        env.update(
+            LANGBOT_TEST_KAFKA_ISOLATE='1',
+            LANGBOT_TEST_KAFKA_BOOTSTRAP_SERVERS=address,
+            LANGBOT_KAFKA_BOOTSTRAP_SERVERS=address,
+        )
     env.update(
         HOME=str(home),
         TMPDIR=str(scratch),

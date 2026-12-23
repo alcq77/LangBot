@@ -19,6 +19,9 @@ runs:
     - name: Install locked dependencies
       shell: bash
       run: uv sync --dev --frozen
+    - name: Start disposable Kafka when not already configured
+      if: env.LANGBOT_TEST_KAFKA_ISOLATE != '1'
+      uses: ./.github/actions/start-test-kafka
     - uses: ./.github/actions/build-lbctl
       id: lbctl
     - name: Prepare sandbox image

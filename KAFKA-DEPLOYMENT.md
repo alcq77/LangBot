@@ -17,7 +17,7 @@ bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists -
 bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic langbot.pipeline.dlq.v1 --partitions 4 --replication-factor 1
 ```
 
-完成主题准备后，按正常流程执行 `uv sync --locked` 和 `uv run main.py`。迁移 0080、0081 必须成功，分别创建执行账本与路由收据。保留 Kafka 数据目录以及应用数据库的持久化备份。
+完成主题准备后，按正常流程执行 `uv sync --locked` 和 `uv run main.py`。迁移 0080、0081 必须成功，分别创建执行账本与路由收据；迁移 0083 将实例和请求标识字段扩展到 255 字符以兼容已有 `instance_` 和 `debug:` 前缀标识，保留 workspace 标识及 RLS 隔离。备份 Kafka 数据目录以及应用数据库。降级至旧字段长度前，必须检查并导出超长历史收据，迁移会拒绝有损降级。
 
 ## 配置
 

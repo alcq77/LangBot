@@ -93,6 +93,13 @@ class CoverageWorkflowTests(unittest.TestCase):
             JOBS['plan']['outputs']['primary_python'], '${{ fromJSON(steps.plan.outputs.python_versions)[0] }}'
         )
 
+    def test_isolated_branch_validation_keeps_fixed_api_contracts_selected(self):
+        flags = ('CORE', 'CORE_FULL', 'SDK', 'COMPATIBILITY', 'PERSISTENCE', 'PERMISSIONS', 'BOX', 'FRONTEND')
+        env = {**dict.fromkeys(flags, 'true'), 'CHANGED_PATHS': '[]', 'GITHUB_EVENT_NAME': 'push'}
+        for isolated in ('true', 'false'):
+            with patch.dict(os.environ, {**env, 'ISOLATED_VALIDATION': isolated}):
+                self.assertEqual(build_plan()['selection']['api-contracts'], isolated == 'true')
+
     def test_each_python_version_runs_tests_once_with_coverage_only_on_full_primary(self):
         command = next(step['run'] for step in JOBS['test']['steps'] if step.get('name') == 'Run unit + smoke tests')
         cases = [
