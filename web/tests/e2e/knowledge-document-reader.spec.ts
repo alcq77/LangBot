@@ -588,6 +588,13 @@ test('resizing the document list preserves the reader and remembers its width', 
   await dragBy(80);
   await expect.poll(listWidth).toBe(initial + 80);
   await dragBy(-40);
+  // The gesture must commit before mouseup returns, not in a later React
+  // effect that an immediate reload could lose.
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem('langbot-knowledge-directory-width'),
+    ),
+  ).toBe('280');
   await expect.poll(listWidth).toBe(initial + 40);
   expect(await original.evaluate((node) => node.isConnected)).toBe(true);
   await page.reload();

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const STORAGE_KEY = 'langbot-knowledge-directory-width';
@@ -30,16 +30,33 @@ export default function DocumentDirectoryPane({
   const id = useId();
   const [width, setWidth] = useState(initialWidth);
   const [dragging, setDragging] = useState(false);
+  const currentWidth = useRef(width);
   const start = useRef({ x: 0, width, direction: 1 });
+  const activePointer = useRef<number | null>(null);
 
-  useEffect(() => {
-    if (dragging) return;
+  function updateWidth(value: number) {
+    const next = clampWidth(value);
+    currentWidth.current = next;
+    setWidth(next);
+  }
+
+  function commitWidth(value: number) {
+    updateWidth(value);
     try {
-      localStorage.setItem(STORAGE_KEY, String(width));
+      // Commit the user's completed gesture immediately, before a reload or
+      // navigation can discard a deferred React effect.
+      localStorage.setItem(STORAGE_KEY, String(currentWidth.current));
     } catch {
       // Retain the current width in memory only.
     }
-  }, [dragging, width]);
+  }
+
+  function finishDrag(pointerId: number, value = currentWidth.current) {
+    if (activePointer.current !== pointerId) return;
+    activePointer.current = null;
+    commitWidth(value);
+    setDragging(false);
+  }
 
   return (
     <div
@@ -65,9 +82,10 @@ export default function DocumentDirectoryPane({
           if (event.button !== 0 || !event.isPrimary) return;
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
+          activePointer.current = event.pointerId;
           start.current = {
             x: event.clientX,
-            width,
+            width: currentWidth.current,
             direction:
               getComputedStyle(event.currentTarget).direction === 'rtl'
                 ? -1
@@ -78,30 +96,38 @@ export default function DocumentDirectoryPane({
         onPointerMove={(event) => {
           if (
             !event.isPrimary ||
+            activePointer.current !== event.pointerId ||
             !event.currentTarget.hasPointerCapture(event.pointerId)
           )
             return;
           const origin = start.current;
-          setWidth(
-            clampWidth(
-              origin.width + (event.clientX - origin.x) * origin.direction,
-            ),
+          updateWidth(
+            origin.width + (event.clientX - origin.x) * origin.direction,
+          );
+        }}
+        onPointerUp={(event) => {
+          if (!event.isPrimary) return;
+          const origin = start.current;
+          finishDrag(
+            event.pointerId,
+            origin.width + (event.clientX - origin.x) * origin.direction,
           );
         }}
         onLostPointerCapture={(event) => {
-          if (event.isPrimary) setDragging(false);
+          if (event.isPrimary) finishDrag(event.pointerId);
         }}
-        onDoubleClick={() => setWidth(DEFAULT_WIDTH)}
+        onDoubleClick={() => commitWidth(DEFAULT_WIDTH)}
         onKeyDown={(event) => {
           const step =
             getComputedStyle(event.currentTarget).direction === 'rtl'
               ? -16
               : 16;
-          if (event.key === 'ArrowLeft') setWidth(clampWidth(width - step));
+          if (event.key === 'ArrowLeft')
+            commitWidth(currentWidth.current - step);
           else if (event.key === 'ArrowRight')
-            setWidth(clampWidth(width + step));
-          else if (event.key === 'Home') setWidth(MIN_WIDTH);
-          else if (event.key === 'End') setWidth(MAX_WIDTH);
+            commitWidth(currentWidth.current + step);
+          else if (event.key === 'Home') commitWidth(MIN_WIDTH);
+          else if (event.key === 'End') commitWidth(MAX_WIDTH);
           else return;
           event.preventDefault();
         }}
