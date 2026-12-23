@@ -93,12 +93,25 @@ class CoverageWorkflowTests(unittest.TestCase):
             JOBS['plan']['outputs']['primary_python'], '${{ fromJSON(steps.plan.outputs.python_versions)[0] }}'
         )
 
-    def test_isolated_branch_validation_keeps_fixed_api_contracts_selected(self):
+    def test_isolated_branch_validation_rechecks_whole_candidate_after_small_frontend_repair(self):
         flags = ('CORE', 'CORE_FULL', 'SDK', 'COMPATIBILITY', 'PERSISTENCE', 'PERMISSIONS', 'BOX', 'FRONTEND')
-        env = {**dict.fromkeys(flags, 'true'), 'CHANGED_PATHS': '[]', 'GITHUB_EVENT_NAME': 'push'}
-        for isolated in ('true', 'false'):
-            with patch.dict(os.environ, {**env, 'ISOLATED_VALIDATION': isolated}):
-                self.assertEqual(build_plan()['selection']['api-contracts'], isolated == 'true')
+        env = {
+            **dict.fromkeys(flags, 'false'),
+            'FRONTEND': 'true',
+            'CHANGED_PATHS': json.dumps(['web/src/components/Example.tsx']),
+            'GITHUB_EVENT_NAME': 'push',
+        }
+        with patch.dict(os.environ, {**env, 'ISOLATED_VALIDATION': 'true'}):
+            plan = build_plan()
+            self.assertTrue(all(plan['selection'].values()), plan)
+            self.assertEqual(plan['python_versions'], ['3.12', '3.11', '3.13', '3.14'])
+            self.assertEqual(plan['unit_targets'], FULL[0])
+            self.assertTrue(plan['full_unit'] and plan['full_e2e'] and plan['runtime_contracts'])
+        with patch.dict(os.environ, {**env, 'ISOLATED_VALIDATION': 'false'}):
+            normal = build_plan()['selection']
+            self.assertFalse(normal['test'])
+            self.assertFalse(normal['api-contracts'])
+            self.assertTrue(normal['e2e'])
 
     def test_each_python_version_runs_tests_once_with_coverage_only_on_full_primary(self):
         command = next(step['run'] for step in JOBS['test']['steps'] if step.get('name') == 'Run unit + smoke tests')

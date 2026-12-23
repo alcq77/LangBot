@@ -203,6 +203,11 @@ def build_plan(*, now=None):
         key: _enabled(key.upper())
         for key in ('core', 'core_full', 'sdk', 'compatibility', 'persistence', 'permissions', 'box', 'frontend')
     }
+    isolated_validation = os.environ.get('ISOLATED_VALIDATION') == 'true'
+    if isolated_validation:
+        # This explicit acceptance lane certifies the entire candidate, not
+        # only paths changed by its most recent repair commit.
+        flags = dict.fromkeys(flags, True)
     unit = any(
         flags[flag] for flag in ('core', 'core_full', 'sdk', 'compatibility', 'persistence', 'permissions', 'box')
     )
@@ -235,7 +240,7 @@ def build_plan(*, now=None):
         'sqlalchemy-compat': flags['compatibility'] or flags['persistence'],
         'integration': unit and integration == FULL[1],
         'api-contracts': unit
-        and (os.environ.get('GITHUB_EVENT_NAME') == 'pull_request' or os.environ.get('ISOLATED_VALIDATION') == 'true'),
+        and (os.environ.get('GITHUB_EVENT_NAME') == 'pull_request' or isolated_validation),
         'postgres-contracts': heartbeat or flags['persistence'] or flags['permissions'] or flags['compatibility'],
         'scheduled-tasks-contracts': scheduled_tasks,
         'e2e': full_e2e or flags['frontend'],

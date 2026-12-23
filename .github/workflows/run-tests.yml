@@ -19,7 +19,7 @@ on:
         type: boolean
         default: false
       isolated_validation:
-        description: Keep coverage artifacts in GitHub rather than upload to a third party
+        description: Require all candidate Core gates and keep coverage artifacts in GitHub rather than upload to a third party
         type: boolean
         default: false
     secrets:
@@ -85,7 +85,7 @@ jobs:
     needs: plan
     if: fromJSON(needs.plan.outputs.selection).test
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ inputs.nightly_matrix && 40 || 25 }}
+    timeout-minutes: ${{ (inputs.nightly_matrix || inputs.isolated_validation) && 40 || 25 }}
     strategy:
       matrix:
         python-version: ${{ fromJSON(needs.plan.outputs.python_versions) }}
