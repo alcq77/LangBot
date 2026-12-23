@@ -1,12 +1,11 @@
-# Runner Structured Interactions
+# Runner 结构化交互
 
-Structured interactions are a provider-neutral Runner Protocol v1
-capability. Dify human input, deployment approval, a remote harness question,
-and a CLI permission confirmation all use the same Host contract.
+结构化交互是 Runner Protocol v1 中不依赖特定服务商的能力。
+Dify 人工输入、部署审批、远程执行框架提出的问题以及 CLI 权限确认均使用相同的 Host 契约。
 
-## Manifest
+## 清单
 
-Only runners that actually emit and resume interactions should opt in:
+只有实际发起交互并恢复执行的 Runner 才应启用该能力：
 
 ```yaml
 spec:
@@ -17,12 +16,11 @@ spec:
     storage: [plugin]
 ```
 
-The Host also applies the binding delivery policy. A manifest declaration does
-not bypass Host authorization.
+Host 同时应用绑定的投递策略。清单声明不会绕过 Host 授权。
 
-## Request
+## 请求
 
-Call the blocking SDK method while the current Runner is active:
+当前 Runner 活跃时调用阻塞式 SDK 方法：
 
 ```python
 from langbot_plugin.api.entities.builtin.runner import (
@@ -48,20 +46,17 @@ if result.submission is not None:
     selected_action = result.submission.action_id
 ```
 
-Use `ctx.delivery.interactions` to inspect the current surface's supported
-field types, action styles, update support, and field limit. Always provide a
-plain-text fallback. A form with multiple fields requires a native card; the
-Host rejects a text fallback for that structure.
+使用 `ctx.delivery.interactions` 检查当前交互界面支持的字段类型、操作样式、更新支持与字段数量限制。
+始终提供纯文本回退。包含多个字段的表单要求原生卡片；Host 会拒绝这类结构的文本回退。
 
-## Continuation
+## 恢复执行
 
-The call waits in the same run and returns an `InteractionResult`. Check
-`status` before reading `submission`; a timeout has no submission. The Host
-validates callback token, actor, fields, options, and repeated submissions.
-On cancellation or Host restart, the pending card becomes invalid.
+调用在同一次运行中等待，并返回 `InteractionResult`。
+读取 `submission` 前先检查 `status`；超时不会产生提交数据。
+Host 校验回调令牌、行动主体、字段、选项以及重复提交。
+运行取消或 Host 重启时，待处理卡片会失效。
 
-## Long-Lived Processes
+## 长运行进程
 
-CLI and harness protocols may wait on their live stdin/stdout channel. Keep
-that process alive while `ctx.request_interaction` waits, then write the
-validated answer to the same channel.
+CLI 及执行框架协议可能在实时 stdin/stdout 通道内等待。
+`ctx.request_interaction` 等待期间应保持进程存活，再将验证后的回答写回同一通道。

@@ -1,51 +1,41 @@
-# Shared runtime source candidate (SDK >=0.7.4)
+# 共享运行时源码候选版本（SDK >=0.7.4）
 
-`manifest.yaml` declares `execution.sharedRuntime: shared-runtime-v1` **and**
-`execution.componentModel: stateless-v1`. This source is **not certified** and
-makes no claim of live acceptance: the archive still needs independent review,
-signer approval, and two-Workspace invocation acceptance.
+`manifest.yaml` 同时声明 `execution.sharedRuntime: shared-runtime-v1` **及**
+`execution.componentModel: stateless-v1`。本源码**未通过认证**，也不声称通过真实验收：
+归档包仍需独立审查、签名方批准及两个工作区的调用验收。
 
-Under shared placement one process serves every installation of the artifact
-digest and `initialize()` runs once per worker with an empty config, so the
-plugin treats its own object as a process-wide singleton.
+共享运行时，同一个进程服务同一制品摘要对应的全部安装，
+`initialize()` 在每个工作进程中仅以空配置执行一次，因此插件把自身对象视为进程级单例。
 
-## Per invocation
+## 每次调用
 
-- `max_messages`, `default_summary_count`, `auto_summary_enabled`,
-  `auto_summary_threshold`, `model` and `language` are read from `get_config()`
-  on every invocation; none of them are stored on the plugin object.
-- `initialize()` only returns: it loads no buffers and reads no config.
-- Message buffers and auto-summary watermarks are loaded lazily on the first
-  invocation of each installation (`ensure_loaded()`), not at worker start.
+- 每次调用从 `get_config()` 读取 `max_messages`、`default_summary_count`、
+  `auto_summary_enabled`、`auto_summary_threshold`、`model` 和 `language`；
+  均不存储在插件对象上。
+- `initialize()` 直接返回，不读取缓冲区或配置。
+- 消息缓冲区和自动总结水位标记在各安装首次调用时（`ensure_loaded()`）延迟加载，
+  而非在工作进程启动时加载。
 
-## Binding-keyed, released on revocation
+## 按绑定标识保存、撤销时释放
 
-- Buffers and watermarks are cached per installation in a state object keyed by
-  the full binding, so the listener, command and tool components sharing this
-  object always read the invoking installation's groups.
-- They are persisted per installation under
-  `message_buffers:<instance>:<workspace>:<installation>` and
-  `auto_summary_watermark:<instance>:<workspace>:<installation>`, because Host
-  storage rows have no installation dimension. A shared worker without a trusted
-  binding refuses to read or write tenant state instead of falling back to a
-  shared key.
-- The detached auto-summary task is registered under its installation scope and
-  re-enters an invocation carrying the config and binding captured when it was
-  spawned (detached tasks do not inherit a live invocation), so its LLM and send
-  calls cannot escape to another tenant.
-- `on_installation_revoked(binding)` drops that installation's buffers and
-  cancels/awaits its detached tasks before returning.
+- 缓冲区及水位标记按安装缓存在以完整绑定为键的状态对象中，
+  因此共享此对象的监听器、命令和工具组件始终读取调用方安装的群组数据。
+- 缓冲区及水位标记按安装持久化到
+  `message_buffers:<instance>:<workspace>:<installation>` 和
+  `auto_summary_watermark:<instance>:<workspace>:<installation>`，因为 Host 存储记录没有安装维度。
+  缺少可信绑定的共享工作进程拒绝读写租户状态，而非回退到共享键。
+- 分离式自动总结任务在所属安装作用域下登记，并重新进入使用创建任务时捕获的配置及绑定的调用上下文
+  （分离式后台任务不继承实时调用上下文），因此其 LLM 和消息发送调用不会越界访问其他租户。
+- `on_installation_revoked(binding)` 在返回前删除对应安装的缓冲区，取消并等待其分离式任务结束。
 
-## Known limits
+## 已知限制
 
-- Reads that go through the components (`summary status`, `summary clear`, the
-  `summarize_group_chat` tool) call `ensure_loaded()` first; a direct read of
-  `plugin.message_buffer` outside an invocation sees the invoking scope only.
-- Buffer writes are trimmed to `max_messages` per group; no cross-installation
-  aggregation is performed.
-- Pre-upgrade buffers written under the legacy unscoped `message_buffers` /
-  `auto_summary_watermark` rows are not adopted by a shared worker. Dedicated
-  (binding-less) placement keeps using the legacy keys unchanged.
-- Tests use the installed SDK and a synthetic Host KV that mirrors the real row
-  key; they exercise the real `_auto_summarize` binding re-entry with a stubbed
-  summary. They are not a live LLM or LangBot database test.
+- 经组件读取（`summary status`、`summary clear` 及 `summarize_group_chat` 工具）
+  时先调用 `ensure_loaded()`；在调用之外直接读取 `plugin.message_buffer`
+  只会看到调用方作用域的数据。
+- 每个群组的缓冲写入受 `max_messages` 限制；不进行跨安装聚合。
+- 升级前写入旧版无作用域的 `message_buffers` / `auto_summary_watermark`
+  记录的缓冲区不会被共享工作进程接管。专属（无绑定）运行继续使用原有键。
+- 测试使用已安装的 SDK 与模拟真实记录键的合成 Host KV，
+  并用桩实现的总结功能验证真实 `_auto_summarize` 绑定上下文重新进入。
+  这些并非真实 LLM 或 LangBot 数据库测试。

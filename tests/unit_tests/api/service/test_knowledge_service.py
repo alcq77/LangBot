@@ -11,6 +11,9 @@ from langbot.pkg.api.http.authz import WorkspaceRequiredError
 from langbot.pkg.api.http.context import ExecutionContext
 from langbot.pkg.api.http.service.knowledge import KnowledgeService
 from langbot.pkg.workspace.errors import WorkspaceNotFoundError
+from langbot.pkg.persistence.repositories.resource_admission import count_resources
+from tests.unit_tests.persistence.test_resource_admission import manager as quota_manager  # noqa: F401
+from tests.unit_tests.persistence.test_resource_admission import seed_resource
 
 
 CONTEXT = ExecutionContext(
@@ -266,10 +269,11 @@ async def test_langrag_draft_uses_optional_schema_and_restores_storage_mode_afte
 
 
 @pytest.mark.asyncio
-async def test_create_enforces_workspace_knowledge_base_limit():
+async def test_create_enforces_workspace_knowledge_base_limit(quota_manager):  # noqa: F811
     app = _app()
+    app.persistence_mgr = quota_manager
     app.instance_config.data = {'system': {'limitation': {'max_knowledge_bases': 2}}}
-    app.rag_mgr.get_all_knowledge_base_details.return_value = [{'uuid': 'kb-a'}, {'uuid': 'kb-b'}]
+    await seed_resource(quota_manager, CONTEXT.workspace_uuid, 'knowledge_bases', 2)
     service = KnowledgeService(app)
 
     with pytest.raises(ValueError, match=r'Maximum number of knowledge bases \(2\) reached'):
@@ -278,6 +282,9 @@ async def test_create_enforces_workspace_knowledge_base_limit():
             {'knowledge_engine_plugin_id': 'author/engine'},
         )
     app.rag_mgr.create_knowledge_base.assert_not_awaited()
+    app.rag_mgr.get_all_knowledge_base_details.assert_not_awaited()
+    async with quota_manager.tenant_uow(CONTEXT.workspace_uuid) as uow:
+        assert await count_resources(uow, CONTEXT.workspace_uuid, 'knowledge_bases') == 2
 
 
 @pytest.mark.asyncio

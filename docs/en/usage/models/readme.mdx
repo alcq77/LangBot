@@ -1,73 +1,73 @@
 ---
-title: "Models"
-description: "Configure LLM providers in LangBot: OpenAI GPT, Anthropic Claude, Google Gemini, DeepSeek, Qwen, Ollama and OpenAI-compatible models."
+title: "模型 (Models)"
+description: "在 LangBot 中配置大模型供应商：OpenAI GPT、Anthropic Claude、Google Gemini、DeepSeek、通义千问、Ollama 及 OpenAI 兼容模型。"
 ---
 
-## LangBot Models
+## LangBot Models [#langbot-models]
 
-LangBot Models is an official model service provided by LangBot. When you initialize a local instance with your LangBot Space account, available models will be automatically added to your instance without any configuration. You will receive a certain amount of free quota to get started quickly.
+LangBot Models 是 LangBot 官方提供的模型服务。当您使用 LangBot Space 账户初始化本地实例时，可用模型将被自动添加到您的实例中，无需进行任何配置。您将会获得一定的免费额度用于快速上手。
 
 <img src="/images/zh/deploy/models/langbot_models.png" alt="langbot_models" />
 
-For specific available models, please check [LangBot Space](https://space.langbot.app/models).
+具体可用模型，请查看[LangBot Space](https://space.langbot.app/models)。
 
-## Custom Models
+## 自定义模型 [#custom-models]
 
-You can also add models from other sources.
+您也可以添加其他来源的模型。
 
-### LLM Model
+### 对话模型 (LLM Model) [#llm-model]
 
-For the native **Anthropic** provider, you can discover available Claude model IDs with **Scan models**. Set the base URL to `https://api.anthropic.com` and use an API key scoped to a workspace.
+使用原生 **Anthropic** 供应商时，可以通过**扫描模型**查找可用的 Claude 模型 ID。基础 URL 填写 `https://api.anthropic.com`，并使用绑定到工作区的 API 密钥。
 
-Models will be used by Chats to process messages. The first model you configure will be set as the model for the default Chat.
+对话模型将被聊天用于处理消息，您配置的第一个模型将被设置为默认聊天的模型。
 
 ![arch](/images/zh/deploy/models/arch.png)
 
-You can add multiple models, and then select which model to use in the Chat.
+可以添加多个模型，然后在聊天中选择具体使用什么模型。
 
 <img width="400px" src="/images/zh/deploy/models/model_config.png" alt="model_config" />
 
-Enter these four parameters: `Model Name`, `Model Provider`, `Request URL`, and `API Key`, then submit.
+填写四项参数：`Model Name`（模型名称）、`Model Provider`（模型供应商）、`Request URL`（请求 URL）和 `API Key`，然后提交。
 
-For model capabilities, enable the ones the underlying model actually supports:
+模型能力方面，请根据具体模型特性来选择：
 
-- **Vision**: enable to recognize images
-- **Tool Use** (function calling / tool use): enable so the LLM can call tools during a conversation
+- **视觉能力**：启用后才能识别图片
+- **工具使用能力**（function calling / tool use）：启用后 LLM 才能在对话中调用工具
 
 <Note>
-**Tool Use must be enabled on the model whenever you want to use tools from MCP servers, sandbox built-ins (`exec`/`read`/`write`/`edit`/`glob`/`grep`), or Skills.** Without it, even if the Chat binds those extensions, the Agent won't call any tools.
+**只要想使用来自 MCP 服务器、沙箱内置工具（`exec`/`read`/`write`/`edit`/`glob`/`grep`）、Skills 的能力，都必须为模型启用工具使用能力。** 否则即使聊天绑定了这些扩展，Agent 也不会调用任何工具。
 
-The underlying model has to actually support function calling for this checkbox to take effect — check the model provider's docs if unsure.
+模型本身需要支持 function calling 才能勾选。不确定时请查阅模型供应商的文档。
 </Note>
 
-### Embedding Model
+### 嵌入模型 (Embedding Model) [#embedding-model]
 
-Embedding models are used to compute vector representations of messages. If you need to use knowledge bases, please configure this model.
+嵌入模型将被用于计算消息的向量，若您需要使用知识库，请配置此模型。
 
 <img width="400px" src="/images/zh/deploy/models/embedding_model.png" alt="embedding_model" />
 
-Enter these four parameters: `Model Name`, `Model Provider`, `Request URL`, and `API Key`, then submit. After that, please configure the knowledge base to use this model.
+填写四项参数：`Model Name`（模型名称）、`Model Provider`（模型供应商）、`Request URL`（请求 URL）和 `API Key`，然后提交。之后请在知识库中配置使用此模型。
 
-The built-in Chroma and SeekDB models share one worker per Core process. It runs one request at a time and queues up to 128 more. Each Workspace can occupy up to four slots, including the running request. If you receive HTTP 429 (`blocking_work_capacity_exceeded`), reduce concurrent embedding requests and try again later.
+每个 Core 进程中的 Chroma 和 SeekDB 内置嵌入模型共用一个工作线程，每次执行 1 个请求，最多另有 128 个请求排队。每个工作空间最多占用 4 个名额，包含正在执行的请求。若收到 HTTP 429（`blocking_work_capacity_exceeded`），请减少并发嵌入请求，稍后再试。
 
-### Using the seekdb Built-in Embedding Model (Optional Dependency Required)
-The model needs no request parameters. Use `lbctl install --extra seekdb` for the one-line (lbctl native) install, `uv sync --extra seekdb` for source deployments or `uvx --from 'langbot[seekdb]@latest' langbot` for package deployments. Docker/Kubernetes deployments need the official image with the `-seekdb` suffix (for example `rockchin/langbot:latest-seekdb`); the default image does not include SeekDB. Native deployment support depends on the available `pylibseekdb` wheel.
-- On the "Embedding Model" page, select "seekdb-built-in";
-- Click "Save" to use it immediately;
-- Then select this model in your knowledge base to take effect.
+### 使用 seekdb 内置嵌入模型（需要可选依赖） [#using-the-seekdb-built-in-embedding-model-optional-dependency-required]
+该模型无需填写请求参数。一行命令安装（lbctl 原生部署）使用 `lbctl install --extra seekdb`，源码部署使用 `uv sync --extra seekdb`，包管理器部署使用 `uvx --from 'langbot[seekdb]@latest' langbot`；Docker/Kubernetes 部署需使用带 `-seekdb` 后缀的官方镜像（如 `rockchin/langbot:latest-seekdb`），默认镜像不含 SeekDB。原生部署的平台支持取决于 `pylibseekdb` wheel。
+- 在”嵌入模型”页面选择“seekdb-built-in”；
+- 点击「保存」即可立即使用；
+- 后续在知识库中选择该模型即可生效。
 
-### Using Chroma Built-in Embedding Model (Zero Configuration)
-The system has integrated Chroma's built-in embedding model (all-MiniLM-L6-v2), no parameters required.
-- On the "Embedding Model" page, select "chroma-built-in";
-- Click "Save" to use it immediately;
-- Then select this model in your knowledge base to take effect.
+### 使用 Chroma 内置嵌入模型（零配置） [#using-chroma-built-in-embedding-model-zero-configuration]
+系统已集成 Chroma 提供的内置嵌入模型（all-MiniLM-L6-v2），无需填写任何参数。
+- 在”嵌入模型”页面选择“chroma-built-in”；
+- 点击「保存」即可立即使用；
+- 后续在知识库中选择该模型即可生效。
 
-### Rerank Model
+### 重排序模型 (Rerank Model) [#rerank-model]
 
-Rerank models re-score RAG retrieval results to significantly improve the precision of knowledge base answers. When a knowledge base returns multiple candidate documents, the rerank model uses a cross-encoder to precisely score each document's relevance to the query, selecting only the most relevant content.
+重排序模型用于对 RAG 检索结果进行重新评分排序，显著提升知识库回答的精准度。当知识库返回多个候选文档时，重排序模型会使用 cross-encoder 对每个文档与查询的相关性进行精确打分，筛选出最相关的内容。
 
-Enter `Model Name` and select `Model Provider`, then submit. After that, select this model in your Chat's "AI" configuration.
+填入 `Model Name`（模型名称）、选择 `Model Provider`（模型供应商），然后提交。之后请在聊天的”AI 能力”配置中选择此模型。
 
 <Tip>
-Rerank models are optional. Without one, knowledge base results are used in their original retrieval order. With a rerank model configured, results are re-scored and only the top-K most relevant results are kept.
+重排序模型是可选的。不配置时，知识库检索结果将按原始检索顺序直接使用。配置后，检索结果会经过重排序模型重新打分，只保留最相关的 Top-K 条结果。
 </Tip>

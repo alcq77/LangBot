@@ -1,24 +1,24 @@
 ---
-title: "HTTP Bot"
-description: "Integrate any backend with LangBot over plain HTTP: push messages in via a signed webhook, receive replies on a callback URL. Server-to-server, no long-lived connection."
+title: "HTTP 通用接入"
+description: "通过 HTTP 将任意后端系统接入 LangBot：以签名 Webhook 推入消息，在回调地址接收回复。面向服务间集成，无需长连接。"
 icon: "/images/platforms/http-bot.svg"
 ---
 
-The `HTTP Bot` adapter integrates **any backend system** with a LangBot Chat over plain HTTP. Ticketing systems, CRMs, internal tools, custom web apps — all can drive a Chat through it:
+`HTTP Bot`（HTTP 通用接入）是一个面向**服务间集成**的通用适配器。任意后端系统（工单系统、CRM、内部工具、自研 Web 应用等）都可以通过它驱动 LangBot 聊天：
 
-- **Inbound**: your backend POSTs a signed message to a fixed LangBot URL;
-- **Outbound**: LangBot POSTs replies to a callback URL you configure.
+- **入站**：你的后端将消息以签名方式 POST 到 LangBot 的固定地址；
+- **出站**：LangBot 把回复 POST 到你配置的回调地址。
 
-It needs **no long-lived connection** and fully preserves two native LangBot capabilities:
+它**无需维持长连接**，并且完整保留 LangBot 的两项原生能力：
 
-- **Message aggregation (N→1)**: a user fires several messages in a row, merged into one turn;
-- **Multi-part replies (1→M)**: one turn may produce several replies (function calls, multi-message plugins, streamed chunks).
+- **消息聚合（多条合一，N→1）**：用户连发多条消息，合并成一轮处理；
+- **多段回复（一问多答，1→M）**：一轮对话可产生多条回复（函数调用、插件多条消息、流式分片）。
 
 <Note>
-If you want an **in-browser**, real-time chat widget, use the [Web Page Bot](/en/usage/platforms/webpage) instead. HTTP Bot is designed for backend-to-backend integration.
+如果你要的是**浏览器内**的实时聊天组件，请使用[页面机器人](/en/usage/platforms/webpage)。HTTP 通用接入是为后端到后端的集成设计的。
 </Note>
 
-## How it works
+## 工作原理 [#how-it-works]
 
 ```
 Your backend  ──(1) POST signed message──►  LangBot   /bots/<bot_uuid>
@@ -26,48 +26,48 @@ Your backend  ──(1) POST signed message──►  LangBot   /bots/<bot_uuid>
 Your callback ◄─(2) POST signed reply(s)──  LangBot   one POST per reply part
 ```
 
-- **(1) Inbound** is *fire-and-collect*: LangBot returns `202 Accepted` immediately and does **not** carry the processing result on that response;
-- **(2) Outbound** replies arrive later as separate signed POSTs to your `callback_url`; a single turn may produce several callbacks;
-- Everything is keyed by a **`session_id` you choose** (e.g. a ticket number); each `session_id` maps to one isolated session.
+- **(1) 入站**是「先收下、后处理」：LangBot 立即返回 `202 Accepted`，**不会**在该响应里带处理结果；
+- **(2) 出站**回复随后以独立的签名 POST 发到你的 `callback_url`（回调地址），一轮对话可能产生多次回调；
+- 一切都以**你自定义的 `session_id`**（如工单号）为键，每个 `session_id` 对应一个独立会话。
 
-## Create the bot
+## 创建机器人 [#create-the-bot]
 
-In the LangBot WebUI, go to **Bots > Create Bot**, fill in a name, and pick `HTTP Bot` as the platform/adapter.
+打开 LangBot WebUI，进入**机器人 > 创建机器人**，填写名称，平台/适配器选择 `HTTP Bot`（HTTP 通用接入）。
 
-## Configuration
+## 配置项 [#configuration]
 
-| Field | Required | Notes |
-|-------|----------|-------|
-| Inbound Signing Secret | yes | Your backend signs inbound requests with this; LangBot verifies every inbound request. |
-| Outbound Callback URL | yes | Where LangBot POSTs replies. **Config-only** — cannot be overridden per message (SSRF protection). |
-| Outbound Signing Secret | no | LangBot signs callbacks with this; defaults to the inbound secret if blank. |
-| Default Session Type | no | `person` (default) or `group`. |
-| Require Inbound Signature | no | Keep enabled in production. |
-| Callback Timeout (seconds) | no | Per-callback HTTP timeout, default 15. |
-| Callback Max Retries | no | Retries on timeout or 5xx with exponential backoff, default 3. |
+| 配置项 | 必填 | 说明 |
+|--------|------|------|
+| 入站签名密钥 | 是 | 你的后端用它对入站请求做 HMAC-SHA256 签名，LangBot 据此校验每个入站请求。 |
+| 出站回调地址 | 是 | LangBot 将回复 POST 到此地址。**仅取自此配置**，不允许在消息中覆盖（防 SSRF）。 |
+| 出站签名密钥 | 否 | LangBot 用它对回调签名，供你的接收端校验。留空则回退使用入站密钥。 |
+| 默认会话类型 | 否 | `person`（默认）或 `group`。 |
+| 强制入站签名校验 | 否 | 生产环境请保持开启。 |
+| 回调超时（秒） | 否 | 单次回调的 HTTP 超时，默认 15。 |
+| 回调最大重试次数 | 否 | 超时或 5xx 时按指数退避重试，默认 3。 |
 
-After binding a **Chat** and **enabling** the bot, the config page shows the **Inbound Webhook URL**, like `https://your-langbot/bots/<bot_uuid>`. Copy it.
+创建并绑定**聊天**、**启用**后，配置页会显示**入站 Webhook 地址**，形如 `https://your-langbot/bots/<bot_uuid>`，复制备用。
 
-## Signature scheme
+## 签名方案 [#signature-scheme]
 
-Both directions use the same dependency-free HMAC-SHA256 scheme:
+两个方向都使用同一套零依赖的 HMAC-SHA256 方案：
 
 ```
 signing_string = "{timestamp}." + raw_body_bytes
 signature      = "sha256=" + hex(HMAC_SHA256(secret, signing_string))
 ```
 
-Sent as headers:
+通过请求头传递：
 
-| Header | Meaning |
-|--------|---------|
-| `X-LB-Timestamp` | Unix seconds. Rejected if more than **±300s** from server time. |
-| `X-LB-Signature` | `sha256=<hex>` over `"{timestamp}." + body`. |
-| `X-LB-Idempotency-Key` | Optional inbound key. Repeating an accepted key returns `409`. After a busy session or capacity rejection, retry the unaccepted message with the same key. |
+| 请求头 | 含义 |
+|--------|------|
+| `X-LB-Timestamp` | Unix 秒级时间戳。与服务端相差超过 **±300 秒**则拒绝。 |
+| `X-LB-Signature` | `sha256=<hex>`，对 `"{timestamp}." + body` 计算。 |
+| `X-LB-Idempotency-Key` | 可选的入站幂等键。重复提交已受理的键返回 `409`。如果因会话忙或容量不足而未受理，可用原键重试。 |
 
-Verify outbound callbacks the same way, using the **outbound** secret (or the inbound secret if left blank).
+校验出站回调时同理，使用**出站密钥**（留空则用入站密钥）。
 
-## Send your first message (curl)
+## 发送第一条消息（curl） [#send-your-first-message-curl]
 
 ```bash
 BOT="https://your-langbot/bots/<bot_uuid>"
@@ -84,9 +84,9 @@ curl -sS -X POST "$BOT" \
 # -> 202 {"code":0,"msg":"accepted","data":{"session_id":"ticket-10293","accepted_message_id":"in_...","aggregating":true}}
 ```
 
-Replies will be POSTed to your configured callback URL shortly after.
+回复将稍后 POST 到你配置的回调地址。
 
-## Inbound request format
+## 入站消息格式 [#inbound-request-format]
 
 `POST /bots/{bot_uuid}`
 
@@ -102,20 +102,20 @@ Replies will be POSTed to your configured callback URL shortly after.
 }
 ```
 
-- `session_id` (**required**): your stable id, mapped 1:1 to a LangBot session;
-- `message` (**required**): a LangBot message chain. Text uses `{"type":"Plain","text":"..."}`, images use `{"type":"Image","url":"..."}` (or `base64`); other types: `Voice`, `File`, `At`, `Quote`.
+- `session_id`（**必填**）：你的稳定标识，1:1 映射到一个 LangBot 会话；
+- `message`（**必填**）：LangBot 消息链。文本用 `{"type":"Plain","text":"..."}`，图片用 `{"type":"Image","url":"..."}`（或 `base64`）；其余支持 `Voice`、`File`、`At`、`Quote`。
 
 <Warning>
-The callback URL is **not** accepted in the body — it is taken only from bot config. This is deliberate: even if the inbound secret leaks, an attacker cannot redirect replies to an arbitrary host.
+回调地址**不接受**写在消息体里，只取自机器人配置。这是有意为之：即便入站密钥泄露，攻击者也无法把回复重定向到任意地址。
 </Warning>
 
-### Aggregation (N → 1)
+### 消息聚合（N → 1） [#aggregation-n--1]
 
-If the bot's message policy has **message aggregation** enabled, send several messages with the **same `session_id`** inside the aggregation window and they merge into **one** turn. No special flag — just reuse the `session_id`.
+若机器人的消息策略启用了**消息聚合**，用**相同的 `session_id`**在聚合窗口内连发多条消息，它们会被合并为**一轮**处理。无需任何特殊标记，复用 `session_id` 即可。
 
-## Outbound callback format
+## 出站回调格式 [#outbound-callback-format]
 
-LangBot POSTs each reply part to your callback URL:
+LangBot 将每段回复 POST 到你的回调地址：
 
 ```json
 {
@@ -129,11 +129,11 @@ LangBot POSTs each reply part to your callback URL:
 }
 ```
 
-Your endpoint should return `2xx` quickly. Non-2xx / timeout → LangBot retries with exponential backoff.
+你的接收端应尽快返回 `2xx`。非 2xx 或超时，LangBot 会按指数退避重试。
 
-### Multi-part replies (1 → M)
+### 多段回复（1 → M） [#multi-part-replies-1--m]
 
-One turn may emit multiple callbacks, delivered **in `sequence` order** for a given session:
+一轮对话可能产生多次回调，对同一会话按 `sequence` 顺序送达：
 
 ```
 seq=1 is_final=false  "Checking your export logs…"
@@ -141,13 +141,13 @@ seq=2 is_final=false  "Found 2 failed exports."
 seq=3 is_final=true   "Fixed — please try again."
 ```
 
-Stitch by `session_id` + `sequence`; the turn is complete when `is_final: true` arrives.
+用 `session_id` + `sequence` 拼接；收到 `is_final: true` 表示本轮结束。
 
-A streamed reply (`stream: true`) arrives as several callbacks, each carrying the **full text of that reply so far**, not a delta. Replace the previous `stream: true` part with the newest one instead of appending it; the last one (`is_final: true`) holds the complete reply.
+流式回复（`stream: true`）会分多次回调送达，每次携带的是**这条回复截至当前的完整文本**，而不是增量。请用最新一条 `stream: true` 回调替换上一条，而不是追加；最后一条（`is_final: true`）就是完整回复。
 
-## Reset a session
+## 重置会话 [#reset-a-session]
 
-Start a fresh conversation for a `session_id` (drops history):
+为某个 `session_id` 开启全新会话（清空历史）：
 
 ```
 POST /bots/{bot_uuid}/reset
@@ -155,11 +155,11 @@ POST /bots/{bot_uuid}/reset
 → 200 { "code":0, "msg":"reset", "data": { "session_id":"ticket-10293", "removed": true } }
 ```
 
-Signed exactly like an inbound message.
+签名方式与入站消息一致。
 
-## Synchronous convenience mode
+## 同步便利模式 [#synchronous-convenience-mode]
 
-If you don't need streaming/multi-part and just want one reply back on the same HTTP call, POST to `/sync`. LangBot waits for the turn to finish and returns all reply parts **collapsed** into one array. Each reply appears once, with its final content (streamed snapshots are not repeated):
+若你不需要流式/多段，只想在同一次 HTTP 调用里拿回复，可 POST 到 `/sync`。LangBot 会等待本轮结束，把所有回复段**折叠**成一个数组返回。每条回复只出现一次，内容为最终文本（流式过程中的中间快照不会重复返回）：
 
 ```
 POST /bots/{bot_uuid}/sync
@@ -169,31 +169,31 @@ POST /bots/{bot_uuid}/sync
 ```
 
 <Warning>
-Sync mode is **lossy** (you lose `sequence` and streaming boundaries) and blocks up to `callback_timeout × 4` seconds. Prefer the callback model for anything real-time or multi-part. Only one in-flight `/sync` per `session_id`.
+同步模式是**有损的**（丢失 `sequence` 与流式边界），且会阻塞最长 `callback_timeout × 4` 秒。实时或多段场景请优先使用回调模式。每个 `session_id` 同一时刻只允许一个进行中的 `/sync`。
 </Warning>
 
-## Error codes
+## 错误码 [#error-codes]
 
 ```json
 { "code": 40101, "msg": "invalid signature: signature_mismatch", "data": null }
 ```
 
-| HTTP | code | meaning |
-|------|------|---------|
-| 202 | 0 | accepted |
-| 400 | 40001 | malformed body / missing `session_id` or `message` |
-| 401 | 40101 | bad/expired signature |
-| 409 | 40901 | duplicate idempotency key |
-| 413 | 41301 | message too large (>1 MiB) |
-| 500 | 50001 | internal error |
+| HTTP | code | 含义 |
+|------|------|------|
+| 202 | 0 | 已接受 |
+| 400 | 40001 | 请求体不合法 / 缺少 `session_id` 或 `message` |
+| 401 | 40101 | 签名错误或过期 |
+| 409 | 40901 | 幂等键重复 |
+| 413 | 41301 | 消息过大（>1 MiB） |
+| 500 | 50001 | 内部错误 |
 
-## Reference clients & 5-minute demo
+## 参考客户端与 5 分钟体验 [#reference-clients--5-minute-demo]
 
-The main repo's [`examples/http-bot/`](https://github.com/langbot-app/LangBot/tree/master/examples/http-bot) ships an **interactive playground** plus Python and TypeScript reference clients.
+LangBot 主仓的 [`examples/http-bot/`](https://github.com/langbot-app/LangBot/tree/master/examples/http-bot) 提供了一个**交互式调试台**和 Python / TypeScript 参考客户端。
 
-### Interactive playground (run this first)
+### 交互式调试台（推荐先跑这个） [#interactive-playground-run-this-first]
 
-[`playground.py`](https://github.com/langbot-app/LangBot/blob/master/examples/http-bot/playground.py) is a single-file web app: type a message in your browser → it is signed and POSTed to a **running** `http_bot` bot → replies stream back into the page, with a debug panel showing the signature, the `202` ack, and each callback's `sequence` / verification.
+[`playground.py`](https://github.com/langbot-app/LangBot/blob/master/examples/http-bot/playground.py) 是一个单文件网页应用:在浏览器里打字 → 自动签名后真实发往运行中的 `http_bot` 机器人 → 回复经回调实时显示在页面上,右侧调试面板展示签名、`202` 确认、以及每条回调的 `sequence` 与验签结果。
 
 ```bash
 # From the LangBot repo root, with the backend running:
@@ -201,11 +201,11 @@ PUBLIC_IP=<your-host-ip> ./.venv/bin/python examples/http-bot/playground.py
 # then open  http://<your-host-ip>:8920/
 ```
 
-On startup it reads the API key + the `http_bot` bot from `data/langbot.db` and points that bot's `callback_url` + secrets back at itself via the LangBot API (live reload, no restart). Requires an enabled `http_bot` bot bound to a working Chat.
+启动时它会从 `data/langbot.db` 读取 API Key 与 `http_bot` 机器人,并通过 LangBot API 把该机器人的 `callback_url` 与密钥指向自身(机器人热加载,无需重启)。前提:有一个已启用、且绑定了可用聊天的 `http_bot` 机器人。
 
-### Command-line reference clients
+### 命令行参考客户端 [#command-line-reference-clients]
 
-[`examples/http-bot/`](https://github.com/langbot-app/LangBot/tree/master/examples/http-bot) also ships Python and TypeScript reference clients (with a callback receiver):
+[`examples/http-bot/`](https://github.com/langbot-app/LangBot/tree/master/examples/http-bot) 还提供了 Python 与 TypeScript 参考客户端（含回调接收器）：
 
 ```bash
 cd examples/http-bot
@@ -222,23 +222,23 @@ python client.py push \
   --text "hello"
 ```
 
-Terminal 1 prints each reply part (`[part ]` / `[FINAL]`) with its sequence number — that's 1→M multi-reply with signature verification, live.
+终端 1 会逐段打印回复（`[part ]` / `[FINAL]`）并带序号——这就是 1→M 多段回复、签名校验通过的实时效果。
 
-A machine-readable contract is in the main repo at [`dev-docs/http-bot-openapi.json`](https://github.com/langbot-app/LangBot/blob/master/dev-docs/http-bot-openapi.json).
+机器可读契约见主仓 [`dev-docs/http-bot-openapi.json`](https://github.com/langbot-app/LangBot/blob/master/dev-docs/http-bot-openapi.json)。
 
-## Security checklist
+## 安全清单 [#security-checklist]
 
-- Keep **Require Inbound Signature** on in production;
-- Use **HTTPS** callback URLs, set only in config (no per-message override);
-- Treat secrets like passwords; rotate via the dashboard;
-- The inbound route is unauthenticated at the framework level **by design** — security comes entirely from the HMAC signature, so never disable it on a public deployment.
+- 生产环境保持**强制入站签名校验**开启；
+- 回调地址使用 **HTTPS**，且只能在配置中设置（不可逐条覆盖）；
+- 密钥按密码对待，通过控制台轮换；
+- 入站路由在框架层是无鉴权的（**有意设计**），安全完全依赖 HMAC 签名——公网部署绝不要关闭它。
 
-## Activity notices
+## 行为可视化 [#activity-notices]
 
-The unified HTTP Bot adapter uses the existing `http_bot` ID, signing settings, callback URLs and session IDs.
+HTTP Bot 的统一适配器沿用 `http_bot` ID 和原有的签名、回调地址及会话 ID。
 
-Enable activity notices in the Chat, then set `"activity_events": true` in the signed inbound JSON to opt in for that request. Omit it to retain the existing response format and suppress activity delivery.
+先在 Chat 中开启行为可视化，再在签名后的入站 JSON 中传入 `"activity_events": true`，为本次请求启用进度接收。不传此字段时保持原有响应格式，不投递行为提示。
 
-- Asynchronous mode sends progress callbacks with `kind: "activity"`, `is_final: false`, and `stream: false`. They share the session sequence and signing/retry transport with normal replies. Display them as status updates; they do not end the reply.
-- `/sync` waits for the final reply as before. Progress never signals completion and never enters `data.message`. Opted-in responses include `data.activities`, containing at most 100 notices, with each notice limited to 2,000 characters. Synchronous requests do not provide real-time progress.
-- Final reply and timeout behavior are unchanged. `activity_events` does not enable Chat notices by itself, and does not authorize access to another session or Workspace.
+- 异步模式通过回调发送进度，带有 `kind: "activity"`、`is_final: false` 和 `stream: false`，沿用正常回复的会话序号、签名及重试机制。接收端应将其展示为状态提示，不能据此结束等待。
+- `/sync` 仍等待最终回复。进度不会触发请求完成，也不会混入 `data.message`。开启后额外返回 `data.activities`，最多保留 100 条提示，每条最多 2,000 字符。同步请求不提供实时进度。
+- 最终回复和超时行为保持不变。`activity_events` 本身不会打开 Chat 的行为开关，也不会授予其他会话或工作空间的访问权限。

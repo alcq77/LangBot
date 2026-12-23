@@ -69,8 +69,13 @@ async def test_sqlite_reset_drains_cancelled_driver_writes_before_reuse(reset_en
     loop = asyncio.get_running_loop()
     active = asyncio.Event()
     release = threading.Event()
+    observed_in_transaction = []
 
     def block_worker():
+        # Read the raw transaction state on the SQLite worker itself. Reading
+        # sqlite3_get_autocommit from the event-loop thread while SQLite is
+        # executing a blocking UDF can deadlock on the connection mutex/GIL.
+        observed_in_transaction.append(driver.in_transaction)
         loop.call_soon_threadsafe(active.set)
         return int(release.wait(5))
 
@@ -86,7 +91,10 @@ async def test_sqlite_reset_drains_cancelled_driver_writes_before_reuse(reset_en
         writer.cancel()
         with pytest.raises(asyncio.CancelledError):
             await writer
-        assert not driver.in_transaction
+        # The blocked SELECT is still ahead of the queued, cancelled INSERT;
+        # the worker observed the idle transaction state before it blocked.
+        assert observed_in_transaction == [False]
+        assert not release.is_set()
 
         @sa.event.listens_for(reset_engine.sync_engine.pool, 'reset', insert=True, once=True)
         def release_after_reset_starts(*_):

@@ -1,97 +1,98 @@
 # Multica Agent
 
-Chat with a selected [Multica](https://github.com/multica-ai/multica) agent directly from LangBot.
+直接从 LangBot 与选定的 [Multica](https://github.com/multica-ai/multica) 智能体聊天。
 
 [简体中文](readme/README_zh_Hans.md)
 
-Each LangBot conversation is bound to one Multica chat session. A user message is
-posted to that session, which runs the selected Multica agent; the runner waits for
-the agent's reply and sends it back to the chat. The same conversation is visible
-in the Multica web app under **Chat**.
+每个 LangBot 会话绑定一个 Multica 聊天会话。
+用户消息发送至该会话，由选定 Multica 智能体运行；runner 等待智能体回复并将其发回聊天。
+同一会话可在 Multica 网页应用的 **Chat**（聊天）中查看。
 
-## Files in a conversation
+## 会话中的文件
 
-Current message attachments are uploaded to the target Multica chat session and bound when the chat task is submitted. The agent can use `multica attachment upload <filename>` during that task. LangBot returns the attachments Multica binds to that task’s assistant reply. Set `attachment-download-origin` to the exact HTTPS origin of your storage CDN if your Multica server redirects attachment downloads there. The Runner sends its Multica credentials only to the configured Multica server.
+当前消息附件上传至目标 Multica 聊天会话，并在提交聊天任务时绑定。
+智能体可以在该任务期间使用 `multica attachment upload <filename>`。
+LangBot 返回 Multica 绑定到该任务助手回复的附件。
+若 Multica 服务器将附件下载重定向至存储 CDN，请将 `attachment-download-origin` 设为其确切 HTTPS 源。
+Runner 仅向配置的 Multica 服务器发送自己的 Multica 凭据。
 
-File return is enabled by default when the Host grants it for the run. Set `output-files-enabled` to false to turn off file return independently of input attachments. File transfer requires an SDK and service version supporting the APIs above.
+当 Host 为运行授予权限时，默认启用文件返回。
+将 `output-files-enabled` 设为 false 可独立于输入附件关闭文件返回。
+文件传输需要支持上述 API 的 SDK 及服务版本。
 
 ## Runner ID
 
 `plugin:langbot-team/MulticaAgent/default`
 
-## Setup
+## 设置
 
-1. In Multica, create a personal access token (Settings → API tokens, `mul_...`).
-   Chats are created as the token's owner, so that user must be able to use the agent.
-2. Copy the workspace UUID (`multica workspace list --output json`). For the agent,
-   its name is enough; a UUID also works.
-3. In a LangBot pipeline, choose the **Multica Agent** runner and fill in the fields
-   below. The agent's runtime (Multica daemon) must be online to reply.
+1. 在 Multica 中创建个人访问令牌（设置 → API 令牌，`mul_...`）。
+   聊天以令牌所有者身份创建，因此该用户必须能使用智能体。
+2. 复制 Workspace UUID（`multica workspace list --output json`）。
+   智能体只需名称；也可以使用 UUID。
+3. 在 LangBot 流水线中选择 **Multica Agent** runner 并填写下列字段。
+   智能体运行时（Multica daemon）必须在线才能回复。
 
-## Plugin settings
+## 插件设置
 
-Set once per installation on the plugin's settings page.
+每次安装在插件设置页配置一次。
 
-| Field | Type | Required | Default | Description |
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| language | select | no | en_US | Language of the plugin's own chat output: `en_US`, `zh_Hans`, `zh_Hant`, `ja_JP`, `es_ES`, `ru_RU`, `th_TH`, `vi_VN` |
+| language | select | 否 | en_US | 插件自身聊天输出的语言：`en_US`、`zh_Hans`、`zh_Hant`、`ja_JP`、`es_ES`、`ru_RU`、`th_TH`、`vi_VN` |
 
-- It only affects text this plugin writes: progress lines, command replies and error
-  messages. The agent's answer and Multica's own error text are passed through as-is.
-- It does not change LangBot's interface language, which is a Workspace setting.
-- The 8 locales above are supported; any other value falls back to English. There is
-  no "follow the Workspace language" option: that would need an extra Workspace
-  permission that every installation must approve.
+- 仅影响该插件编写的文本：进度行、指令回复和错误消息。智能体答案及 Multica 自身错误文本原样透传。
+- 不改变 LangBot 界面语言，后者为 Workspace 设置。
+- 支持上述 8 种语言环境，其他任意值回退至英语。
+  没有“跟随 Workspace 语言”选项：该功能需要每个安装都批准的额外 Workspace 权限。
 
-## Runner configuration
+## Runner 配置
 
-| Field | Type | Required | Default | Description |
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| server-url | string | yes | https://api.multica.ai | Multica API URL; use your own server URL when self-hosting |
-| api-token | secret | yes | '' | Multica personal access token (`mul_...`) |
-| workspace-id | string | yes | '' | Multica workspace UUID |
-| agent | string | no | '' | Default agent, **name or UUID**; required unless users pick one with `use` (see below) |
-| agent-id | string | no | '' | **Deprecated** since 0.2.0. Agent UUID used as-is, only when `agent` is empty; existing 0.1.x pipelines keep working |
-| allow-agent-switch | boolean | no | true | Allow `<prefix> use` to pick an agent per conversation |
-| command-prefix | string | no | /multica | Prefix of the runner's chat commands |
-| expand-issues | boolean | no | false | Show the title and overview of issues mentioned in a message (see below) |
-| timeout | integer | no | 600 | Seconds to wait for a reply |
-| poll-interval | number | no | 2 | Seconds between reply checks |
-| progress-mode | select | no | messages | `messages`: each progress update is its own message, the answer comes last; `stream`: one message updated in place; `off`: only the answer (0.1.x behavior) |
-| progress-interval | number | no | 15 | Minimum seconds (5-300) between "still running" updates |
-| progress-max-messages | integer | no | 4 | Most progress messages per run in `messages` mode (1-20), answer not included |
+| server-url | string | 是 | https://api.multica.ai | Multica API URL；自托管时使用自己的服务器 URL |
+| api-token | secret | 是 | '' | Multica 个人访问令牌（`mul_...`） |
+| workspace-id | string | 是 | '' | Multica Workspace UUID |
+| agent | string | 否 | '' | 默认智能体，**名称或 UUID**；除非用户通过 `use` 选择（见下文），否则必填 |
+| agent-id | string | 否 | '' | 自 0.2.0 起**弃用**。仅当 `agent` 为空时原样使用智能体 UUID；已有 0.1.x 流水线继续正常工作 |
+| allow-agent-switch | boolean | 否 | true | 允许通过 `<prefix> use` 为每个会话选择智能体 |
+| command-prefix | string | 否 | /multica | Runner 聊天指令前缀 |
+| expand-issues | boolean | 否 | false | 显示消息提及问题的标题和概览（见下文） |
+| timeout | integer | 否 | 600 | 等待回复的秒数 |
+| poll-interval | number | 否 | 2 | 回复检查间隔秒数 |
+| progress-mode | select | 否 | messages | `messages`：每次进度更新为独立消息，最后发送答案；`stream`：原位更新一条消息；`off`：仅答案（0.1.x 行为） |
+| progress-interval | number | 否 | 15 | “仍在运行”更新间最少秒数（5–300） |
+| progress-max-messages | integer | 否 | 4 | `messages` 模式每次运行最多进度消息数（1–20），不含答案 |
 
-### Choosing the agent by name
+### 按名称选择智能体
 
-A UUID is used directly. Otherwise the runner looks up the token's unarchived agents
-and picks the one whose name matches exactly (case-insensitive), or else the only
-one whose name contains the text. The result is remembered for the conversation.
-If several agents match, the run fails and lists numbered candidates; reply with
-`/multica use <number>` or use the full ID. If none match, the first ten visible
-agent names are listed.
+UUID 直接使用。否则 runner 查询令牌可见的未归档智能体，
+选择名称完全匹配（不区分大小写）的智能体，或者唯一名称包含该文本的智能体。
+结果记录在会话中。如果多个智能体匹配，运行失败并列出编号候选；
+回复 `/multica use <number>` 或使用完整 ID。
+若无匹配项，列出前十个可见智能体名称。
 
-## Chat commands
+## 聊天指令
 
-| Command | Effect |
+| 指令 | 效果 |
 | --- | --- |
-| `/multica` | Show the current agent, session and commands |
-| `/multica agents` | List the agents visible to the token, numbered, with short IDs |
-| `/multica agents <keyword>` | List only agents whose name contains the keyword |
-| `/multica find <keyword>` | Same as `agents <keyword>`; without a keyword it shows usage |
-| `/multica use <name or id>` | Switch this conversation to another agent (new Multica session); an ambiguous name replies with numbered candidates |
-| `/multica use <number>` | Pick by number from the latest `agents` / `find` / candidate list (valid for 10 minutes; the reply names the chosen agent) |
-| `/multica new` | Start a new Multica chat session with the current agent |
+| `/multica` | 显示当前智能体、会话和指令 |
+| `/multica agents` | 列出令牌可见的智能体，附编号和短 ID |
+| `/multica agents <keyword>` | 仅列出名称包含关键词的智能体 |
+| `/multica find <keyword>` | 同 `agents <keyword>`；不带关键词时显示用法 |
+| `/multica use <name or id>` | 将此会话切换至另一个智能体（新 Multica 会话）；名称歧义时回复编号候选 |
+| `/multica use <number>` | 从最新的 `agents` / `find` / 候选列表按编号选择（有效期 10 分钟；回复注明所选智能体） |
+| `/multica new` | 使用当前智能体开启新 Multica 聊天会话 |
 
-`/multica` also shows the current `progress-mode` and `language`. A purely numeric `use` argument is
-always read as a list number.
+`/multica` 还显示当前的 `progress-mode` 和 `language`。
+纯数字 `use` 参数始终按列表编号解读。
 
-## Progress output
+## 进度输出
 
-Multica exposes no task event stream: the runner can only observe the task lifecycle
-(queued, running, finished) and how long it has waited. It cannot see which tools or
-steps the agent is running, so progress never claims more than that.
+Multica 未暴露任务事件流：runner 仅能观测任务生命周期（排队、运行、完成）和已等待时间。
+它看不到智能体正在运行的工具或步骤，因此进度不会声称超出此范围的内容。
 
-With `progress-mode: messages` and `language: en_US`, a run looks like:
+在 `progress-mode: messages` 和 `language: en_US` 下，一次运行如下：
 
 ```
 ⏳ Submitted to Coder (task 3f2a9c1e)
@@ -100,25 +101,22 @@ With `progress-mode: messages` and `language: en_US`, a run looks like:
 <the agent's answer, unprefixed>
 ```
 
-A queued task reports `⏱ Queued · waited Ns` instead. "Still running" updates are sent
-at most once per `progress-interval`, and a run sends at most `progress-max-messages`
-progress messages (including the closing `⚠️ ...` line on timeout, cancellation or
-failure) plus the answer. Some platforms cap how many replies one user message may
-receive (QQ Official: 5), so keep `progress-max-messages` below that cap; the default 4
-always leaves room for the answer.
+排队任务改为报告 `⏱ Queued · waited Ns`。
+“仍在运行”更新每 `progress-interval` 最多发送一次，且每次运行最多发送
+`progress-max-messages` 条进度消息（包括超时、取消或失败时的收尾 `⚠️ ...` 行），再加答案。
+部分平台限制单条用户消息可收到的回复数（QQ 官方机器人：5），
+因此将 `progress-max-messages` 保持低于该上限；默认值 4 始终留有答案空间。
 
-In a Pipeline on a platform without streamed replies (QQ, OneBot, ...), each progress
-message is delivered as its own reply only once LangBot Core includes
-langbot-app/LangBot#2954; earlier Core versions deliver just the answer.
+在不支持流式回复的平台（QQ、OneBot 等）的流水线中，
+仅当 LangBot Core 包含 langbot-app/LangBot#2954 时，每条进度消息才作为独立回复投递；
+此前 Core 版本只投递答案。
 
-`progress-mode: stream` writes the same lines into one message and appends the answer
-at its end. Platforms without streamed replies receive that message once, when the
-run ends; use `messages` there.
+`progress-mode: stream` 将相同行写入一条消息，并在末尾附上答案。
+不支持流式回复的平台在运行结束时一次收到该消息；此时使用 `messages`。
 
-## Mentioned issues
+## 提及的问题
 
-With `expand-issues` on, a message containing an issue identifier such as `LANG-123`
-gets a card before the agent's answer:
+启用 `expand-issues` 后，包含问题标识符（如 `LANG-123`）的消息会在智能体答案之前收到卡片：
 
 ```
 📌 LANG-123 Fix login timeout
@@ -127,37 +125,31 @@ Users are logged out after five minutes...
 https://multica.ai/langbot-app/issues/LANG-123
 ```
 
-- It uses the runner's own server URL, token and workspace. The identifier prefix is read
-  from that workspace, so `GPT-5` or another workspace's `OPS-7` is ignored.
-- A message with nothing but identifiers gets only the card; no agent task is started.
-- It follows the normal message path: in groups, only messages that match a bot route and
-  pass the group response rules reach the runner. To react without a mention, remove the
-  "bot is @mentioned" filter from the group route and add the regular expression
-  `.*LANG-\d+` to the group response rules. Messages with other text then also run the agent.
-- At most 3 issues per message. Unknown issues are skipped, and a failed lookup (10 seconds
-  at most) is only logged. In `messages` mode the card takes one `progress-max-messages` slot.
-- The link is included for Multica Cloud only.
-- Everyone who can talk to the bot can read any issue the token can see.
+- 使用 runner 自己的服务器 URL、令牌及 Workspace。
+  从该 Workspace 读取标识符前缀，故忽略 `GPT-5` 或其他 Workspace 的 `OPS-7`。
+- 仅包含标识符的消息只收到卡片，不启动智能体任务。
+- 遵循正常消息路径：群组中只有匹配机器人路由且通过群响应规则的消息到达 runner。
+  要在未提及机器人时响应，从群路由中移除「机器人被 @提及」过滤器，并在群响应规则中添加正则表达式
+  `.*LANG-\d+`。包含其他文本的消息随后也会运行智能体。
+- 每条消息最多 3 个问题。未知问题跳过，查询失败（最多 10 秒）只记录日志。
+  在 `messages` 模式中，卡片占用一个 `progress-max-messages` 槽位。
+- 仅 Multica Cloud 包含链接。
+- 所有能与机器人聊天的人都可以读取令牌可见的任何问题。
 
-## Behavior notes
+## 行为说明
 
-- Agent runs can take minutes; when `timeout` expires the run fails but the task
-  keeps running in Multica and its reply stays visible there.
-- Transient Multica errors are retried. Reads (agent list, reply checks) are retried
-  on network errors, timeouts, 429 and 5xx, and a failed reply check never ends the
-  run: polling continues until `timeout`. Creating a session or sending a message is
-  resent only when the request provably never reached Multica (connection refused or
-  503), so an agent task is never submitted twice.
-- A reply that was not delivered is not lost. The runner records each submitted task
-  in the conversation state, so if a run ends early (LangBot or the Plugin Runtime
-  restarts, a network outage outlasts `timeout`), the next message in that
-  conversation first delivers the late reply, marked `↩️`, then handles the new
-  message. If the earlier task is still running, its reply follows once the new
-  message's turn is done. Late replies older than 24 hours are dropped; `/multica new`
-  discards a pending one. In `messages` mode a late reply uses one of the
-  `progress-max-messages` slots, keeping the per-message reply cap.
-- If the stored Multica session was deleted or archived, a new one is created and
-  the message is resent once.
-- An agent run that fails in Multica is reported as a failed LangBot run with the
-  Multica failure text; a cancelled task reports `multica.no_reply`.
-- Only text input is forwarded; attachments are not uploaded to Multica.
+- 智能体运行可耗时数分钟；当 `timeout` 到期时运行失败，但任务继续在 Multica 运行，回复在那里仍可见。
+- 短暂 Multica 错误会重试。读取（智能体列表、回复检查）遇到网络错误、超时、429 及 5xx 时重试；
+  回复检查失败不会结束运行：轮询持续到 `timeout`。
+  仅当能够证明请求从未到达 Multica（连接被拒绝或 503）时才重发创建会话或发送消息，
+  因此不会重复提交智能体任务。
+- 未投递的回复不会丢失。runner 将每个已提交任务记录在会话状态中；
+  若运行提前结束（LangBot 或 Plugin Runtime 重启、网络中断持续超过 `timeout`），
+  则该会话中的下一条消息先投递标有 `↩️` 的迟到回复，再处理新消息。
+  若早先任务仍运行，其回复在新消息轮次结束后发出。
+  超过 24 小时的迟到回复丢弃；`/multica new` 丢弃待处理回复。
+  在 `messages` 模式中，迟到回复占一个 `progress-max-messages` 槽位，保持每条消息的回复上限。
+- 若保存的 Multica 会话已删除或归档，则创建新会话并重新发送消息一次。
+- 在 Multica 中失败的智能体运行报告为带 Multica 失败文本的 LangBot 失败运行；
+  已取消任务报告 `multica.no_reply`。
+- 仅转发文本输入；附件不上传至 Multica。

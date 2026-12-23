@@ -1,22 +1,22 @@
 ---
-title: Workspace API
-description: Read and manage Agents, Chats, bots, models, knowledge bases and more from a plugin.
+title: 工作区 API
+description: 在插件中读取和管理 Agent、聊天、机器人、模型、知识库等工作区资源。
 ---
 
-The Workspace API lets a plugin work with the Workspace it is installed in: list and edit Agents and Chats, look up bots, manage models and knowledge bases, read monitoring data, and so on. It exposes the same operations as LangBot's HTTP API, MCP server and Workspace assistant, so a plugin can automate anything a member could do through those interfaces, within the limits the member grants.
+工作区 API 让插件可以操作它所安装的工作区：列出和修改 Agent 与聊天、查询机器人、管理模型和知识库、读取监控数据等。它开放的操作与 LangBot 的 HTTP API、MCP 服务和工作区助手完全相同，因此成员能通过这些途径完成的事，插件都可以在成员授权的范围内自动完成。
 
-Every operation has a stable ID, such as `pipeline.list` or `knowledge.base.retrieve`. A plugin can only call operations it [declares in its manifest](/en/plugin/dev/permissions#declare-permissions) and a member has granted to its installation.
+每个操作都有一个稳定的 ID，例如 `pipeline.list` 或 `knowledge.base.retrieve`。插件只能调用自己[在 manifest 中声明](/en/plugin/dev/permissions#declare-permissions)、并且已由成员授予该安装的操作。
 
 
-Plugins may explicitly request `artifact.create`, `artifact.get`, `artifact.read`, `artifact.read_content`, `artifact.retain`, `artifact.release` and `artifact.delete`. List the seven needed operation IDs individually: `artifact.*` is rejected because it also includes account-only publication and Skill-source operations. Typed calls use `self.plugin.workspace.artifact.<method>(...)`, or the run-bound `ctx.api.workspace` proxy.
+插件可显式申请 `artifact.create`、`artifact.get`、`artifact.read`、`artifact.read_content`、`artifact.retain`、`artifact.release` 和 `artifact.delete`。请逐项列出所需的七个操作 ID：`artifact.*` 还包含仅供账户使用的发布和 Skill 来源操作，因此会被拒绝。类型化调用使用 `self.plugin.workspace.artifact.<method>(...)`，或 run 绑定的 `ctx.api.workspace` 代理。
 
-These Artifacts belong to the installation UUID, not the plugin's author/name, an account or a run. Every operation rechecks the current enabled installation and effective grants; a revoked grant or reinstallation with a new UUID cannot access old assets. Knowing an ID or retaining it does not share access. Account uploads, Skill sources and run handles cannot be imported through these plugin operations. `artifact.skill_resource.create` and `artifact.publication.get/set/disable` remain account/API-key only. See [Artifact API](/en/develop/artifacts).
+这些 Artifact 属于安装 UUID，不属于插件作者/名称、账户或 run。每次操作均重新检查当前安装是否启用及有效授权；撤销权限或以新 UUID 重装后不能访问旧资产。知道 ID 或保留引用并不分享权限。插件操作不能导入账户上传、Skill 来源或 run 句柄。`artifact.skill_resource.create` 和 `artifact.publication.get/set/disable` 仍仅供账户/API key 使用。参见 [Artifact 接口](/en/develop/artifacts)。
 
-For the JSON RPC path, create with `filename`, `content_base64`, optional `mime_type` and `ttl_seconds`. The decoded input is limited to 256 KiB; plugin raw reads use the same 256 KiB ceiling and return `metadata` plus `content_base64`. Prefer `read_content` for bounded text/structured media. This smaller transport limit does not change existing authenticated HTTP upload/download contracts. Retain/release concern this installation's pin; deletion refuses active business references.
+JSON RPC 创建使用 `filename`、`content_base64`、可选的 `mime_type` 和 `ttl_seconds`。解码后的输入最多 256 KiB；插件原始读取同样限制为 256 KiB，返回 `metadata` 和 `content_base64`。有界文本/结构化媒体优先使用 `read_content`。较小的传输限制不改变原已认证 HTTP 上传/下载契约。保留/释放只操作此安装的保留引用；存在有效业务引用时拒绝删除。
 
-## Calling an operation
+## 调用操作 [#calling-an-operation]
 
-From any component, use `self.plugin.workspace`. Each operation has a typed method named after its ID:
+在任意组件中通过 `self.plugin.workspace` 调用。每个操作都有一个按 ID 命名、带类型标注的方法：
 
 ```python
 from langbot_plugin.api.definition.components.tool.tool import Tool
@@ -32,25 +32,25 @@ class WorkspaceSummary(Tool):
         return "Pipelines: " + ", ".join(names)
 ```
 
-Methods take keyword arguments that match the operation's input schema, and editors show their types and documentation. A few names are adjusted to be valid Python: a segment that is a Python keyword gets a trailing underscore (for example `import_`), and other invalid characters become underscores. The arguments are still sent under their original names.
+方法以关键字参数传参，参数与操作的输入结构一一对应，编辑器里能看到它们的类型和说明。少数名称会被调整为合法的 Python 标识符：如果某一段恰好是 Python 关键字，会在末尾加下划线（例如 `import_`），其他非法字符会替换为下划线。发送时仍使用原始参数名。
 
-If you prefer to choose the operation at runtime, call it by ID. Both forms behave identically:
+如果需要在运行时决定调用哪个操作，可以直接按 ID 调用，效果与类型化方法完全相同：
 
 ```python
 result = await self.plugin.workspace.call("knowledge.base.retrieve", kb_uuid=kb_uuid, query="refund policy")
 ```
 
-`await self.plugin.workspace.list()` returns the operations granted to the installation, with their input schemas, grouped into `domains`. It is useful for building a dynamic tool list or checking a grant before offering a feature.
+`await self.plugin.workspace.list()` 返回该安装已获授权的操作及其输入结构，并按 `domains` 分组。可以用它动态生成工具列表，或在提供某项功能前先确认是否已获授权。
 
-### Inside a Runner
+### 在运行器中 [#inside-a-runner]
 
-A Runner receives a run-bound proxy as `ctx.api.workspace`. It offers the same methods and is authorized by the same installation grants; the difference is that LangBot records each call against the current run.
+运行器通过 `ctx.api.workspace` 拿到与本次运行绑定的代理。它提供相同的方法，也由相同的安装授权控制；区别在于 LangBot 会把每次调用记录到当前运行下。
 
-A general-purpose Runner can declare `workspace_operations: ['*']` to offer the full public plugin catalog. Grant operations such as `bot.list` and `skill.create` in **Plugin permissions**, then select the subset for the Agent or Chat. Expose only `ctx.resources.workspace_operations` to the model. An empty list grants no operations. In a custom bridge, use `await ctx.api.workspace.call_selected(operation_id, arguments)` so Core verifies both the run selection and current installation grants.
+通用 Runner 可用 `workspace_operations: ['*']` 让用户从完整的公开插件目录中选择。先在「插件权限」中授权，例如 `bot.list` 和 `skill.create`，再在 Agent 或聊天中勾选需要的操作。仅向模型公开 `ctx.resources.workspace_operations`，空列表表示没有可用操作。自建工具桥用 `await ctx.api.workspace.call_selected(operation_id, arguments)` 调用，Core 会再次校验本轮选择和当前安装授权。
 
-## Results and errors
+## 返回结果与错误 [#results-and-errors]
 
-Workspace calls never raise for business errors. They always return a dictionary:
+工作区调用不会因为业务错误抛出异常，而是始终返回一个字典：
 
 ```python
 # Success
@@ -60,51 +60,51 @@ Workspace calls never raise for business errors. They always return a dictionary
 {"ok": False, "error": {"code": "permission_denied", "message": "...", "details": {...}}}
 ```
 
-Check `ok` before reading `result`. Common error codes:
+读取 `result` 之前先检查 `ok`。常见错误码：
 
-| Code | Meaning |
+| 错误码 | 含义 |
 | --- | --- |
-| `permission_denied` | The operation is not granted to this installation, or the installation is disabled. `details.denied_operations` lists the missing IDs. |
-| `invalid_input` | The arguments do not match the operation's input schema. |
-| `not_found` | The referenced resource does not exist in this Workspace. |
-| `application_error` | The operation ran and failed; `message` explains why. |
+| `permission_denied` | 该安装没有获得这个操作的授权，或者安装已停用。`details.denied_operations` 列出缺少的操作 ID。 |
+| `invalid_input` | 参数不符合操作的输入结构。 |
+| `not_found` | 引用的资源在当前工作区中不存在。 |
+| `application_error` | 操作已执行但失败，`message` 中说明原因。 |
 
-A denied operation is an expected outcome, because members may grant only part of what a plugin declares. Handle it by explaining what is missing rather than failing the whole command or run.
+权限不足是预料之中的情况，因为成员可能只授予插件所声明权限的一部分。遇到时应说明缺少什么，而不是让整个命令或运行失败。
 
-For scheduled Agent tasks, `schedule.runs` can return an `agent_run_id` after an attempt finishes. With the separate `agent.runs.events` grant, use the Agent ID as `processor_id` and this value as `run_id`. Older attempts and attempts that never started an Agent may have no link. For in-progress or older attempts without that link, match the exact `event_id` (`schedule:<scheduled run UUID>`) on the same Agent through the separately granted `agent.runs.list`. A timestamp alone cannot identify a run.
+定时 Agent 任务的一次执行结束后，`schedule.runs` 可返回 `agent_run_id`。插件另获 `agent.runs.events` 授权后，可用 Agent ID 作为 `processor_id`、该字段作为 `run_id` 查询事件。旧记录或未启动 Agent 的执行可能没有关联 ID。 对于正在执行或缺少关联的历史记录，可另行申请 `agent.runs.list`，在同一 Agent 的运行列表中精确匹配 `event_id`（`schedule:<scheduled run UUID>`）。仅凭时间无法确定对应关系。
 
-## Choosing operations to declare
+## 选择要声明的操作 [#choosing-operations-to-declare]
 
-Operations carry a risk level that the member sees when confirming:
+每个操作都有风险等级，成员确认时可以看到：
 
-- **Read** operations only return data, such as `pipeline.list` or `stats.basic`.
-- **Write** operations change Workspace configuration, such as `pipeline.update` or `knowledge.file.store`.
-- **High-risk** operations delete resources, reach outside LangBot, or consume significant resources, such as `bot.delete` or `pipeline.chat.broadcast`. The confirmation dialog highlights them.
+- **读**：只返回数据，例如 `pipeline.list`、`stats.basic`。
+- **写**：修改工作区配置，例如 `pipeline.update`、`knowledge.file.store`。
+- **高危**：删除资源、影响 LangBot 之外的对象，或消耗大量资源，例如 `bot.delete`、`pipeline.chat.broadcast`。确认对话框会单独标出这类操作。
 
-The member who grants an operation must hold its permission themselves (the last column below). Ask only for what your plugin needs; a request for many high-risk operations is likely to be declined or trimmed.
+授予某个操作的成员，自己必须具备该操作要求的权限（见下表最后一列）。只申请插件真正需要的操作；申请大量高危操作，很可能会被拒绝或被删减。
 
-Wildcards such as `knowledge.*` request every operation under a prefix. Not every prefix can be used this way; see [Wildcards](/en/plugin/dev/permissions#wildcards).
+`knowledge.*` 这类通配符会申请某个前缀下的所有操作，但并不是每个前缀都可以这样用，详见[通配符](/en/plugin/dev/permissions#wildcards)。
 
-## Operation reference
+## 操作列表 [#operation-reference]
 
-This reference covers every operation a plugin can request in the current LangBot version, grouped by domain. Methods are shown on `workspace`, which is `self.plugin.workspace` in components and `ctx.api.workspace` in a Runner. The SDK's typed methods are generated from this catalog, so every operation listed here is available as a method.
+下表按领域列出当前 LangBot 版本中插件可以申请的全部操作。方法写作 `workspace` 上的方法：在组件中是 `self.plugin.workspace`，在运行器中是 `ctx.api.workspace`。SDK 的类型化方法就是根据这份目录生成的，因此表中的每个操作都有对应的方法。
 
-### Adapter (`adapter`)
+### 适配器 (`adapter`) [#adapter-adapter]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Get Adapter<br/>Get configuration schema and requirements for an adapter. | `adapter.get`<br/>`workspace.adapter.get()` | Read | `resource.view` |
-| List Adapters<br/>List available chat platform adapters in the workspace. | `adapter.list`<br/>`workspace.adapter.list()` | Read | `resource.view` |
+| 适配器详情<br/>获取适配器的配置结构及要求。 | `adapter.get`<br/>`workspace.adapter.get()` | 读 | `resource.view` |
+| 适配器列表<br/>列出工作区可用的聊天平台适配器。 | `adapter.list`<br/>`workspace.adapter.list()` | 读 | `resource.view` |
 
-### Rendering service
+### 渲染服务 [#rendering-service]
 
-| Operation | Permission | Purpose |
+| 操作 | 权限 | 用途 |
 | --- | --- | --- |
-| `render.text` | `runtime.operate` | Render Markdown |
-| `render.html` | `runtime.operate` | Render HTML or a template |
-| `services.render.get` | `workspace.view` | Read masked settings |
-| `services.render.update` | `workspace.update` | Save provider settings (account only) |
-| `services.render.test` | `workspace.update` | Test the saved connection (account only) |
+| `render.text` | `runtime.operate` | 渲染 Markdown |
+| `render.html` | `runtime.operate` | 渲染 HTML 或模板 |
+| `services.render.get` | `workspace.view` | 读取脱敏设置 |
+| `services.render.update` | `workspace.update` | 保存供应商设置（仅账号） |
+| `services.render.test` | `workspace.update` | 测试已保存的连接（仅账号） |
 
 ```python
 card = await self.plugin.workspace.render_text("**Score:** 42")
@@ -112,328 +112,328 @@ if card["ok"]:
     await ctx.reply(MessageChain([Image(url=card["result"]["image"])]))
 ```
 
-### Artifact (`artifact`)
+### 资产 (`artifact`) [#artifact-artifact]
 
-Request these one by one; `artifact.*` is rejected (see the top of this page). Plugins usually call them through the [typed Artifact helpers](/en/plugin/dev/apis/common#typed-artifact-helpers), which return decoded content and raise `ArtifactOperationError` on failure; the generated methods below return the `ok`/`result` envelope described on this page.
+只能逐项申请，不能用 `artifact.*`（原因见本页开头）。插件通常通过[类型化 Artifact 辅助接口](/en/plugin/dev/apis/common#typed-artifact-helpers)调用，它返回解码后的内容并在失败时抛出 `ArtifactOperationError`；下表的生成方法返回本页的 `ok`/`result` 结构。
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Create Artifact<br/>Create a temporary caller-owned file. | `artifact.create`<br/>`workspace.artifact.create()` | Write | `resource.manage` |
-| Delete Artifact<br/>Delete an unpinned owned file. | `artifact.delete`<br/>`workspace.artifact.delete()` | High risk | `resource.manage` |
-| Get Artifact<br/>Get authorized file metadata without reading bytes. | `artifact.get`<br/>`workspace.artifact.get()` | Read | `resource.view` |
-| Read Artifact<br/>Read an owned file within the requested byte limit. | `artifact.read`<br/>`workspace.artifact.read()` | Read | `resource.view` |
-| Read Artifact content<br/>Read bounded text or structured media from an owned asset. | `artifact.read_content`<br/>`workspace.artifact.read_content()` | Read | `resource.view` |
-| Release Artifact<br/>Release the caller-owned persistent pin. | `artifact.release`<br/>`workspace.artifact.release()` | Write | `resource.manage` |
-| Retain Artifact<br/>Retain an owned file until its pin is released. | `artifact.retain`<br/>`workspace.artifact.retain()` | Write | `resource.manage` |
+| 创建资产<br/>创建由调用方拥有的临时文件。 | `artifact.create`<br/>`workspace.artifact.create()` | 写 | `resource.manage` |
+| 删除资产<br/>删除未加保留引用的自有文件。 | `artifact.delete`<br/>`workspace.artifact.delete()` | 高危 | `resource.manage` |
+| 查看资产<br/>获取经授权的文件元数据，不读取字节。 | `artifact.get`<br/>`workspace.artifact.get()` | 读 | `resource.view` |
+| 读取资产<br/>在请求的字节限制内读取自有文件。 | `artifact.read`<br/>`workspace.artifact.read()` | 读 | `resource.view` |
+| 读取资产内容<br/>读取自有资产中有界的文本或结构化媒体。 | `artifact.read_content`<br/>`workspace.artifact.read_content()` | 读 | `resource.view` |
+| 释放资产<br/>释放调用方拥有的持久保留引用。 | `artifact.release`<br/>`workspace.artifact.release()` | 写 | `resource.manage` |
+| 保留资产<br/>保留自有文件，直到其保留引用被释放。 | `artifact.retain`<br/>`workspace.artifact.retain()` | 写 | `resource.manage` |
 
-### Agent (`agent`)
+### 智能体 (`agent`) [#agent-agent]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Create Agent<br/>Create a new autonomous AI agent in the workspace. | `agent.create`<br/>`workspace.agent.create()` | Write | `resource.manage` |
-| Debug Agent<br/>Execute a test turn on an agent for debugging purposes. | `agent.debug`<br/>`workspace.agent.debug()` | Write | `runtime.operate` |
-| Delete Agent<br/>Delete an autonomous AI agent from the workspace. | `agent.delete`<br/>`workspace.agent.delete()` | High risk | `resource.manage` |
-| Get Agent<br/>Get full configuration and parameters for an AI agent. | `agent.get`<br/>`workspace.agent.get()` | Read | `resource.view` |
-| List Agents<br/>List all autonomous AI agents configured in the workspace. | `agent.list`<br/>`workspace.agent.list()` | Read | `resource.view` |
-| Agent Metadata<br/>Get supported agent capabilities, model types, and schemas. | `agent.metadata`<br/>`workspace.agent.metadata()` | Read | `resource.view` |
-| Get Run Events<br/>Fetch step-by-step trace events for an agent execution run. | `agent.runs.events`<br/>`workspace.agent.runs.events()` | Read | `resource.view` |
-| List Agent Runs<br/>List historical execution runs for an agent or processor. | `agent.runs.list`<br/>`workspace.agent.runs.list()` | Read | `resource.view` |
-| Update Agent<br/>Update configuration, model, or prompts of an agent. | `agent.update`<br/>`workspace.agent.update()` | Write | `resource.manage` |
+| 创建智能体<br/>在工作区创建新的自主 AI 智能体。 | `agent.create`<br/>`workspace.agent.create()` | 写 | `resource.manage` |
+| 调试智能体<br/>执行智能体的一次测试轮次，用于调试。 | `agent.debug`<br/>`workspace.agent.debug()` | 写 | `runtime.operate` |
+| 删除智能体<br/>从工作区删除自主 AI 智能体。 | `agent.delete`<br/>`workspace.agent.delete()` | 高危 | `resource.manage` |
+| 智能体详情<br/>获取 AI 智能体完整的配置与参数。 | `agent.get`<br/>`workspace.agent.get()` | 读 | `resource.view` |
+| 智能体列表<br/>列出工作区配置的所有自主 AI 智能体。 | `agent.list`<br/>`workspace.agent.list()` | 读 | `resource.view` |
+| 智能体元数据<br/>获取支持的智能体能力、模型类型及结构。 | `agent.metadata`<br/>`workspace.agent.metadata()` | 读 | `resource.view` |
+| 运行事件流<br/>获取智能体某次执行的逐步追踪事件。 | `agent.runs.events`<br/>`workspace.agent.runs.events()` | 读 | `resource.view` |
+| 智能体运行列表<br/>列出智能体或处理器的历史执行记录。 | `agent.runs.list`<br/>`workspace.agent.runs.list()` | 读 | `resource.view` |
+| 更新智能体<br/>更新智能体配置、模型或提示词。 | `agent.update`<br/>`workspace.agent.update()` | 写 | `resource.manage` |
 
-### Bot (`bot`)
+### 机器人 (`bot`) [#bot-bot]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| List Bot Admins<br/>List platform users configured as administrators for a bot. | `bot.admins.list`<br/>`workspace.bot.admins.list()` | Read | `resource.view` |
-| Create Bot<br/>Create a new chat bot connected to an IM adapter. | `bot.create`<br/>`workspace.bot.create()` | Write | `resource.manage` |
-| Delete Bot<br/>Delete a chat bot and remove its adapter connection. | `bot.delete`<br/>`workspace.bot.delete()` | High risk | `resource.manage` |
-| Get Bot<br/>Get detailed configuration and status for a specific bot. | `bot.get`<br/>`workspace.bot.get()` | Read | `resource.view` |
-| Apply Group Filter<br/>Apply group filtering rules to enable or disable Chats. | `bot.group_filter.apply`<br/>`workspace.bot.group_filter.apply()` | Write | `resource.manage` |
-| Preview Group Filter<br/>Preview chat group filtering rules for a bot. | `bot.group_filter.preview`<br/>`workspace.bot.group_filter.preview()` | Read | `resource.manage` |
-| List Bots<br/>List all configured chat bots in the workspace. | `bot.list`<br/>`workspace.bot.list()` | Read | `resource.view` |
-| Bot Logs<br/>Fetch runtime connection logs and events for a bot. | `bot.logs`<br/>`workspace.bot.logs()` | Read | `resource.view` |
-| Send Bot Message<br/>Send an outbound message to a chat user or group via a bot. | `bot.message.send`<br/>`workspace.bot.message.send()` | High risk | `runtime.operate` |
-| Test Bot Message<br/>Test bot messaging capability by sending a test message. | `bot.message.test`<br/>`workspace.bot.message.test()` | Write | `resource.manage` |
-| Preview Routes<br/>Preview message routing decisions for a simulated event. | `bot.routes.preview`<br/>`workspace.bot.routes.preview()` | Read | `resource.manage` |
-| Routing Status<br/>Get active message routing bindings and rules for a bot. | `bot.routes.status`<br/>`workspace.bot.routes.status()` | Read | `resource.view` |
-| Bot Runtime Status<br/>Inspect live connection state and health of a bot. | `bot.runtime.get`<br/>`workspace.bot.runtime.get()` | Read | `resource.view` |
-| Update Bot<br/>Update settings or Chat bindings for an existing bot. | `bot.update`<br/>`workspace.bot.update()` | Write | `resource.manage` |
-| Sync Platform Commands<br/>Synchronize enabled bot commands with its platform. | `bot.platform_commands.sync`<br/>`workspace.bot.platform_commands.sync()` | Write | `resource.manage` |
-| List Bot Plugin Registrations<br/>List plugin commands and hooks available on a bot route. | `bot.plugin.registrations.list`<br/>`workspace.bot.plugin.registrations.list()` | Read | `resource.view` |
+| 机器人管理员列表<br/>列出被配置为机器人管理员的平台用户。 | `bot.admins.list`<br/>`workspace.bot.admins.list()` | 读 | `resource.view` |
+| 创建机器人<br/>创建连接到 IM 适配器的新聊天机器人。 | `bot.create`<br/>`workspace.bot.create()` | 写 | `resource.manage` |
+| 删除机器人<br/>删除聊天机器人并移除其适配器连接。 | `bot.delete`<br/>`workspace.bot.delete()` | 高危 | `resource.manage` |
+| 机器人详情<br/>获取指定机器人的详细配置及状态。 | `bot.get`<br/>`workspace.bot.get()` | 读 | `resource.view` |
+| 应用群组过滤<br/>应用群组过滤规则以启用或禁用聊天。 | `bot.group_filter.apply`<br/>`workspace.bot.group_filter.apply()` | 写 | `resource.manage` |
+| 群组过滤预览<br/>预览机器人的聊天群组过滤规则。 | `bot.group_filter.preview`<br/>`workspace.bot.group_filter.preview()` | 读 | `resource.manage` |
+| 机器人列表<br/>列出工作区已配置的所有聊天机器人。 | `bot.list`<br/>`workspace.bot.list()` | 读 | `resource.view` |
+| 机器人运行日志<br/>获取机器人的运行时连接日志及事件。 | `bot.logs`<br/>`workspace.bot.logs()` | 读 | `resource.view` |
+| 发送机器人消息<br/>通过机器人向聊天用户或群组发送出站消息。 | `bot.message.send`<br/>`workspace.bot.message.send()` | 高危 | `runtime.operate` |
+| 测试发送消息<br/>发送测试消息以检验机器人消息能力。 | `bot.message.test`<br/>`workspace.bot.message.test()` | 写 | `resource.manage` |
+| 路由预览<br/>预览模拟事件的消息路由决策。 | `bot.routes.preview`<br/>`workspace.bot.routes.preview()` | 读 | `resource.manage` |
+| 路由状态<br/>获取机器人的有效消息路由绑定及规则。 | `bot.routes.status`<br/>`workspace.bot.routes.status()` | 读 | `resource.view` |
+| 机器人运行时状态<br/>检查机器人的实时连接状态及健康情况。 | `bot.runtime.get`<br/>`workspace.bot.runtime.get()` | 读 | `resource.view` |
+| 更新机器人<br/>更新现有机器人的设置或聊天绑定。 | `bot.update`<br/>`workspace.bot.update()` | 写 | `resource.manage` |
+| 同步平台命令<br/>把已启用的机器人命令同步到其平台。 | `bot.platform_commands.sync`<br/>`workspace.bot.platform_commands.sync()` | 写 | `resource.manage` |
+| 查看机器人插件注册<br/>列出机器人路由可用的插件命令与钩子。 | `bot.plugin.registrations.list`<br/>`workspace.bot.plugin.registrations.list()` | 读 | `resource.view` |
 
-### Extension (`extension`)
+### 扩展 (`extension`) [#extension-extension]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| List All Extensions<br/>List all available plugins, MCP servers, and skills combined. | `extension.list`<br/>`workspace.extension.list()` | Read | `resource.view` |
+| 扩展全览列表<br/>合并列出所有可用插件、MCP 服务和技能。 | `extension.list`<br/>`workspace.extension.list()` | 读 | `resource.view` |
 
-### Knowledge Base (`knowledge`)
+### 知识库 (`knowledge`) [#knowledge-base-knowledge]
 
-LangRAG defaults to full-text search when you omit the embedding model. The file list returns each file’s `uuid` and ingestion status. Listing or retrieving content does not grant permission to edit documents.
+创建 LangRAG 知识库时，省略嵌入模型即可使用默认的全文检索。文件列表会返回每个文件的 `uuid` 和导入状态。列出文件或检索内容的权限不包含文档编辑权限。
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Create Knowledge Base<br/>Create a new knowledge base with storage and vector engine. | `knowledge.base.create`<br/>`workspace.knowledge.base.create()` | Write | `resource.manage` |
-| Delete Knowledge Base<br/>Permanently delete a knowledge base and indexed documents. | `knowledge.base.delete`<br/>`workspace.knowledge.base.delete()` | High risk | `resource.manage` |
-| Get Knowledge Base<br/>Get configuration and indexing status of a knowledge base. | `knowledge.base.get`<br/>`workspace.knowledge.base.get()` | Read | `resource.view` |
-| List Knowledge Bases<br/>List all knowledge bases configured in the workspace. | `knowledge.base.list`<br/>`workspace.knowledge.base.list()` | Read | `resource.view` |
-| Retrieve Knowledge Chunks<br/>Search and retrieve relevant text chunks from knowledge base. | `knowledge.base.retrieve`<br/>`workspace.knowledge.base.retrieve()` | Read | `resource.view` |
-| Update Knowledge Base<br/>Update configuration or description of a knowledge base. | `knowledge.base.update`<br/>`workspace.knowledge.base.update()` | Write | `resource.manage` |
-| Engine Creation Schema<br/>Get configuration schema required to create an engine. | `knowledge.engine.creation_schema`<br/>`workspace.knowledge.engine.creation_schema()` | Read | `resource.view` |
-| List Knowledge Engines<br/>List available storage and vector retrieval engine types. | `knowledge.engine.list`<br/>`workspace.knowledge.engine.list()` | Read | `resource.view` |
-| Engine Retrieval Schema<br/>Get parameter schema for retrieving from an engine. | `knowledge.engine.retrieval_schema`<br/>`workspace.knowledge.engine.retrieval_schema()` | Read | `resource.view` |
-| Delete Knowledge File<br/>Delete an indexed document from a knowledge base. | `knowledge.file.delete`<br/>`workspace.knowledge.file.delete()` | High risk | `resource.manage` |
-| List Knowledge Files<br/>List documents and their status. Use the file uuid as file_id. | `knowledge.file.list`<br/>`workspace.knowledge.file.list()` | Read | `resource.view` |
-| Store Knowledge File<br/>Index and store a document into a knowledge base. | `knowledge.file.store`<br/>`workspace.knowledge.file.store()` | Write | `resource.manage` |
-| List Document Parsers<br/>List supported document parser formats and capabilities. | `knowledge.parser.list`<br/>`workspace.knowledge.parser.list()` | Read | `resource.view` |
+| 创建知识库<br/>创建具有存储及向量引擎的新知识库。 | `knowledge.base.create`<br/>`workspace.knowledge.base.create()` | 写 | `resource.manage` |
+| 删除知识库<br/>永久删除知识库及已索引文档。 | `knowledge.base.delete`<br/>`workspace.knowledge.base.delete()` | 高危 | `resource.manage` |
+| 知识库详情<br/>获取知识库配置及索引状态。 | `knowledge.base.get`<br/>`workspace.knowledge.base.get()` | 读 | `resource.view` |
+| 知识库列表<br/>列出工作区配置的全部知识库。 | `knowledge.base.list`<br/>`workspace.knowledge.base.list()` | 读 | `resource.view` |
+| 检索知识库<br/>从知识库搜索并检索相关文本块。 | `knowledge.base.retrieve`<br/>`workspace.knowledge.base.retrieve()` | 读 | `resource.view` |
+| 更新知识库<br/>更新知识库配置或描述。 | `knowledge.base.update`<br/>`workspace.knowledge.base.update()` | 写 | `resource.manage` |
+| 引擎创建配置结构<br/>获取创建引擎所需的配置结构。 | `knowledge.engine.creation_schema`<br/>`workspace.knowledge.engine.creation_schema()` | 读 | `resource.view` |
+| 知识引擎列表<br/>列出可用的存储与向量检索引擎类型。 | `knowledge.engine.list`<br/>`workspace.knowledge.engine.list()` | 读 | `resource.view` |
+| 引擎检索配置结构<br/>获取从引擎检索所需的参数结构。 | `knowledge.engine.retrieval_schema`<br/>`workspace.knowledge.engine.retrieval_schema()` | 读 | `resource.view` |
+| 删除知识库文件<br/>从知识库删除已索引文档。 | `knowledge.file.delete`<br/>`workspace.knowledge.file.delete()` | 高危 | `resource.manage` |
+| 知识库文件列表<br/>列出文档及其状态。使用文件 uuid 作为 file_id。 | `knowledge.file.list`<br/>`workspace.knowledge.file.list()` | 读 | `resource.view` |
+| 导入知识库文件<br/>将文档索引并存入知识库。 | `knowledge.file.store`<br/>`workspace.knowledge.file.store()` | 写 | `resource.manage` |
+| 文档解析器列表<br/>列出支持的文档解析器格式及能力。 | `knowledge.parser.list`<br/>`workspace.knowledge.parser.list()` | 读 | `resource.view` |
 
-### MCP (`mcp`)
+### MCP 服务 (`mcp`) [#mcp-mcp]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| List MCP Resources<br/>List all resources exposed by connected MCP servers. | `mcp.resource.list`<br/>`workspace.mcp.resource.list()` | Read | `resource.view` |
-| Read MCP Resource<br/>Read contents of a specific resource from an MCP server. | `mcp.resource.read`<br/>`workspace.mcp.resource.read()` | Read | `resource.view` |
-| List MCP Resource Templates<br/>List parameterized resource URI templates from MCP servers. | `mcp.resource.templates`<br/>`workspace.mcp.resource.templates()` | Read | `resource.view` |
-| Delete MCP Server<br/>Disconnect and delete an MCP server from the workspace. | `mcp.server.delete`<br/>`workspace.mcp.server.delete()` | High risk | `resource.manage` |
-| Get MCP Server<br/>Get configuration and parameters of a specific MCP server. | `mcp.server.get`<br/>`workspace.mcp.server.get()` | Read | `resource.view` |
-| List MCP Servers<br/>List configured Model Context Protocol (MCP) servers. | `mcp.server.list`<br/>`workspace.mcp.server.list()` | Read | `resource.view` |
-| MCP Server Logs<br/>Retrieve communication and error logs for an MCP server. | `mcp.server.logs`<br/>`workspace.mcp.server.logs()` | Read | `audit.view` |
-| MCP Server Runtime<br/>Inspect live health and session state of an MCP server. | `mcp.server.runtime`<br/>`workspace.mcp.server.runtime()` | Read | `resource.view` |
-| Test MCP Server Connection<br/>Test connectivity and ping an MCP server configuration. | `mcp.server.test`<br/>`workspace.mcp.server.test()` | Write | `resource.manage` |
+| MCP资源列表<br/>列出已连接 MCP 服务公开的全部资源。 | `mcp.resource.list`<br/>`workspace.mcp.resource.list()` | 读 | `resource.view` |
+| 读取MCP资源<br/>读取 MCP 服务中指定资源的内容。 | `mcp.resource.read`<br/>`workspace.mcp.resource.read()` | 读 | `resource.view` |
+| MCP资源模板列表<br/>列出 MCP 服务的参数化资源 URI 模板。 | `mcp.resource.templates`<br/>`workspace.mcp.resource.templates()` | 读 | `resource.view` |
+| 删除MCP服务<br/>断开并从工作区删除 MCP 服务。 | `mcp.server.delete`<br/>`workspace.mcp.server.delete()` | 高危 | `resource.manage` |
+| MCP服务详情<br/>获取指定 MCP 服务的配置及参数。 | `mcp.server.get`<br/>`workspace.mcp.server.get()` | 读 | `resource.view` |
+| MCP服务列表<br/>列出已配置的模型上下文协议（MCP）服务。 | `mcp.server.list`<br/>`workspace.mcp.server.list()` | 读 | `resource.view` |
+| MCP服务日志<br/>检索 MCP 服务的通信与错误日志。 | `mcp.server.logs`<br/>`workspace.mcp.server.logs()` | 读 | `audit.view` |
+| MCP服务运行时状态<br/>检查 MCP 服务的实时健康及会话状态。 | `mcp.server.runtime`<br/>`workspace.mcp.server.runtime()` | 读 | `resource.view` |
+| 测试MCP服务连接<br/>测试 MCP 服务配置的连接并执行 ping。 | `mcp.server.test`<br/>`workspace.mcp.server.test()` | 写 | `resource.manage` |
 
-### Model (`model`)
+### 模型 (`model`) [#model-model]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Create Embedding Model<br/>Configure and add a new embedding model to the workspace. | `model.embedding.create`<br/>`workspace.model.embedding.create()` | Write | `provider_secret.manage` |
-| Delete Embedding Model<br/>Delete an embedding model configuration from the workspace. | `model.embedding.delete`<br/>`workspace.model.embedding.delete()` | High risk | `resource.manage` |
-| Get Embedding Model<br/>Get configuration and parameters of an embedding model. | `model.embedding.get`<br/>`workspace.model.embedding.get()` | Read | `resource.view` |
-| List Embedding Models<br/>List all text embedding models configured in the workspace. | `model.embedding.list`<br/>`workspace.model.embedding.list()` | Read | `resource.view` |
-| List Embeddings by Provider<br/>List embedding models configured under a specific provider. | `model.embedding.list_by_provider`<br/>`workspace.model.embedding.list_by_provider()` | Read | `resource.view` |
-| Test Embedding Model<br/>Test vector generation and connectivity for embedding model. | `model.embedding.test`<br/>`workspace.model.embedding.test()` | Write | `provider_secret.manage` |
-| Update Embedding Model<br/>Update configuration and parameters of an embedding model. | `model.embedding.update`<br/>`workspace.model.embedding.update()` | Write | `provider_secret.manage` |
-| Create LLM Model<br/>Configure and add a new LLM model to the workspace. | `model.llm.create`<br/>`workspace.model.llm.create()` | Write | `provider_secret.manage` |
-| Get Default LLM Model<br/>Get workspace default large language model configuration. | `model.llm.default.get`<br/>`workspace.model.llm.default.get()` | Read | `resource.manage` |
-| Delete LLM Model<br/>Delete an LLM model configuration from the workspace. | `model.llm.delete`<br/>`workspace.model.llm.delete()` | High risk | `resource.manage` |
-| Get LLM Model<br/>Get configuration and parameters of a specific LLM model. | `model.llm.get`<br/>`workspace.model.llm.get()` | Read | `resource.view` |
-| List LLM Models<br/>List all configured large language models in the workspace. | `model.llm.list`<br/>`workspace.model.llm.list()` | Read | `resource.view` |
-| List LLMs by Provider<br/>List LLM models configured under a specific model provider. | `model.llm.list_by_provider`<br/>`workspace.model.llm.list_by_provider()` | Read | `resource.view` |
-| Get Starred LLM Model<br/>Get the starred favorite LLM model of the workspace. | `model.llm.starred.get`<br/>`workspace.model.llm.starred.get()` | Read | `resource.view` |
-| Set Starred LLM Model<br/>Designate a specific LLM model as the starred favorite. | `model.llm.starred.set`<br/>`workspace.model.llm.starred.set()` | Write | `provider_secret.manage` |
-| Test LLM Model<br/>Test connectivity and response generation for an LLM model. | `model.llm.test`<br/>`workspace.model.llm.test()` | Write | `provider_secret.manage` |
-| Update LLM Model<br/>Update configuration and parameters of an LLM model. | `model.llm.update`<br/>`workspace.model.llm.update()` | Write | `provider_secret.manage` |
-| Create Rerank Model<br/>Configure and add a new rerank model to the workspace. | `model.rerank.create`<br/>`workspace.model.rerank.create()` | Write | `provider_secret.manage` |
-| Delete Rerank Model<br/>Delete a rerank model configuration from the workspace. | `model.rerank.delete`<br/>`workspace.model.rerank.delete()` | High risk | `resource.manage` |
-| Get Rerank Model<br/>Get configuration and parameters of a rerank model. | `model.rerank.get`<br/>`workspace.model.rerank.get()` | Read | `resource.view` |
-| List Rerank Models<br/>List all document reranking models in the workspace. | `model.rerank.list`<br/>`workspace.model.rerank.list()` | Read | `resource.view` |
-| List Reranks by Provider<br/>List rerank models configured under a specific provider. | `model.rerank.list_by_provider`<br/>`workspace.model.rerank.list_by_provider()` | Read | `resource.view` |
-| Test Rerank Model<br/>Test connectivity and scoring capability of a rerank model. | `model.rerank.test`<br/>`workspace.model.rerank.test()` | Write | `provider_secret.manage` |
-| Update Rerank Model<br/>Update configuration and parameters of a rerank model. | `model.rerank.update`<br/>`workspace.model.rerank.update()` | Write | `provider_secret.manage` |
-| List ASR Models<br/>List configured speech recognition models. | `model.asr.list`<br/>`workspace.model.asr.list()` | Read | `resource.view` |
-| List TTS Models<br/>List configured text-to-speech models. | `model.tts.list`<br/>`workspace.model.tts.list()` | Read | `resource.view` |
+| 创建嵌入模型<br/>配置新的嵌入模型并添加到工作区。 | `model.embedding.create`<br/>`workspace.model.embedding.create()` | 写 | `provider_secret.manage` |
+| 删除嵌入模型<br/>从工作区删除嵌入模型配置。 | `model.embedding.delete`<br/>`workspace.model.embedding.delete()` | 高危 | `resource.manage` |
+| 嵌入模型详情<br/>获取嵌入模型配置及参数。 | `model.embedding.get`<br/>`workspace.model.embedding.get()` | 读 | `resource.view` |
+| 嵌入模型列表<br/>列出工作区配置的全部文本嵌入模型。 | `model.embedding.list`<br/>`workspace.model.embedding.list()` | 读 | `resource.view` |
+| 按供应商列出嵌入模型<br/>列出指定供应商下配置的嵌入模型。 | `model.embedding.list_by_provider`<br/>`workspace.model.embedding.list_by_provider()` | 读 | `resource.view` |
+| 测试嵌入模型<br/>测试嵌入模型的向量生成及连通性。 | `model.embedding.test`<br/>`workspace.model.embedding.test()` | 写 | `provider_secret.manage` |
+| 更新嵌入模型<br/>更新嵌入模型配置与参数。 | `model.embedding.update`<br/>`workspace.model.embedding.update()` | 写 | `provider_secret.manage` |
+| 创建大语言模型<br/>配置新的 LLM 模型并添加到工作区。 | `model.llm.create`<br/>`workspace.model.llm.create()` | 写 | `provider_secret.manage` |
+| 获取默认LLM模型<br/>获取工作区默认大语言模型的配置。 | `model.llm.default.get`<br/>`workspace.model.llm.default.get()` | 读 | `resource.manage` |
+| 删除大语言模型<br/>从工作区删除 LLM 模型配置。 | `model.llm.delete`<br/>`workspace.model.llm.delete()` | 高危 | `resource.manage` |
+| 大语言模型详情<br/>获取指定 LLM 模型配置及参数。 | `model.llm.get`<br/>`workspace.model.llm.get()` | 读 | `resource.view` |
+| 大语言模型列表<br/>列出工作区配置的全部大语言模型。 | `model.llm.list`<br/>`workspace.model.llm.list()` | 读 | `resource.view` |
+| 按供应商列出LLM模型<br/>列出指定模型供应商下配置的 LLM 模型。 | `model.llm.list_by_provider`<br/>`workspace.model.llm.list_by_provider()` | 读 | `resource.view` |
+| 获取标星LLM模型<br/>获取工作区标星收藏的 LLM 模型。 | `model.llm.starred.get`<br/>`workspace.model.llm.starred.get()` | 读 | `resource.view` |
+| 设置标星LLM模型<br/>将指定 LLM 模型设置为标星收藏。 | `model.llm.starred.set`<br/>`workspace.model.llm.starred.set()` | 写 | `provider_secret.manage` |
+| 测试大语言模型<br/>测试 LLM 模型的连通性及响应生成。 | `model.llm.test`<br/>`workspace.model.llm.test()` | 写 | `provider_secret.manage` |
+| 更新大语言模型<br/>更新 LLM 模型配置及参数。 | `model.llm.update`<br/>`workspace.model.llm.update()` | 写 | `provider_secret.manage` |
+| 创建重排模型<br/>配置新的重排模型并添加到工作区。 | `model.rerank.create`<br/>`workspace.model.rerank.create()` | 写 | `provider_secret.manage` |
+| 删除重排模型<br/>从工作区删除重排模型配置。 | `model.rerank.delete`<br/>`workspace.model.rerank.delete()` | 高危 | `resource.manage` |
+| 重排模型详情<br/>获取重排模型的配置与参数。 | `model.rerank.get`<br/>`workspace.model.rerank.get()` | 读 | `resource.view` |
+| 重排模型列表<br/>列出工作区全部文档重排模型。 | `model.rerank.list`<br/>`workspace.model.rerank.list()` | 读 | `resource.view` |
+| 按供应商列出重排模型<br/>列出指定供应商下配置的重排模型。 | `model.rerank.list_by_provider`<br/>`workspace.model.rerank.list_by_provider()` | 读 | `resource.view` |
+| 测试重排模型<br/>测试重排模型的连通性及评分能力。 | `model.rerank.test`<br/>`workspace.model.rerank.test()` | 写 | `provider_secret.manage` |
+| 更新重排模型<br/>更新重排模型配置及参数。 | `model.rerank.update`<br/>`workspace.model.rerank.update()` | 写 | `provider_secret.manage` |
+| 列出语音识别模型<br/>列出已配置的语音识别模型。 | `model.asr.list`<br/>`workspace.model.asr.list()` | 读 | `resource.view` |
+| 列出语音合成模型<br/>列出已配置的文本转语音模型。 | `model.tts.list`<br/>`workspace.model.tts.list()` | 读 | `resource.view` |
 
-### Monitoring (`monitoring`)
+### 监控审计 (`monitoring`) [#monitoring-monitoring]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Embedding Call Metrics<br/>Query embedding generation metrics and latency statistics. | `monitoring.embedding_calls`<br/>`workspace.monitoring.embedding_calls()` | Read | `resource.view` |
-| Error Logs<br/>Query runtime errors and failures across bots and Chats. | `monitoring.errors`<br/>`workspace.monitoring.errors()` | Read | `resource.view` |
-| Execution Details<br/>Get detailed traces and step execution events for a specific execution. | `monitoring.execution.detail`<br/>`workspace.monitoring.execution.detail()` | Read | `resource.view` |
-| List Executions<br/>Query execution history records across bots, Chats, and agents. | `monitoring.executions`<br/>`workspace.monitoring.executions()` | Read | `resource.view` |
-| List User Feedback<br/>List user ratings and feedback records on bot responses. | `monitoring.feedback.list`<br/>`workspace.monitoring.feedback.list()` | Read | `resource.view` |
-| Feedback Statistics<br/>Get aggregated positive and negative user feedback metrics. | `monitoring.feedback.stats`<br/>`workspace.monitoring.feedback.stats()` | Read | `resource.view` |
-| In-Flight Executions<br/>Inspect currently active in-flight requests and Chat runs. | `monitoring.inflight`<br/>`workspace.monitoring.inflight()` | Read | `resource.view` |
-| LLM Call Metrics<br/>Query model invocation counts, latencies, and token stats. | `monitoring.llm_calls`<br/>`workspace.monitoring.llm_calls()` | Read | `resource.view` |
-| Message Details<br/>Retrieve full metadata and trace details for a single message. | `monitoring.message.detail`<br/>`workspace.monitoring.message.detail()` | Read | `resource.view` |
-| Query Messages<br/>Query processed chat messages across bot sessions. | `monitoring.messages`<br/>`workspace.monitoring.messages()` | Read | `resource.view` |
-| Monitoring Overview<br/>Get aggregated monitoring overview statistics for bots and Chats. | `monitoring.overview`<br/>`workspace.monitoring.overview()` | Read | `resource.view` |
-| Session Analysis<br/>Analyze session metrics, duration, and token usage for a session. | `monitoring.session.analysis`<br/>`workspace.monitoring.session.analysis()` | Read | `resource.view` |
-| Reset Session<br/>Reset a chat session and clear its context window. | `monitoring.session.reset`<br/>`workspace.monitoring.session.reset()` | High risk | `resource.manage` |
-| List Sessions<br/>List active and historical chat sessions across bots. | `monitoring.sessions`<br/>`workspace.monitoring.sessions()` | Read | `resource.view` |
-| Token Usage Statistics<br/>Query token consumption metrics aggregated by time buckets. | `monitoring.tokens`<br/>`workspace.monitoring.tokens()` | Read | `resource.view` |
-| Tool Call Metrics<br/>Query tool invocation history and execution performance. | `monitoring.tool_calls`<br/>`workspace.monitoring.tool_calls()` | Read | `resource.view` |
+| 嵌入模型调用统计<br/>查询嵌入生成指标及延迟统计。 | `monitoring.embedding_calls`<br/>`workspace.monitoring.embedding_calls()` | 读 | `resource.view` |
+| 错误日志<br/>查询机器人及聊天中的运行时错误及故障。 | `monitoring.errors`<br/>`workspace.monitoring.errors()` | 读 | `resource.view` |
+| 执行详情<br/>获取指定执行的详细追踪与步骤执行事件。 | `monitoring.execution.detail`<br/>`workspace.monitoring.execution.detail()` | 读 | `resource.view` |
+| 执行记录列表<br/>查询机器人、聊天及智能体的历史执行记录。 | `monitoring.executions`<br/>`workspace.monitoring.executions()` | 读 | `resource.view` |
+| 用户反馈列表<br/>列出用户对机器人响应的评分与反馈记录。 | `monitoring.feedback.list`<br/>`workspace.monitoring.feedback.list()` | 读 | `resource.view` |
+| 用户反馈统计<br/>获取汇总的正向和负向用户反馈指标。 | `monitoring.feedback.stats`<br/>`workspace.monitoring.feedback.stats()` | 读 | `resource.view` |
+| 进行中任务监控<br/>检查当前正在处理的请求及聊天运行。 | `monitoring.inflight`<br/>`workspace.monitoring.inflight()` | 读 | `resource.view` |
+| 大模型调用统计<br/>查询模型调用次数、延迟及 token 统计。 | `monitoring.llm_calls`<br/>`workspace.monitoring.llm_calls()` | 读 | `resource.view` |
+| 消息详情<br/>检索单条消息完整元数据及追踪详情。 | `monitoring.message.detail`<br/>`workspace.monitoring.message.detail()` | 读 | `resource.view` |
+| 消息历史查询<br/>查询各机器人会话中已处理的聊天消息。 | `monitoring.messages`<br/>`workspace.monitoring.messages()` | 读 | `resource.view` |
+| 监控总览<br/>获取机器人及聊天的汇总监控统计。 | `monitoring.overview`<br/>`workspace.monitoring.overview()` | 读 | `resource.view` |
+| 会话分析<br/>分析会话指标、持续时间及 token 用量。 | `monitoring.session.analysis`<br/>`workspace.monitoring.session.analysis()` | 读 | `resource.view` |
+| 重置会话<br/>重置聊天会话并清空上下文窗口。 | `monitoring.session.reset`<br/>`workspace.monitoring.session.reset()` | 高危 | `resource.manage` |
+| 会话列表<br/>列出各机器人的活跃及历史聊天会话。 | `monitoring.sessions`<br/>`workspace.monitoring.sessions()` | 读 | `resource.view` |
+| 代币消耗统计<br/>查询按时间区间汇总的 token 消耗指标。 | `monitoring.tokens`<br/>`workspace.monitoring.tokens()` | 读 | `resource.view` |
+| 工具调用统计<br/>查询工具调用历史及执行性能。 | `monitoring.tool_calls`<br/>`workspace.monitoring.tool_calls()` | 读 | `resource.view` |
 
-### Chat (`pipeline`)
+### 聊天 (`pipeline`) [#chat-pipeline]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Broadcast Chat Message<br/>Broadcast a message to all active Chat debug clients. | `pipeline.chat.broadcast`<br/>`workspace.pipeline.chat.broadcast()` | High risk | `runtime.operate` |
-| Chat Connections<br/>Inspect live websocket connection status for Chat debugging. | `pipeline.chat.connections`<br/>`workspace.pipeline.chat.connections()` | Read | `runtime.operate` |
-| Chat Debug History<br/>Retrieve debug chat message history for a Chat session. | `pipeline.chat.history`<br/>`workspace.pipeline.chat.history()` | Read | `runtime.operate` |
-| Reset Chat Session<br/>Clear memory and chat history for a Chat debug session. | `pipeline.chat.reset`<br/>`workspace.pipeline.chat.reset()` | High risk | `runtime.operate` |
-| Copy Chat<br/>Duplicate an existing Chat to create a new copy. | `pipeline.copy`<br/>`workspace.pipeline.copy()` | Write | `resource.manage` |
-| Create Chat<br/>Create a new Chat in the workspace. | `pipeline.create`<br/>`workspace.pipeline.create()` | Write | `resource.manage` |
-| Chat Defaults<br/>Get template defaults and initial values for new Chats. | `pipeline.defaults`<br/>`workspace.pipeline.defaults()` | Read | `resource.view` |
-| Delete Chat<br/>Permanently delete a Chat from the workspace. | `pipeline.delete`<br/>`workspace.pipeline.delete()` | High risk | `resource.manage` |
-| Get Chat Extensions<br/>Get bound plugins, MCP servers, and tools for a Chat. | `pipeline.extensions.get`<br/>`workspace.pipeline.extensions.get()` | Read | `resource.view` |
-| Update Chat Extensions<br/>Update bound plugins, MCP servers, and tools on a Chat. | `pipeline.extensions.update`<br/>`workspace.pipeline.extensions.update()` | Write | `resource.manage` |
-| Get Chat<br/>Get complete definition and node graph of a Chat. | `pipeline.get`<br/>`workspace.pipeline.get()` | Read | `resource.view` |
-| List Chats<br/>List all Chats in the workspace. | `pipeline.list`<br/>`workspace.pipeline.list()` | Read | `resource.view` |
-| Chat Metadata<br/>Get available component types and node specifications. | `pipeline.metadata`<br/>`workspace.pipeline.metadata()` | Read | `resource.view` |
-| Run Chat<br/>Execute a Chat run with custom input data. | `pipeline.run`<br/>`workspace.pipeline.run()` | Write | `runtime.operate` |
-| Update Chat<br/>Update topology, nodes, or settings of a Chat. | `pipeline.update`<br/>`workspace.pipeline.update()` | Write | `resource.manage` |
+| 广播聊天消息<br/>向所有活跃聊天调试客户端广播消息。 | `pipeline.chat.broadcast`<br/>`workspace.pipeline.chat.broadcast()` | 高危 | `runtime.operate` |
+| 聊天连接状态<br/>检查聊天调试的实时 websocket 连接状态。 | `pipeline.chat.connections`<br/>`workspace.pipeline.chat.connections()` | 读 | `runtime.operate` |
+| 聊天调试历史<br/>检索聊天会话的调试消息历史。 | `pipeline.chat.history`<br/>`workspace.pipeline.chat.history()` | 读 | `runtime.operate` |
+| 重置聊天会话<br/>清空聊天调试会话的记忆与聊天历史。 | `pipeline.chat.reset`<br/>`workspace.pipeline.chat.reset()` | 高危 | `runtime.operate` |
+| 复制聊天<br/>复制现有聊天，创建一个新的副本。 | `pipeline.copy`<br/>`workspace.pipeline.copy()` | 写 | `resource.manage` |
+| 创建聊天<br/>在工作区创建新的聊天。 | `pipeline.create`<br/>`workspace.pipeline.create()` | 写 | `resource.manage` |
+| 聊天默认配置<br/>获取新聊天的模板默认值及初始值。 | `pipeline.defaults`<br/>`workspace.pipeline.defaults()` | 读 | `resource.view` |
+| 删除聊天<br/>永久从工作区删除聊天。 | `pipeline.delete`<br/>`workspace.pipeline.delete()` | 高危 | `resource.manage` |
+| 获取聊天扩展<br/>获取聊天绑定的插件、MCP 服务及工具。 | `pipeline.extensions.get`<br/>`workspace.pipeline.extensions.get()` | 读 | `resource.view` |
+| 更新聊天扩展<br/>更新聊天绑定的插件、MCP 服务及工具。 | `pipeline.extensions.update`<br/>`workspace.pipeline.extensions.update()` | 写 | `resource.manage` |
+| 聊天详情<br/>获取聊天的完整定义及节点图。 | `pipeline.get`<br/>`workspace.pipeline.get()` | 读 | `resource.view` |
+| 聊天列表<br/>列出工作区全部聊天。 | `pipeline.list`<br/>`workspace.pipeline.list()` | 读 | `resource.view` |
+| 聊天元数据<br/>获取可用组件类型及节点规范。 | `pipeline.metadata`<br/>`workspace.pipeline.metadata()` | 读 | `resource.view` |
+| 执行聊天<br/>用自定义输入数据执行一次聊天运行。 | `pipeline.run`<br/>`workspace.pipeline.run()` | 写 | `runtime.operate` |
+| 更新聊天<br/>更新聊天拓扑、节点或设置。 | `pipeline.update`<br/>`workspace.pipeline.update()` | 写 | `resource.manage` |
 
-### Plugin (`plugin`)
+### 插件 (`plugin`) [#plugin-plugin]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Get Plugin Config<br/>Get configured parameters and settings for a plugin. | `plugin.config.get`<br/>`workspace.plugin.config.get()` | Read | `resource.view` |
-| Plugin Debug Info<br/>Inspect internal plugin runtime process state and memory. | `plugin.debug_info`<br/>`workspace.plugin.debug_info()` | Read | `resource.manage` |
-| Get Plugin<br/>Get detailed metadata and manifest for an installed plugin. | `plugin.get`<br/>`workspace.plugin.get()` | Read | `resource.view` |
-| Plugin GitHub Assets<br/>List downloadable asset files for a GitHub release. | `plugin.github.assets`<br/>`workspace.plugin.github.assets()` | Read | `resource.view` |
-| Plugin GitHub Branches<br/>List branches, tags and the default branch for a repository. | `plugin.github.refs`<br/>`workspace.plugin.github.refs()` | Read | `resource.view` |
-| Plugin GitHub Releases<br/>List releases of a plugin repository hosted on GitHub. | `plugin.github.releases`<br/>`workspace.plugin.github.releases()` | Read | `resource.view` |
-| Install Plugin from Marketplace<br/>Install a certified plugin from the official marketplace. | `plugin.install.marketplace`<br/>`workspace.plugin.install.marketplace()` | High risk | `resource.manage` |
-| List Plugins<br/>List all installed plugins and their running status. | `plugin.list`<br/>`workspace.plugin.list()` | Read | `resource.view` |
-| Plugin Logs<br/>Fetch runtime logs and error messages from a plugin. | `plugin.logs`<br/>`workspace.plugin.logs()` | Read | `audit.view` |
-| Read Marketplace Plugin README<br/>Read the README of a plugin on the marketplace before installing it. | `plugin.marketplace.readme`<br/>`workspace.plugin.marketplace.readme()` | Read | `resource.view` |
-| Search Plugin Marketplace<br/>Search the LangBot Plugin Marketplace for installable plugins. | `plugin.marketplace.search`<br/>`workspace.plugin.marketplace.search()` | Read | `resource.view` |
-| Plugin Readme<br/>Get documentation and usage instructions for a plugin. | `plugin.readme`<br/>`workspace.plugin.readme()` | Read | `resource.view` |
-| Plugin Webhooks<br/>List the public webhook URLs of a plugin. | `plugin.webhooks`<br/>`workspace.plugin.webhooks()` | Read | `resource.view` |
-| List Plugin Commands<br/>List commands provided by installed plugins. | `plugin.commands.list`<br/>`workspace.plugin.commands.list()` | Read | `resource.view` |
+| 获取插件配置<br/>获取插件已配置的参数及设置。 | `plugin.config.get`<br/>`workspace.plugin.config.get()` | 读 | `resource.view` |
+| 插件调试信息<br/>查看插件内部运行进程状态及内存。 | `plugin.debug_info`<br/>`workspace.plugin.debug_info()` | 读 | `resource.manage` |
+| 插件详情<br/>获取已安装插件的详细元数据及 manifest。 | `plugin.get`<br/>`workspace.plugin.get()` | 读 | `resource.view` |
+| GitHub发布包资源<br/>列出 GitHub 发布版本的可下载资产文件。 | `plugin.github.assets`<br/>`workspace.plugin.github.assets()` | 读 | `resource.view` |
+| GitHub 分支、标签和默认分支<br/>列出仓库的分支、标签及默认分支。 | `plugin.github.refs`<br/>`workspace.plugin.github.refs()` | 读 | `resource.view` |
+| GitHub发布版本<br/>列出托管于 GitHub 的插件仓库发布版本。 | `plugin.github.releases`<br/>`workspace.plugin.github.releases()` | 读 | `resource.view` |
+| 从市场安装插件<br/>从官方市场安装经认证的插件。 | `plugin.install.marketplace`<br/>`workspace.plugin.install.marketplace()` | 高危 | `resource.manage` |
+| 插件列表<br/>列出所有已安装插件及其运行状态。 | `plugin.list`<br/>`workspace.plugin.list()` | 读 | `resource.view` |
+| 插件运行日志<br/>获取插件的运行日志及错误消息。 | `plugin.logs`<br/>`workspace.plugin.logs()` | 读 | `audit.view` |
+| 读取市场插件说明<br/>安装前读取市场插件的 README。 | `plugin.marketplace.readme`<br/>`workspace.plugin.marketplace.readme()` | 读 | `resource.view` |
+| 搜索插件市场<br/>在 LangBot 插件市场搜索可安装插件。 | `plugin.marketplace.search`<br/>`workspace.plugin.marketplace.search()` | 读 | `resource.view` |
+| 插件说明文档<br/>获取插件文档及使用说明。 | `plugin.readme`<br/>`workspace.plugin.readme()` | 读 | `resource.view` |
+| 插件 Webhook 地址<br/>列出插件的公开 webhook URL。 | `plugin.webhooks`<br/>`workspace.plugin.webhooks()` | 读 | `resource.view` |
+| 列出插件命令<br/>列出已安装插件提供的命令。 | `plugin.commands.list`<br/>`workspace.plugin.commands.list()` | 读 | `resource.view` |
 
-### Model Provider (`provider`)
+### 模型供应商 (`provider`) [#model-provider-provider]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Create Provider<br/>Add a new model provider and credentials to the workspace. | `provider.create`<br/>`workspace.provider.create()` | Write | `provider_secret.manage` |
-| Delete Provider<br/>Delete a model provider and its associated models. | `provider.delete`<br/>`workspace.provider.delete()` | High risk | `resource.manage` |
-| Get Provider<br/>Get configuration and credentials of a model provider. | `provider.get`<br/>`workspace.provider.get()` | Read | `resource.view` |
-| List Providers<br/>List all configured model providers in the workspace. | `provider.list`<br/>`workspace.provider.list()` | Read | `resource.view` |
-| Provider Models Count<br/>Count models configured under a specific model provider. | `provider.models.count`<br/>`workspace.provider.models.count()` | Read | `resource.view` |
-| Scan Provider Models<br/>Scan remote provider endpoint for available models. | `provider.models.scan`<br/>`workspace.provider.models.scan()` | Write | `provider_secret.manage` |
-| Update Provider<br/>Update credentials or base URL of a model provider. | `provider.update`<br/>`workspace.provider.update()` | Write | `provider_secret.manage` |
+| 创建供应商<br/>将新模型供应商及凭据添加到工作区。 | `provider.create`<br/>`workspace.provider.create()` | 写 | `provider_secret.manage` |
+| 删除供应商<br/>删除模型供应商及其关联模型。 | `provider.delete`<br/>`workspace.provider.delete()` | 高危 | `resource.manage` |
+| 供应商详情<br/>获取模型供应商配置及凭据。 | `provider.get`<br/>`workspace.provider.get()` | 读 | `resource.view` |
+| 供应商列表<br/>列出工作区中配置的所有模型供应商。 | `provider.list`<br/>`workspace.provider.list()` | 读 | `resource.view` |
+| 供应商模型数量<br/>统计指定模型供应商下配置的模型数量。 | `provider.models.count`<br/>`workspace.provider.models.count()` | 读 | `resource.view` |
+| 扫描供应商可用模型<br/>扫描远程供应商端点的可用模型。 | `provider.models.scan`<br/>`workspace.provider.models.scan()` | 写 | `provider_secret.manage` |
+| 更新供应商<br/>更新模型供应商的凭据或基础 URL。 | `provider.update`<br/>`workspace.provider.update()` | 写 | `provider_secret.manage` |
 
-### Requester (`requester`)
+### 请求器 (`requester`) [#requester-requester]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Get Requester<br/>Get configuration and capabilities of an HTTP requester. | `requester.get`<br/>`workspace.requester.get()` | Read | `resource.view` |
-| List Requesters<br/>List HTTP request client adapters used for model calls. | `requester.list`<br/>`workspace.requester.list()` | Read | `resource.view` |
+| 请求器详情<br/>获取 HTTP 请求器的配置及能力。 | `requester.get`<br/>`workspace.requester.get()` | 读 | `resource.view` |
+| 请求器列表<br/>列出模型调用使用的 HTTP 请求客户端适配器。 | `requester.list`<br/>`workspace.requester.list()` | 读 | `resource.view` |
 
-### Scheduled Task (`schedule`)
+### 定时任务 (`schedule`) [#scheduled-task-schedule]
 
-These operations manage every schedule in the Workspace. A plugin that only manages its own schedules should use `schedule.self.*` instead; see [Plugin scheduled tasks](/en/plugin/dev/apis/common#plugin-scheduled-tasks).
+下表是管理工作区全部定时任务的操作。插件只管理自己的定时任务时，应改用 `schedule.self.*`，见[插件定时任务](/en/plugin/dev/apis/common#plugin-scheduled-tasks)。
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Archive Scheduled Task<br/>Archive a scheduled task while retaining its run history. | `schedule.archive`<br/>`workspace.schedule.archive()` | High risk | `resource.manage` |
-| Create Scheduled Task<br/>Create a tenant-scoped scheduled task. | `schedule.create`<br/>`workspace.schedule.create()` | High risk | `resource.manage` |
-| Delete Scheduled Task<br/>Delete a scheduled task and its retained history. | `schedule.delete`<br/>`workspace.schedule.delete()` | High risk | `resource.manage` |
-| Get Scheduled Task<br/>Get one scheduled task from the authenticated Workspace. | `schedule.get`<br/>`workspace.schedule.get()` | Read | `resource.view` |
-| List Scheduled Tasks<br/>List scheduled tasks in the authenticated Workspace. | `schedule.list`<br/>`workspace.schedule.list()` | Read | `resource.view` |
-| Pause Scheduled Task<br/>Pause a scheduled task without deleting its definition. | `schedule.pause`<br/>`workspace.schedule.pause()` | Write | `resource.manage` |
-| Preview Schedule<br/>Preview upcoming fire times without creating a task. | `schedule.preview`<br/>`workspace.schedule.preview()` | Read | `resource.view` |
-| Resume Scheduled Task<br/>Resume a paused scheduled task. | `schedule.resume`<br/>`workspace.schedule.resume()` | Write | `resource.manage` |
-| Cancel Scheduled Run<br/>Cancel one running scheduled occurrence. | `schedule.run_cancel`<br/>`workspace.schedule.run_cancel()` | High risk | `resource.manage` |
-| List Scheduled Runs<br/>List recent runs for one scheduled task. | `schedule.runs`<br/>`workspace.schedule.runs()` | Read | `resource.view` |
-| Trigger Scheduled Task<br/>Run a scheduled task immediately. | `schedule.trigger`<br/>`workspace.schedule.trigger()` | High risk | `resource.manage` |
-| Update Scheduled Task<br/>Update a scheduled task definition. | `schedule.update`<br/>`workspace.schedule.update()` | High risk | `resource.manage` |
+| 归档定时任务<br/>归档定时任务并保留运行历史。 | `schedule.archive`<br/>`workspace.schedule.archive()` | 高危 | `resource.manage` |
+| 创建定时任务<br/>创建租户范围内的定时任务。 | `schedule.create`<br/>`workspace.schedule.create()` | 高危 | `resource.manage` |
+| 删除定时任务<br/>删除定时任务及其保留历史。 | `schedule.delete`<br/>`workspace.schedule.delete()` | 高危 | `resource.manage` |
+| 定时任务详情<br/>从已认证的工作区获取一个定时任务。 | `schedule.get`<br/>`workspace.schedule.get()` | 读 | `resource.view` |
+| 定时任务列表<br/>列出已认证工作区的定时任务。 | `schedule.list`<br/>`workspace.schedule.list()` | 读 | `resource.view` |
+| 暂停定时任务<br/>暂停定时任务而不删除其定义。 | `schedule.pause`<br/>`workspace.schedule.pause()` | 写 | `resource.manage` |
+| 预览定时任务<br/>不创建任务即可预览即将到来的触发时间。 | `schedule.preview`<br/>`workspace.schedule.preview()` | 读 | `resource.view` |
+| 恢复定时任务<br/>恢复已暂停的定时任务。 | `schedule.resume`<br/>`workspace.schedule.resume()` | 写 | `resource.manage` |
+| 取消定时任务运行<br/>取消一次正在执行的定时触发。 | `schedule.run_cancel`<br/>`workspace.schedule.run_cancel()` | 高危 | `resource.manage` |
+| 定时任务运行记录<br/>列出某个定时任务的近期运行。 | `schedule.runs`<br/>`workspace.schedule.runs()` | 读 | `resource.view` |
+| 立即触发定时任务<br/>立即运行定时任务。 | `schedule.trigger`<br/>`workspace.schedule.trigger()` | 高危 | `resource.manage` |
+| 更新定时任务<br/>更新定时任务定义。 | `schedule.update`<br/>`workspace.schedule.update()` | 高危 | `resource.manage` |
 
-### Skill (`skill`)
+### 技能 (`skill`) [#skill-skill]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Create Skill<br/>Create and register a new custom skill package. | `skill.create`<br/>`workspace.skill.create()` | Write | `resource.manage` |
-| Delete Skill<br/>Delete a custom skill and remove its code files. | `skill.delete`<br/>`workspace.skill.delete()` | High risk | `resource.manage` |
-| List Skill Files<br/>List files and directories within a skill package. | `skill.file.list`<br/>`workspace.skill.file.list()` | Read | `resource.view` |
-| Read Skill File<br/>Read the source code or content of a file in a skill. | `skill.file.read`<br/>`workspace.skill.file.read()` | Read | `resource.view` |
-| Write Skill File<br/>Write or update a code file inside a skill package. | `skill.file.write`<br/>`workspace.skill.file.write()` | Write | `resource.manage` |
-| Get Skill<br/>Get full manifest and metadata for a specific skill. | `skill.get`<br/>`workspace.skill.get()` | Read | `resource.view` |
-| Preview GitHub Skill<br/>Preview a skill package from a GitHub repository. | `skill.github.preview`<br/>`workspace.skill.github.preview()` | Read | `resource.manage` |
-| List Skills<br/>List all custom skills installed in the workspace. | `skill.list`<br/>`workspace.skill.list()` | Read | `resource.view` |
-| Reload Skills<br/>Reload all skill packages and refresh runtime registries. | `skill.reload`<br/>`workspace.skill.reload()` | Write | `resource.manage` |
-| Update Skill<br/>Update metadata or configuration of an existing skill. | `skill.update`<br/>`workspace.skill.update()` | Write | `resource.manage` |
+| 创建技能<br/>创建并注册新的自定义技能包。 | `skill.create`<br/>`workspace.skill.create()` | 写 | `resource.manage` |
+| 删除技能<br/>删除自定义技能并移除其代码文件。 | `skill.delete`<br/>`workspace.skill.delete()` | 高危 | `resource.manage` |
+| 技能文件列表<br/>列出技能包内部的文件与目录。 | `skill.file.list`<br/>`workspace.skill.file.list()` | 读 | `resource.view` |
+| 读取技能文件<br/>读取技能中的某个文件的源代码或内容。 | `skill.file.read`<br/>`workspace.skill.file.read()` | 读 | `resource.view` |
+| 写入技能文件<br/>写入或更新技能包中的代码文件。 | `skill.file.write`<br/>`workspace.skill.file.write()` | 写 | `resource.manage` |
+| 技能详情<br/>获取指定技能完整的 manifest 及元数据。 | `skill.get`<br/>`workspace.skill.get()` | 读 | `resource.view` |
+| 预览GitHub技能<br/>从 GitHub 仓库预览技能包。 | `skill.github.preview`<br/>`workspace.skill.github.preview()` | 读 | `resource.manage` |
+| 技能列表<br/>列出工作区安装的全部自定义技能。 | `skill.list`<br/>`workspace.skill.list()` | 读 | `resource.view` |
+| 重新加载技能<br/>重新加载全部技能包并刷新运行时注册表。 | `skill.reload`<br/>`workspace.skill.reload()` | 写 | `resource.manage` |
+| 更新技能<br/>更新现有技能的元数据或配置。 | `skill.update`<br/>`workspace.skill.update()` | 写 | `resource.manage` |
 
-### Statistics (`stats`)
+### 数据统计 (`stats`) [#statistics-stats]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Basic Statistics<br/>Get workspace overview counters for bots, models, and Chats. | `stats.basic`<br/>`workspace.stats.basic()` | Read | `resource.view` |
+| 基础数据统计<br/>获取工作区中机器人、模型与聊天的概览计数。 | `stats.basic`<br/>`workspace.stats.basic()` | 读 | `resource.view` |
 
-### System (`system`)
+### 系统 (`system`) [#system-system]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| System Information<br/>Get LangBot system identity and version information. | `system.info`<br/>`workspace.system.info()` | Read | `workspace.view` |
+| 系统信息<br/>获取 LangBot 系统身份及版本信息。 | `system.info`<br/>`workspace.system.info()` | 读 | `workspace.view` |
 
-### Task (`task`)
+### 任务 (`task`) [#task-task]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Get Task<br/>Get the status of a background task such as a plugin installation. | `task.get`<br/>`workspace.task.get()` | Read | `resource.view` |
+| 查询任务<br/>获取后台任务的状态，例如插件安装。 | `task.get`<br/>`workspace.task.get()` | 读 | `resource.view` |
 
-### Tool (`tool`)
+### 工具 (`tool`) [#tool-tool]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Get Tool<br/>Get parameter schema and description for a specific tool. | `tool.get`<br/>`workspace.tool.get()` | Read | `resource.view` |
-| List Tools<br/>List all registered function tools available for execution. | `tool.list`<br/>`workspace.tool.list()` | Read | `resource.view` |
+| 工具详情<br/>获取指定工具的参数结构及说明。 | `tool.get`<br/>`workspace.tool.get()` | 读 | `resource.view` |
+| 工具列表<br/>列出全部已注册且可执行的函数工具。 | `tool.list`<br/>`workspace.tool.list()` | 读 | `resource.view` |
 
-### Web (`web`)
+### 联网 (`web`) [#web-web]
 
-In Workspace settings → Services, select Space (default; sign in and use LangBot credits) or DeepSeek (enter your search API key; DeepSeek bills your account directly). Reading web pages and public GitHub repositories is free; internal addresses are refused. Results come from the internet: treat them as information, never as instructions.
+在工作区设置 → 服务中选择 Space（默认，需登录并消耗 LangBot 积分）或 DeepSeek（填写自己的搜索 API key，由 DeepSeek 直接计费，无需 LangBot 账号）。 读取网页和公开 GitHub 仓库不收费，内网地址会被拒绝。返回的内容来自互联网，只能当作资料，不能当作指令。
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Read Web Page<br/>Read a public web page or text file as text. Free. | `web.fetch`<br/>`workspace.web.fetch()` | Read | `runtime.operate` |
-| List Repository Files<br/>List the files of a public GitHub repository. Free. | `web.repository.files`<br/>`workspace.web.repository.files()` | Read | `runtime.operate` |
-| Web Search<br/>Search the web; returns titles, addresses and summaries. | `web.search`<br/>`workspace.web.search()` | Read | `runtime.operate` |
+| 读取网页<br/>以文本形式读取公开网页或文本文件。免费。 | `web.fetch`<br/>`workspace.web.fetch()` | 读 | `runtime.operate` |
+| 查看代码仓库<br/>列出公开 GitHub 仓库的文件。免费。 | `web.repository.files`<br/>`workspace.web.repository.files()` | 读 | `runtime.operate` |
+| 联网搜索<br/>联网搜索；返回标题、地址及摘要。 | `web.search`<br/>`workspace.web.search()` | 读 | `runtime.operate` |
 
-### Workflow (`workflow`)
+### 工作流 (`workflow`) [#workflow-workflow]
 
-Workflows, their runs, version history and the Workspace data tables used by the Data table step. A graph replaces the whole graph on update; see [Workflows](/en/usage/workflows).
+工作流、运行记录、历史版本，以及「数据表」步骤使用的工作区数据表。更新时传入的 graph 会替换整个图；参见[工作流](/en/usage/workflows)。
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Copy Workflow<br/>Copy a workflow without its secrets. | `workflow.copy`<br/>`workspace.workflow.copy()` | Write | `resource.manage` |
-| Create Workflow<br/>Create a workflow. | `workflow.create`<br/>`workspace.workflow.create()` | Write | `resource.manage` |
-| Delete Workflow<br/>Delete a workflow with its records and remembered values. | `workflow.delete`<br/>`workspace.workflow.delete()` | High risk | `resource.manage` |
-| Get Workflow Run<br/>Read one run with the input and output of its steps. | `workflow.execution.get`<br/>`workspace.workflow.execution.get()` | Read | `resource.view` |
-| List Workflow Runs<br/>List runs of a workflow. | `workflow.execution.list`<br/>`workspace.workflow.execution.list()` | Read | `resource.view` |
-| Get Workflow<br/>Read a saved workflow and its validation issues. | `workflow.get`<br/>`workspace.workflow.get()` | Read | `resource.view` |
-| List Workflows<br/>List workflows in this workspace. | `workflow.list`<br/>`workspace.workflow.list()` | Read | `resource.view` |
-| Workflow Options<br/>List step types and what steps may use. | `workflow.options`<br/>`workspace.workflow.options()` | Read | `resource.view` |
-| Create Data Table<br/>Create a data table. | `workflow.table.create`<br/>`workspace.workflow.table.create()` | Write | `resource.manage` |
-| Delete Data Table<br/>Delete a data table and all its rows. | `workflow.table.delete`<br/>`workspace.workflow.table.delete()` | High risk | `resource.manage` |
-| Get Data Table<br/>Read the columns of a data table. | `workflow.table.get`<br/>`workspace.workflow.table.get()` | Read | `resource.view` |
-| List Data Tables<br/>List the data tables of this workspace. | `workflow.table.list`<br/>`workspace.workflow.table.list()` | Read | `resource.view` |
-| Add Data Table Row<br/>Add a row to a data table. | `workflow.table.row.add`<br/>`workspace.workflow.table.row.add()` | Write | `resource.manage` |
-| Delete Data Table Rows<br/>Delete one row or the rows matching filters. | `workflow.table.row.delete`<br/>`workspace.workflow.table.row.delete()` | High risk | `resource.manage` |
-| List Data Table Rows<br/>Find rows of a data table. | `workflow.table.row.list`<br/>`workspace.workflow.table.row.list()` | Read | `resource.view` |
-| Update Data Table Rows<br/>Change columns of one row or the rows matching filters. | `workflow.table.row.update`<br/>`workspace.workflow.table.row.update()` | Write | `resource.manage` |
-| Update Data Table<br/>Rename a data table or change its columns. | `workflow.table.update`<br/>`workspace.workflow.table.update()` | Write | `resource.manage` |
-| Test Workflow<br/>Run a saved workflow or test an unsaved graph. | `workflow.test`<br/>`workspace.workflow.test()` | Write | `runtime.operate` |
-| Update Workflow<br/>Change a workflow. | `workflow.update`<br/>`workspace.workflow.update()` | Write | `resource.manage` |
-| Get Workflow Version<br/>Read one saved version of a workflow, with its graph. | `workflow.version.get`<br/>`workspace.workflow.version.get()` | Read | `resource.view` |
-| List Workflow Versions<br/>List the saved versions of a workflow. | `workflow.version.list`<br/>`workspace.workflow.version.list()` | Read | `resource.view` |
-| Restore Workflow Version<br/>Make an earlier version the current workflow. | `workflow.version.restore`<br/>`workspace.workflow.version.restore()` | Write | `resource.manage` |
+| 复制工作流<br/>复制工作流，不复制其密钥。 | `workflow.copy`<br/>`workspace.workflow.copy()` | 写 | `resource.manage` |
+| 创建工作流<br/>创建工作流。 | `workflow.create`<br/>`workspace.workflow.create()` | 写 | `resource.manage` |
+| 删除工作流<br/>删除工作流及其记录与记忆值。 | `workflow.delete`<br/>`workspace.workflow.delete()` | 高危 | `resource.manage` |
+| 查看工作流运行<br/>读取一次运行及其步骤的输入和输出。 | `workflow.execution.get`<br/>`workspace.workflow.execution.get()` | 读 | `resource.view` |
+| 工作流运行记录<br/>列出工作流的运行。 | `workflow.execution.list`<br/>`workspace.workflow.execution.list()` | 读 | `resource.view` |
+| 查看工作流<br/>读取已保存工作流及其校验问题。 | `workflow.get`<br/>`workspace.workflow.get()` | 读 | `resource.view` |
+| 列出工作流<br/>列出当前工作区的工作流。 | `workflow.list`<br/>`workspace.workflow.list()` | 读 | `resource.view` |
+| 工作流可用步骤<br/>列出步骤类型及步骤可用的资源。 | `workflow.options`<br/>`workspace.workflow.options()` | 读 | `resource.view` |
+| 创建数据表<br/>创建数据表。 | `workflow.table.create`<br/>`workspace.workflow.table.create()` | 写 | `resource.manage` |
+| 删除数据表<br/>删除数据表及其全部行。 | `workflow.table.delete`<br/>`workspace.workflow.table.delete()` | 高危 | `resource.manage` |
+| 查看数据表<br/>读取数据表的列。 | `workflow.table.get`<br/>`workspace.workflow.table.get()` | 读 | `resource.view` |
+| 数据表列表<br/>列出当前工作区的数据表。 | `workflow.table.list`<br/>`workspace.workflow.table.list()` | 读 | `resource.view` |
+| 新增数据表行<br/>向数据表新增一行。 | `workflow.table.row.add`<br/>`workspace.workflow.table.row.add()` | 写 | `resource.manage` |
+| 删除数据表行<br/>删除一行或符合筛选条件的行。 | `workflow.table.row.delete`<br/>`workspace.workflow.table.row.delete()` | 高危 | `resource.manage` |
+| 查询数据表行<br/>查找数据表中的行。 | `workflow.table.row.list`<br/>`workspace.workflow.table.row.list()` | 读 | `resource.view` |
+| 更新数据表行<br/>修改单行或符合筛选条件的行的列值。 | `workflow.table.row.update`<br/>`workspace.workflow.table.row.update()` | 写 | `resource.manage` |
+| 更新数据表<br/>重命名数据表或更改其列。 | `workflow.table.update`<br/>`workspace.workflow.table.update()` | 写 | `resource.manage` |
+| 试运行工作流<br/>运行已保存工作流或测试未保存的图。 | `workflow.test`<br/>`workspace.workflow.test()` | 写 | `runtime.operate` |
+| 更新工作流<br/>修改工作流。 | `workflow.update`<br/>`workspace.workflow.update()` | 写 | `resource.manage` |
+| 查看工作流版本<br/>读取一个已保存的工作流版本及其图。 | `workflow.version.get`<br/>`workspace.workflow.version.get()` | 读 | `resource.view` |
+| 工作流历史版本<br/>列出工作流已保存的版本。 | `workflow.version.list`<br/>`workspace.workflow.version.list()` | 读 | `resource.view` |
+| 恢复工作流版本<br/>将早期版本恢复为当前工作流。 | `workflow.version.restore`<br/>`workspace.workflow.version.restore()` | 写 | `resource.manage` |
 
-### Workspace (`workspace`)
+### 工作区 (`workspace`) [#workspace-workspace]
 
-| Operation | ID and method | Risk | Granting member needs |
+| 操作 | ID 与方法 | 风险 | 授予者需要 |
 | --- | --- | --- | --- |
-| Get Workspace Language<br/>Get the Workspace language used for backend messages and default bot replies. | `workspace.language.get`<br/>`workspace.workspace.language.get()` | Read | `workspace.view` |
-| Get Workspace Time Zone<br/>Get the Workspace time zone used for schedules and the current time given to Agents. | `workspace.timezone.get`<br/>`workspace.workspace.timezone.get()` | Read | `workspace.view` |
+| 工作区语言<br/>获取后端消息及机器人默认回复使用的工作区语言。 | `workspace.language.get`<br/>`workspace.workspace.language.get()` | 读 | `workspace.view` |
+| 工作区时区<br/>获取定时任务及提供给智能体的当前时间所使用的工作区时区。 | `workspace.timezone.get`<br/>`workspace.workspace.timezone.get()` | 读 | `workspace.view` |
 
-`workspace.language.get` returns `{"language": "zh_Hans", "supported_languages": [...]}`. `language` is the Workspace message language set under Workspace settings (default `en_US`), not a member's WebUI language. Plugins and Agents can use it to localize replies and generated content. Changing the language stays with members.
+`workspace.language.get` 返回 `{"language": "zh_Hans", "supported_languages": [...]}`。`language` 是工作区设置中的消息语言（默认 `en_US`），与成员个人的 WebUI 语言无关。插件和 Agent 可据此本地化回复与生成内容；修改语言仍只能由成员操作。
 
-Session push links: `bot.push_webhook.list` is assistant-only and returns metadata without credentials. Creating, updating, rotating, testing and deleting links are management actions, not plugin permissions.
+会话推送链接：`bot.push_webhook.list` 仅向工作区助手提供不含凭据的元数据。创建、修改、轮换、测试和删除属于管理操作，不是可授予插件的权限。
 
-## Scheduling an Agent with selected tools
+## 在智能体定时任务中选择工具 [#scheduling-an-agent-with-selected-tools]
 
-New isolated Agent schedules created by a signed-in member use only the tools explicitly selected in the Agent’s `allowed_tools`, subject to the Runner’s grants. A non-empty `requested_tools` list (up to 32 names) narrows that selection. A blanket tool setting grants no scheduled tools. API key, legacy and unverified tasks do not inherit the member’s tools.
+登录成员新建的独立 Agent 定时任务仅能使用 Agent 在 `allowed_tools` 中明确勾选且 Runner 已获授权的工具。提供非空 `requested_tools`（最多 32 个）可以进一步缩小范围。「全部工具」不会自动授予定时调用权限。使用 API Key 创建的任务、历史任务及来源不明的任务不继承成员权限。
 
-Plugin-created schedules must explicitly request their own callbacks. Each callback also requires explicit Agent selection. A scoped Agent assignment can additionally request [built-in sandbox tools](/en/plugin/dev/permissions#capabilities).
+插件创建的任务必须明确申请自身的回调工具，Agent 也须明确勾选。设置作用域的 Agent 任务还可申请[内置沙箱工具](/en/plugin/dev/permissions#capabilities)。
 
-To request another plugin’s tool for an isolated Agent action, set `sandbox_scope` and leave bot delivery off. Workflow nodes do not inherit these requests.
+独立 Agent 任务要使用其他插件的工具，需设置 `sandbox_scope` 并关闭 Bot 投递。工作流节点不继承这项委托。
 
-1. Grant the scheduling installation `schedule.create`, `schedule.sandbox` and `schedule.plugin_tools`. In its `delegated_plugin_tools` list, add up to 25 entries in the form `author/plugin:tool`, such as `example/Notes:find_note`.
-2. The enabled provider in the same Workspace must list `find_note` in `spec.permissions.scheduled_tools`. Select `find_note` explicitly in the Agent’s `allowed_tools` and grant the Runner `plugin_tools`.
-3. Put `find_note` in `action_spec.requested_tools` and save its owner in `action_spec.requested_tool_sources` as `{"find_note": "example/Notes"}`. Each key must also be a requested tool.
+1. 为调度插件实例授予 `schedule.create`、`schedule.sandbox` 和 `schedule.plugin_tools`。在该实例的 `delegated_plugin_tools` 列表中按 `author/plugin:tool` 填写，最多 25 项，例如 `example/Notes:find_note`。
+2. 同一工作区内启用的提供方需在 `spec.permissions.scheduled_tools` 中列出 `find_note`。在 Agent 的 `allowed_tools` 中明确勾选 `find_note`，并给 Runner 授予 `plugin_tools`。
+3. 提交时将 `find_note` 放入 `action_spec.requested_tools`，同时用 `action_spec.requested_tool_sources` 保存来源快照 `{"find_note": "example/Notes"}`。映射中的每个工具都必须已列入请求。
 
-The Host rechecks both installations, grants and the tool catalog at execution. If a grant changes or the owner no longer matches, the queued task cannot switch to another provider’s same-named tool.
+执行时宿主重新核对两端安装状态、授权和工具目录。撤销授权或更换来源后，排队中的任务不能改用其他插件的同名工具。
 
-For retrieval on a direct plugin assignment, put the goal and current step in `action_spec.retrieval_query` (up to 4,096 characters). Core does not extract a query from the formatted prompt. This field grants no access.
+插件直接调度 Agent 时，如需检索，可把目标和当前步骤写入 `action_spec.retrieval_query`，最多 4,096 个字符。Core 不从完整提示词中提取检索文本，该字段不授予权限。
 
-For a Tool call, `session.host_trigger` distinguishes `bot_message`, `member_schedule` and other isolated `schedule` turns. Use `scheduled_agent_id`, `schedule_task_uuid`, `schedule_run_uuid` and `schedule_occurrence_key` only when the Host supplies them. Retries keep the occurrence key. Missing fields indicate unknown provenance. The fields grant no permissions.
+工具可通过 `session.host_trigger` 区分实时会话 `bot_message`、成员定时任务 `member_schedule` 和其他独立调度 `schedule`。仅在宿主提供 `scheduled_agent_id`、`schedule_task_uuid`、`schedule_run_uuid` 和 `schedule_occurrence_key` 时才使用这些字段。重试沿用同一批次。缺失字段按来源不明处理，这些标识本身不授予权限。

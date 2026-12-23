@@ -1,70 +1,80 @@
 # Tbox Agent
 
-> **Community maintained.** This plugin is not maintained by the LangBot team. It stays in the repository for existing users and is maintained by the community. The official team does not fix bugs in, test, or guarantee compatibility for it, and automated tests and certification do not cover it. Community pull requests are welcome.
->
 > **社区维护。** 本插件不由 LangBot 官方维护，保留在仓库中供现有用户继续使用，由社区维护。官方不负责修复问题、不做测试，也不保证兼容性，自动化测试和认证不覆盖本插件。欢迎社区提交 PR。
 
-`remove-think` is a strict boolean (default `false`). Set it to `true` to hide reasoning fields and `<think>` blocks, including split streaming delimiters; answer text and tool-call content are preserved.
+`remove-think` 是严格布尔值（默认 `false`）。将其设为 `true` 可隐藏推理字段和 `<think>` 块，
+包括拆分在不同流式片段中的分隔符；答案文本及工具调用内容仍保留。
 
-## Overview
+## 概览
 
-Run an Ant Tbox application as a LangBot Runner.
+以 LangBot Runner 方式运行蚂蚁 Tbox 应用。
 
-## Package information
+## 软件包信息
 
-- **Runner ID**: `plugin:langbot-team/TboxAgent/default`
-- **Version**: `0.1.0`
-- **Repository**: [https://github.com/langbot-app/LangBot/tree/master/plugins/Runner/tbox-agent](https://github.com/langbot-app/LangBot/tree/master/plugins/Runner/tbox-agent)
+- **运行器 ID**：`plugin:langbot-team/TboxAgent/default`
+- **版本**：`0.1.0`
+- **仓库**：[https://github.com/langbot-app/LangBot/tree/master/plugins/Runner/tbox-agent](https://github.com/langbot-app/LangBot/tree/master/plugins/Runner/tbox-agent)
 
-## Capabilities
+## 能力
 
-- **Enabled**: `streaming`, `multimodal input`
-- **Not declared**: `tool calling`, `knowledge retrieval`, `interrupt`
+- **已启用**：`streaming`、`multimodal input`
+- **未声明**：`tool calling`、`knowledge retrieval`、`interrupt`
 
-## Configuration
+## 配置
 
-| Field | Type | Required | Default |
+| 字段 | 类型 | 必填 | 默认值 |
 | --- | --- | --- | --- |
-| `api-key` | `secret` | Yes | Empty |
-| `app-id` | `string` | Yes | Empty |
-| `timeout` | `number` | No | `120` |
+| `api-key` | `secret` | 是 | 空 |
+| `app-id` | `string` | 是 | 空 |
+| `timeout` | `number` | 否 | `120` |
 
-## Host permissions
+## Host 权限
 
-- **`storage`**: `plugin`
+- **`storage`**：`plugin`
 
-## Installation and usage
+## 安装与使用
 
-1. Install the plugin from the LangBot plugin marketplace.
-2. Select the Runner ID below in the Pipeline Runner selector.
-3. Fill in connection settings from the table and store credentials in secret fields in the admin UI.
+1. 从 LangBot 插件市场安装插件。
+2. 在流水线 Runner 选择器中选择下文所列的运行器 ID。
+3. 依据配置表填写连接设置，在管理界面的密钥字段中保存凭据。
 
-## Security and limitations
+## 安全与限制
 
-- The runner can use only LangBot resources authorized for the current run.
-- Availability, model abilities, and rate limits depend on the external service.
-- See the full Chinese README at the package root for advanced behavior and product-specific limitations.
+- Runner 只能使用当前运行已授权的 LangBot 资源。
+- 可用性、模型能力和速率限制依赖外部服务。
+- 高级行为及产品特定限制参见软件包根目录的完整中文 README。
 
-## Native migration notes
+## 原生运行器迁移说明
 
-Reasoning suppression applies to streaming `thinking` and non-streaming `reasoningContent`. The default remains to show reasoning. Streaming selection follows the delivery capability unless explicitly overridden. Provider conversations remain in scoped `external.conversation_id` state. Native `user_id=bot_uuid` and plugin actor-based user IDs are not equivalent; migration must resolve this separately.
+推理隐藏适用于流式 `thinking` 及非流式 `reasoningContent`。默认仍显示推理。
+除非显式覆盖，流式选择遵循投递能力。服务商会话保留在有作用域的 `external.conversation_id` 中。
+原生 `user_id=bot_uuid` 与插件基于行动主体的用户 ID 不等效，迁移时必须单独解决。
 
-`timeout` defaults to 120 seconds and must be finite and positive. Generated text (including hidden reasoning) is limited to 1 MiB characters; Coze and Tbox uploads are limited to 10 MiB per file. Existing remote conversation IDs require an explicit scoped import or reset when migrating from native runners. These source changes do not publish or install a new plugin version.
+`timeout` 默认为 120 秒，必须为有限正数。
+生成文字（包括隐藏推理）限制为 1 MiB 字符；Coze 和 Tbox 每个上传文件限制为 10 MiB。
+从原生 Runner 迁移时，已有远程会话 ID 需显式执行带作用域的导入或重置。
+这些源码变更不会发布或安装新插件版本。
 
-### Provider identity compatibility (`user-id-source`)
+### 服务商身份兼容（`user-id-source`）
 
-Per-pipeline Runner parameter, not plugin-global configuration. `sender` remains the default.
-A `sender` run whose Host actor is missing or empty is refused before any upstream request, instead of minting a per-run provider user; select `legacy-bot` explicitly when a conversation-scoped provider user is intended.
-Explicit `legacy-bot` preserves native provider identity using trusted Host run context only;
-missing identity fails before any upstream request, never falls back to the sender or business params.
-`legacy-bot` uses `conversation.bot_id` (or Host runtime `bot_id` when there is no conversation), exactly, without a prefix.
-Provider conversation/session persistence remains Runner-owned. Configuration migration does not import old conversation IDs, threads, transcripts, pending forms or files; finish/cancel pending work or perform a separately authorized state migration. Changing identity on an existing stored provider conversation requires an explicit reset/migration decision.
+它是流水线级 Runner 参数，而非插件全局配置。`sender` 仍是默认值。
+若 `sender` 运行缺少 Host 行动主体或其值为空，会在任何上游请求前拒绝，
+而非生成逐次运行的服务商用户；需要会话作用域的服务商用户时，显式选择 `legacy-bot`。
+显式 `legacy-bot` 仅使用可信 Host 运行上下文保存原生服务商身份；
+缺少身份时在任何上游请求之前失败，绝不回退到发送者或业务参数。
+`legacy-bot` 原样使用 `conversation.bot_id`（无会话时使用 Host 运行时的 `bot_id`），无前缀。
+服务商会话持久化仍由 Runner 负责。配置迁移不会导入旧会话 ID、线程、对话记录、待处理表单或文件；
+请完成或取消待处理工作，或单独授权执行状态迁移。
+修改存储的已有服务商会话身份，需显式决定重置或迁移。
 
+## 专属运行时部署
 
-## Dedicated runtime placement
+本版本未签名并采用专属运行方式。[SHARED_RUNTIME.md](SHARED_RUNTIME.md) 中历史共享运行时说明不授予使用共享工作进程的资格。
 
-This release is unsigned and dedicated. Historical shared-runtime notes in [SHARED_RUNTIME.md](SHARED_RUNTIME.md) do not grant shared-worker eligibility.
+Runner 将输入文件字节上传至 Tbox，并根据 MIME 类型，将返回的文件 ID 以 IMAGE、AUDIO、VIDEO 或 FILE 传入聊天。
+每次上传限制为 10 MiB。支持的格式取决于已发布 Tbox 应用。
 
-The Runner uploads input bytes to Tbox and passes the resulting file IDs to chat as IMAGE, AUDIO, VIDEO or FILE according to the MIME type. Each upload is limited to 10 MiB. Format support depends on the published Tbox application.
-
-In streaming mode an image header selects the current successful Tbox answer by application, conversation, message and lane. When the Host authorizes delivery, the Runner returns PNG, JPEG, GIF or WebP bytes (10 MiB per image). Downloads use api.tbox.cn by default. For an application using a provider CDN, set output-image-hosts to its exact HTTPS hostname. Set output-files-enabled: false to disable delivery. Text links, non-streaming results and generated documents have no image delivery contract.
+流式模式下，图像头通过应用、会话、消息和通道标识选择当前成功 Tbox 答案。
+当 Host 授予投递权限时，Runner 返回 PNG、JPEG、GIF 或 WebP 字节（每张图像 10 MiB）。
+默认通过 api.tbox.cn 下载。应用使用服务商 CDN 时，将 output-image-hosts 设置为其确切 HTTPS 主机名。
+设置 output-files-enabled: false 可禁用投递。文本链接、非流式结果和生成文档没有图像投递契约。

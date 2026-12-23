@@ -89,6 +89,9 @@ class LangBotProcess:
             env['SPACE__DISABLE_TELEMETRY'] = 'false'
             env['LANGBOT_TELEMETRY_INGEST_TOKEN'] = 'local-test'
         env['SPACE__DISABLE_MODELS_SERVICE'] = 'true'
+        from tests.e2e.utils.kafka import prepare_test_kafka
+
+        prepare_test_kafka(env, self.work_dir)
         if self.debug:
             env['DEBUG'] = 'true'
 

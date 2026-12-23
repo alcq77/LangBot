@@ -1,14 +1,16 @@
-# URL Summary
+# URL 摘要
 
-Automatically summarize web page content from URLs shared in chat.
+自动概括聊天中分享的 URL 所对应的网页内容。
 
-When someone shares a link, the plugin fetches the page, extracts text content, and uses LLM to generate a concise summary.
+有人分享链接时，插件会获取网页、提取文本内容，并使用 LLM 生成简明摘要。
 
-## Features
+<a id="features"></a>
 
-- Auto-detects URLs in messages (both private and group chats)
-- Extracts readable text from HTML pages
-- Generates concise summaries using LLM
-- Supports multiple languages (Chinese, English, Japanese)
-- Configurable content length and model selection
-- Handles up to 3 URLs per message
+## 功能
+
+- 自动识别消息中的 URL（支持私聊与群聊）
+- 从 HTML 网页中提取可读文本
+- 使用 LLM 生成简明摘要
+- 支持多种语言（中文、英语、日语）
+- 可配置内容长度与模型选择
+- 每条消息最多处理 3 个 URL

@@ -1,156 +1,174 @@
 ---
 title: "WhatsApp"
-description: "Build a WhatsApp AI bot with LangBot on the official WhatsApp Business Cloud API."
+description: "使用 LangBot 和官方 WhatsApp Business Cloud API 搭建 WhatsApp AI 机器人。"
 icon: "/images/platforms/whatsapp.svg"
 ---
 
-This page explains how to connect LangBot to WhatsApp through the official WhatsApp Business Cloud API. It covers creating the Meta app, collecting the configuration values, connecting the adapter in LangBot, configuring the webhook, the events the adapter emits, the 24-hour customer service window, the platform limits and the most common problems.
+本文说明如何通过官方 WhatsApp Business Cloud API 将 LangBot 连接至 WhatsApp。
+涵盖创建 Meta 应用、收集配置值、在 LangBot 内连接适配器、配置 Webhook、
+适配器发出的事件、24 小时客服窗口、平台限制及最常见的问题。
 
-The adapter talks to Meta's official Cloud API only. It does not use any unofficial WhatsApp Web protocol, so there is no separate protocol client and no QR-code login.
+适配器仅与 Meta 官方 Cloud API 通信。不使用任何非官方 WhatsApp Web 协议，因此无需单独的协议客户端，也无需二维码登录。
 
 <Note>
-The WhatsApp adapter is community maintained and is marked "Community maintained" on the adapter selection page. Report problems or send pull requests on [GitHub](https://github.com/langbot-app/LangBot/issues).
+WhatsApp 适配器由社区维护，在适配器选择页上标注“社区维护”。欢迎在 [GitHub](https://github.com/langbot-app/LangBot/issues) 反馈问题或提交 Pull Request。
 </Note>
 
-## Creating a Meta app and adding the WhatsApp product
+## 创建 Meta 应用并添加 WhatsApp 产品 [#creating-a-meta-app-and-adding-the-whatsapp-product]
 
-1. Open the [Meta for Developers](https://developers.facebook.com/) App Dashboard and log in.
-2. Create a new app for a business use case.
-3. Add the **WhatsApp** product to the app. Meta then provides a test business phone number, which is enough to try the adapter before you connect your own number.
-4. Open **WhatsApp > API Setup** to see the phone number, the **Phone Number ID** and the **WhatsApp Business Account ID**.
+1. 打开 [Meta for Developers](https://developers.facebook.com/) 应用面板并登录。
+2. 为商业用例创建新应用。
+3. 将 **WhatsApp** 产品添加至应用。Meta 随后提供一个测试商家号码，在连接自己的号码之前即可试用适配器。
+4. 打开 **WhatsApp > API Setup**，查看电话号码、**Phone Number ID**（号码 ID）及 **WhatsApp Business Account ID**（商业账户 ID）。
 
-## Collecting the configuration values
+## 收集配置值 [#collecting-the-configuration-values]
 
-| Value | Where to find it |
+| 值 | 获取位置 |
 | --- | --- |
-| Phone Number ID | **WhatsApp > API Setup**. This is the ID of the business phone number, not the phone number itself. |
-| WhatsApp Business Account ID | **WhatsApp > API Setup**. LangBot uses it to list the message templates of the account. |
-| Access Token | The token shown in **WhatsApp > API Setup** is temporary. For a permanent token, create a System User in **Business Settings**, give it access to the WhatsApp Business Account and generate a token for it. |
-| App Secret | **App settings > Basic**. LangBot uses it to verify the `X-Hub-Signature-256` header of every incoming webhook. |
-| Verify Token | A token you choose yourself. Type the same value into the Meta App Dashboard and into the LangBot bot configuration. |
+| Phone Number ID | **WhatsApp > API Setup**。这是商家电话号码的 ID，而非电话号码本身。 |
+| WhatsApp Business Account ID | **WhatsApp > API Setup**。LangBot 用它列出该账户的消息模板。 |
+| Access Token | **WhatsApp > API Setup** 中显示的是临时令牌。若需永久令牌，在 **Business Settings** 中创建 System User（系统用户），授予其 WhatsApp 商业账户访问权限，并为其生成令牌。 |
+| App Secret | **App settings > Basic**。LangBot 用于验证每次入站 Webhook 的 `X-Hub-Signature-256` 请求头。 |
+| Verify Token | 自行选定的令牌。在 Meta 应用面板与 LangBot 机器人配置中填写相同值。 |
 
-Record these values; you paste them into the LangBot bot page in the next step.
+记录这些值；下一步将其粘贴到 LangBot 机器人页面。
 
-## Connecting to LangBot
+## 连接至 LangBot [#connecting-to-langbot]
 
-Open the LangBot configuration page:
+打开 LangBot 配置页面：
 
-1. Click **Bots**, then click **Add**.
-2. Select **WhatsApp** in **Platform/Adapter Selection**.
-3. Fill in the configuration:
+1. 点击**机器人**，然后点击**添加**。
+2. 在**平台/适配器选择**中选择 **WhatsApp**。
+3. 填写配置：
 
-| Field | Required | Description |
+| 字段 | 必填 | 说明 |
 | --- | --- | --- |
-| Webhook Callback URL | — | Display only. LangBot generates this URL; copy it into the Meta App Dashboard. |
-| Access Token | Yes | Permanent access token of the business phone number. Used to send messages and download media. |
-| Phone Number ID | Yes | The ID shown in **WhatsApp > API Setup**, not the phone number. |
-| WhatsApp Business Account ID | Yes | Used to list message templates. |
-| Verify Token | Yes | The token you type into the Meta App Dashboard. |
-| App Secret | Yes | From **App settings > Basic**. Verifies `X-Hub-Signature-256`. |
-| Graph API Version | No | Default `v27.0`. |
-| Fallback Template Name | No | Template sent when the 24-hour customer service window has closed. Leave empty to fail the send instead. |
-| Fallback Template Language | No | Default `en_US`. |
-| Inline Media Limit (bytes) | No | Default `10485760`. Inbound media up to this size is downloaded into the message; larger assets are streamed on demand instead. |
+| Webhook Callback URL | — | 仅显示。LangBot 生成该 URL；将其复制到 Meta 应用面板。 |
+| Access Token | 是 | 商家电话号码的永久访问令牌，用于发送消息及下载媒体。 |
+| Phone Number ID | 是 | **WhatsApp > API Setup** 中显示的 ID，而非电话号码。 |
+| WhatsApp Business Account ID | 是 | 用于列出消息模板。 |
+| Verify Token | 是 | 填入 Meta 应用面板的令牌。 |
+| App Secret | 是 | 来自 **App settings > Basic**，用于验证 `X-Hub-Signature-256`。 |
+| Graph API Version | 否 | 默认 `v27.0`。 |
+| Fallback Template Name | 否 | 24 小时客服窗口关闭时发送的模板。留空时外发失败。 |
+| Fallback Template Language | 否 | 默认 `en_US`。 |
+| Inline Media Limit (bytes) | 否 | 默认 `10485760`。不超过此大小的入站媒体下载到消息内；更大的资源改为按需流式获取。 |
 
-4. Click **Save** to complete the configuration.
+4. 点击**保存**完成配置。
 
-## Configuring the webhook
+## 配置 Webhook [#configuring-the-webhook]
 
 <Info>
-We recommend that you first refer to [Configure HTTP Reverse Proxy](/en/workshop/production/proxy-and-ssl) to configure the LangBot callback address.
+建议您先参照[配置 HTTP 反向代理](/en/workshop/production/proxy-and-ssl)配置 LangBot 回调地址。
 
 </Info>
 
 
 <Tip>
-**Don't want to set up a public server and domain?** [LangBot Cloud](https://space.langbot.app/cloud) includes built-in domain and HTTPS — get started right away.
+**不想设置公网服务器和域名？** [LangBot Cloud](https://space.langbot.app/cloud) 自带域名和 HTTPS，可直接开始使用。
 </Tip>
 
-Inbound messages arrive on the shared unified webhook `/bots/<bot_uuid>`, which answers both `GET` and `POST`. There is no per-adapter port to open.
+入站消息到达共享统一 Webhook `/bots/<bot_uuid>`，该地址响应 `GET` 和 `POST`。
+无需为每个适配器开放端口。
 
-1. Copy the **Webhook Callback URL** from the LangBot bot page.
-2. In the Meta App Dashboard, open **WhatsApp > Configuration > Webhook** and click **Edit**.
-3. Paste the URL into **Callback URL**, type the same **Verify Token** you entered in LangBot, and click **Verify and save**.
-4. Subscribe the `messages` webhook field. Without that subscription Meta completes the verification handshake but delivers no messages.
+1. 从 LangBot 机器人页面复制 **Webhook Callback URL**。
+2. 在 Meta 应用面板中打开 **WhatsApp > Configuration > Webhook**，点击 **Edit**。
+3. 将 URL 粘贴至 **Callback URL**，填写与 LangBot 中相同的 **Verify Token**，点击 **Verify and save**。
+4. 订阅 `messages` Webhook 字段。若未订阅，Meta 会完成验证握手但不会投递任何消息。
 
-LangBot answers the verification handshake itself: a `GET` carrying `hub.mode=subscribe` and a matching `hub.verify_token` is answered with the raw `hub.challenge` as plain text, and a mismatch is rejected with `403`.
+LangBot 自行响应验证握手：携带 `hub.mode=subscribe` 及匹配 `hub.verify_token` 的 `GET` 请求
+以纯文本返回原始 `hub.challenge`，不匹配时以 `403` 拒绝。
 
-Every `POST` must carry `X-Hub-Signature-256: sha256=<HMAC-SHA256 of the raw request body, keyed by the App Secret>`. A missing or invalid signature is rejected with `401`. The adapter answers `200` before it does any work, because Meta retries any non-200 answer for up to 7 days; those retries are de-duplicated by message id and by (message id, status). Payloads that belong to another phone number id are ignored, and bodies larger than 4 MiB are rejected with `413`.
+每个 `POST` 请求必须携带 `X-Hub-Signature-256: sha256=<HMAC-SHA256 of the raw request body, keyed by the App Secret>`
+（以 App Secret 为密钥对原始请求体计算 HMAC-SHA256）。
+签名缺失或无效时以 `401` 拒绝。
+适配器先返回 `200` 再执行工作，因为 Meta 对任何非 200 响应会重试最多 7 天；
+这些重试按消息 ID 以及（消息 ID、状态）去重。
+属于其他号码 ID 的载荷被忽略，超过 4 MiB 的请求体以 `413` 拒绝。
 
-## Events
+## 事件 [#events]
 
-Route these events in the bot's event routing. A Chat handles messages; route the other events to an Agent, a workflow or a plugin processor.
+在机器人的事件路由中路由这些事件。Chat 处理消息；将其他事件路由至 Agent、工作流或插件处理器。
 
-| WhatsApp webhook item | LangBot event |
+| WhatsApp Webhook 条目 | LangBot 事件 |
 | --- | --- |
-| A message of type text, image, sticker, audio, video, document, location, contacts, template quick-reply button, or an interactive reply that the bot did not send through `send_interaction` | `message.received` |
-| A message of type `reaction` | `message.reaction`. `is_add` is false when Meta reports a removed reaction with an empty emoji. |
-| A tap on a reply button or list row that the bot sent through `send_interaction` | `interaction.callback` |
-| A `statuses[]` entry (`sent`, `delivered`, `read`, `played`, `failed`) | `platform.specific`, with `action` set to `whatsapp.status` |
-| A message of type `order` | `platform.specific`, with `action` set to `whatsapp.order` |
-| A message of type `system` | `platform.specific`, with `action` set to `whatsapp.system` |
-| An unsupported message type | `platform.specific`, with `action` set to `whatsapp.unsupported` |
+| 文本、图片、贴纸、音频、视频、文档、位置、联系人、模板快捷回复按钮，或不是机器人通过 `send_interaction` 发出的交互回复 | `message.received` |
+| 类型为 `reaction` 的消息 | `message.reaction`。Meta 以空 emoji 报告反应移除时，`is_add` 为 false。 |
+| 点击机器人通过 `send_interaction` 发出的回复按钮或列表行 | `interaction.callback` |
+| `statuses[]` 条目（`sent`、`delivered`、`read`、`played`、`failed`） | `platform.specific`，`action` 设为 `whatsapp.status` |
+| 类型为 `order` 的消息 | `platform.specific`，`action` 设为 `whatsapp.order` |
+| 类型为 `system` 的消息 | `platform.specific`，`action` 设为 `whatsapp.system` |
+| 不支持的消息类型 | `platform.specific`，`action` 设为 `whatsapp.unsupported` |
 
-A status webhook never moves a message backwards: a late delivery update cannot overwrite a state the adapter has already recorded.
+状态 Webhook 永不使消息状态回退：迟到的投递更新无法覆盖适配器已经记录的状态。
 
-Users who adopted a WhatsApp username have no phone number in the webhook. The adapter addresses them by their business-scoped user id (BSUID).
+使用 WhatsApp 用户名的用户在 Webhook 中没有电话号码。
+适配器使用其商业作用域用户 ID（BSUID）寻址。
 
-## The 24-hour customer service window
+## 24 小时客服窗口 [#the-24-hour-customer-service-window]
 
-WhatsApp only allows free-form messages inside a 24-hour customer service window, which opens with every user message.
+WhatsApp 仅允许在 24 小时客服窗口内发送自由格式消息，该窗口在用户每次发消息时开启。
 
-- Inside the window, LangBot sends the reply as a normal message.
-- Outside the window, only approved template messages can be sent.
-- When **Fallback Template Name** is configured, the adapter sends that template instead of failing: the reply text becomes its single body parameter, and a template without variables is retried without parameters. A template carries text only, so media in that reply is dropped.
-- Without a configured fallback template, the send fails with Meta's re-engagement error `131047`.
+- 窗口内，LangBot 以普通消息发送回复。
+- 窗口外，仅可发送已批准的模板消息。
+- 配置 **Fallback Template Name** 时，适配器改为发送该模板，而非失败：
+  回复文本作为其单一正文参数，若模板没有变量则不带参数重试。
+  模板仅携带文本，因此丢弃回复中的媒体。
+- 未配置回退模板时，发送失败，Meta 返回重新触达错误 `131047`。
 
-Use the `send_template` platform action when you want to send an approved template on purpose.
+有意发送已批准模板时，使用 `send_template` 平台操作。
 
-## Platform limits
+## 平台限制 [#platform-limits]
 
-Supported common APIs are `send_message` and `reply_message` (required) plus `upload_file`, `call_platform_api`, `send_interaction` and `get_interaction_capabilities` (optional). The following are not supported and raise `NotSupportedError`: `edit_message`, `delete_message`, `forward_message`, `get_message`, every group API, `get_user_info`, `get_friend_list`, `get_file_url` and `update_interaction`.
+支持的通用 API 为 `send_message` 和 `reply_message`（必需），以及
+`upload_file`、`call_platform_api`、`send_interaction` 和 `get_interaction_capabilities`（可选）。
+以下不支持并抛出 `NotSupportedError`：
+`edit_message`、`delete_message`、`forward_message`、`get_message`、
+全部群组 API、`get_user_info`、`get_friend_list`、`get_file_url` 和 `update_interaction`。
 
-The `call_platform_api` action exposes these platform-specific actions: `send_template`, `send_interactive_buttons`, `send_interactive_list`, `mark_as_read`, `get_media_url`, `get_phone_number_info`, `get_business_profile` and `list_templates`.
+`call_platform_api` 操作暴露以下平台专属操作：
+`send_template`、`send_interactive_buttons`、`send_interactive_list`、`mark_as_read`、
+`get_media_url`、`get_phone_number_info`、`get_business_profile` 和 `list_templates`。
 
-Outbound messages:
+出站消息：
 
-- Text is split at 4096 characters; captions are limited to 1024 characters.
-- Reply buttons: at most 3, ids up to 256 characters and titles up to 20 characters.
-- Lists: at most 10 sections and 10 rows in total, row id 200 characters, row title 24, row description 72, section title 24, button label 20, header 60, footer 60.
-- Media by link or by upload: image 5 MB, audio 16 MB, video 16 MB, document 100 MB, sticker 500 KB.
-- A reply can quote the original message.
+- 文本按 4096 字符拆分；媒体说明限制为 1024 字符。
+- 回复按钮：最多 3 个，ID 最长 256 字符，标题最长 20 字符。
+- 列表：最多 10 个分组、总计 10 行，行 ID 200 字符、行标题 24 字符、行说明 72 字符、分组标题 24 字符、按钮文字 20 字符、头部 60 字符、底部 60 字符。
+- 通过链接或上传发送媒体：图片 5 MB、音频 16 MB、视频 16 MB、文档 100 MB、贴纸 500 KB。
+- 回复可以引用原始消息。
 
-Known limits:
+已知限制：
 
-- Streaming output is not supported. A reply is sent once, complete.
-- Messages cannot be edited or deleted, and there are no group member APIs.
-- There is no profile lookup API; contact names come from the webhook.
-- Media download URLs need the access token and expire in 5 minutes.
-- Delivery status events cannot reach a Chat (Pipeline). Only Agent, event-processor, workflow and plugin listeners see them.
-- Group messages are mapped to group chats.
+- 不支持流式输出。回复一次完整发送。
+- 无法编辑或删除消息，且没有群成员 API。
+- 无资料查询 API；联系人名称来自 Webhook。
+- 媒体下载 URL 需要访问令牌，且 5 分钟后过期。
+- 投递状态事件无法到达 Chat（Pipeline）。仅 Agent、事件处理器、工作流及插件监听器可见。
+- 群消息映射为群聊会话。
 
-## Common issues
+## 常见问题 [#common-issues]
 
-### Webhook verification fails
+### Webhook 验证失败 [#webhook-verification-fails]
 
-- The **Verify Token** in the Meta App Dashboard must be exactly the value saved in the LangBot bot configuration.
-- The callback URL must be publicly reachable over HTTPS. See [Configure HTTP Reverse Proxy](/en/workshop/production/proxy-and-ssl).
-- Confirm that the LangBot service is running and that the bot is enabled.
+- Meta 应用面板中的 **Verify Token** 必须与 LangBot 机器人配置中保存的值完全一致。
+- 回调 URL 必须可通过 HTTPS 从公网访问。参见[配置 HTTP 反向代理](/en/workshop/production/proxy-and-ssl)。
+- 确认 LangBot 服务正在运行且机器人已启用。
 
-### No messages arrive
+### 收不到消息 [#no-messages-arrive]
 
-- Subscribe the `messages` webhook field; the verification handshake alone delivers nothing.
-- Check that the **Phone Number ID** matches the number the webhook belongs to. Payloads for another phone number id are ignored.
-- A wrong **App Secret** makes every delivery fail the signature check with `401`; look for the rejection in the LangBot logs.
-- Check the LangBot logs for other errors, for example a rejected oversized body (`413`).
+- 订阅 `messages` Webhook 字段；单独验证握手不会投递任何内容。
+- 检查 **Phone Number ID** 是否与 Webhook 所属号码匹配。其他号码 ID 的载荷被忽略。
+- **App Secret** 错误会导致每次投递签名检查失败并返回 `401`；在 LangBot 日志中查找拒绝记录。
+- 检查 LangBot 日志中其他错误，例如请求体过大被拒绝（`413`）。
 
-### Sends fail outside the window
+### 窗口外发送失败 [#sends-fail-outside-the-window]
 
-- Free-form messages are only allowed within 24 hours of the user's last message. Outside it, Meta answers with error `131047`.
-- Configure **Fallback Template Name** and **Fallback Template Language**, or send an approved template with the `send_template` action.
+- 自由格式消息仅在用户最近消息后的 24 小时内允许发送。窗口外 Meta 返回错误 `131047`。
+- 配置 **Fallback Template Name** 和 **Fallback Template Language**，或通过 `send_template` 操作发送已批准模板。
 
-### Media does not arrive
+### 媒体收不到 [#media-does-not-arrive]
 
-- Media download URLs require the access token and expire in 5 minutes, so a token that has been revoked or a URL that has expired makes the download fail.
-- When a download fails, the message still arrives with the media deferred by media id and streamed on demand.
-- Inbound media larger than **Inline Media Limit (bytes)** is never inlined; raise the limit if your processor needs the bytes in the message.
+- 媒体下载 URL 需要访问令牌且 5 分钟后过期，因此令牌撤销或 URL 过期会导致下载失败。
+- 下载失败时，消息仍到达，媒体按媒体 ID 延后并按需流式获取。
+- 大于 **Inline Media Limit (bytes)** 的入站媒体永不内联；若处理器需要消息中的字节，请提高该限额。

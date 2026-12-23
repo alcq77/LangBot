@@ -1,38 +1,38 @@
 ---
-title: "System commands"
-description: "Use /help, /new, /stop and other system commands in chats, and set command permissions and session reminders."
+title: "系统命令"
+description: "在聊天中使用 /help、/new、/stop 等系统命令，并设置命令权限与会话提醒。"
 ---
 
-Use the bot’s command prefix (default `/`). `/reset` is an alias for `/new`. Enabled system commands take precedence over plugins.
+使用机器人的命令前缀（默认 `/`）。`/reset` 是 `/new` 的别名。启用的系统命令优先于同名插件命令。
 
-`/undo` removes the last completed turn from LocalAgent Chat history. `/retry` regenerates a text turn; it does not delete messages already displayed by the platform. Other processors report unsupported operations. `/model` changes only the current Chat session and `/new` restores the configured model.
+`/undo` 从使用 LocalAgent 的聊天历史中删除最后一轮完整问答。`/retry` 重新生成文本回复，不会撤回平台已经展示的消息。其他处理器会提示不支持。`/model` 只切换当前聊天会话的模型，`/new` 恢复配置的模型。
 
-Set each command, including plugin commands, to `everyone` or `admins`. Add sender IDs from `/whoami` (such as `person_10001`) as administrators in Session Monitoring. An empty list grants nobody admin access. With `silent`, denied messages stop without a reply; `notice` sends a permission message instead.
+系统和插件命令都可设为 `everyone`（所有人）或 `admins`（仅管理员）。用 `/whoami` 查看发送者 ID，例如 `person_10001`，在会话监控中将该用户设为管理员。名单为空时没有管理员。无权限时，`silent` 不回复，也不把消息交给后续路由，`notice` 回复无权限提示。
 
-| Command | System commands | Enabled | Permission |
+| 命令 | 系统命令 | 默认开启 | 权限 |
 |---|---|---|---|
-| `/help` | List available commands | ✓ | everyone |
-| `/new` | Start a new conversation | ✓ | everyone |
-| `/stop` | Stop the current reply | ✓ | everyone |
-| `/retry` | Regenerate the last reply | ✓ | everyone |
-| `/undo` | Remove the last turn | ✓ | everyone |
-| `/remind` | List, cancel or pause reminders in this chat: `/remind`, `/remind cancel <id\|all>`, `/remind off`, `/remind on` | ✓ | everyone |
-| `/whoami` | Show sender and session IDs | ✓ | everyone |
-| `/status` | Show session status | ✓ | admins |
-| `/usage` | Show session usage | ✓ | admins |
-| `/model` | Show or change the session model | — | admins |
-| `/tools` | List available tools | ✓ | admins |
-| `/plugins` | List enabled plugins | ✓ | admins |
-| `/version` | Show the LangBot version | ✓ | admins |
+| `/help` | 列出可用命令 | ✓ | everyone |
+| `/new` | 开始新会话 | ✓ | everyone |
+| `/stop` | 停止当前回复 | ✓ | everyone |
+| `/retry` | 重新生成上一条回复 | ✓ | everyone |
+| `/undo` | 删除最后一轮问答 | ✓ | everyone |
+| `/remind` | 查看、取消或暂停本会话的提醒：`/remind`、`/remind cancel <id\|all>`、`/remind off`、`/remind on` | ✓ | everyone |
+| `/whoami` | 查看发送者和会话 ID | ✓ | everyone |
+| `/status` | 查看会话状态 | ✓ | admins |
+| `/usage` | 查看会话用量 | ✓ | admins |
+| `/model` | 查看或更改会话模型 | — | admins |
+| `/tools` | 列出可用工具 | ✓ | admins |
+| `/plugins` | 列出启用的插件 | ✓ | admins |
+| `/version` | 查看 LangBot 版本 | ✓ | admins |
 
-To add your own commands, build a command plugin. See [Command Plugin Development](/en/plugin/dev/components/command).
+需要更多命令时，可以开发命令插件，见[命令插件开发](/en/plugin/dev/components/command)。
 
-## Chat reminders
+## 会话提醒 [#chat-reminders]
 
-Tell the bot "remind me to drink water in 5 minutes" or "wake me at 7 every morning". The Agent or Chat handling the message sets a reminder and speaks in the same chat when it is due.
+在聊天里对机器人说“5 分钟后提醒我喝水”“每天早上 7 点叫我”，处理这条消息的 Agent 或 Chat 会设置提醒，到点后在同一个聊天里主动发言。
 
-- Times use the workspace time zone (Settings → Workspace).
-- A chat holds up to 20 reminders; repeating ones are at least 5 minutes apart. Fixed-interval reminders stay silent from 23:00 to 07:00; reminders at a clock time are not affected.
-- In groups, members can set one-time reminders and manage their own; repeating reminders need a bot administrator.
-- Administrators see and cancel reminders under **Schedules** (source: Chat reminder) and in the bot's **Session Monitoring**.
-- Turn off **Can set reminders** in the tool settings of an Agent or Chat if you do not want this.
+- 时间按工作区时区计算（设置 → 工作区）。
+- 每个会话最多 20 条；重复提醒至少间隔 5 分钟。按固定间隔重复的提醒在 23:00–07:00 不发送；指定钟点的提醒不受影响。
+- 群聊中，普通成员只能设一次性提醒并管理自己设的提醒，重复提醒需要机器人管理员。
+- 管理员可在**定时任务**（来源选「会话提醒」）和机器人的**会话监控**中查看、取消。
+- 不需要时，可在 Agent 或 Chat 的工具设置里关闭**允许设提醒**。

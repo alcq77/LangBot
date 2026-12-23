@@ -1,13 +1,13 @@
-# Page UI example
+# Page UI 示例
 
-This notification form runs inside LangBot's Plugin Page iframe. It keeps changes in memory until the Page reloads.
+此通知表单在 LangBot 的插件 Page iframe 中运行。在 Page 重新加载之前，所有更改均保存在内存中。
 
-1. In a plugin directory, run `lbp comp Page` and enter `notifications` on a host with Page UI support.
-2. Copy [index.html](index.html) over the generated `components/pages/notifications.html`. Keep the generated YAML and Python files. No frontend build is needed.
-3. Run or install the plugin and open **Notifications** from the WebUI sidebar. Switch the host theme, use the arrow keys to change tabs, or save a change and check **History**.
+1. 在支持 Page UI 的宿主环境中的插件目录内运行 `lbp comp Page`，然后输入 `notifications`。
+2. 将 [index.html](index.html) 复制到生成的 `components/pages/notifications.html` 并覆盖其内容。保留生成的 YAML 和 Python 文件。无需前端构建。
+3. 运行或安装插件，从 WebUI 侧边栏打开 **Notifications（通知）**。切换宿主主题、用方向键切换选项卡，或保存更改后查看 **History（历史记录）**。
 
-Opening the file directly won't load the host's stylesheet or Page SDK. See the [Page UI reference](../../docs/en/plugin/dev/components/page.mdx#page-ui) for the available classes.
+直接打开此文件不会加载宿主样式表或 Page SDK。可用类名参见 [Page UI 参考文档](../../docs/en/plugin/dev/components/page.mdx#page-ui)。
 
-| Light theme | Dark theme on a narrow screen |
+| 浅色主题 | 窄屏深色主题 |
 | --- | --- |
-| ![Notification form with two fields side by side](light.png) | ![The same fields stacked in a narrow frame](dark-narrow.png) |
+| ![两个字段并排显示的通知表单](light.png) | ![相同字段在窄窗口中纵向堆叠](dark-narrow.png) |

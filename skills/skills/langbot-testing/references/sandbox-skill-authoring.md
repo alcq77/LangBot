@@ -1,60 +1,55 @@
-# Skill publication and execution acceptance
+# 技能发布和执行验收
 
-Verify through Debug Chat that instructions and text resources work without Box,
-and that executable packages use the revision activated by the current run.
-API and direct backend checks diagnose failures; they do not establish UI acceptance.
+通过调试聊天验证无需 Box 也能使用指令和文本资源，且可执行包采用当前运行激活的修订版本。
+API 与直接后端检查用于诊断故障，不能建立界面验收结论。
 
-## Preconditions
+## 前置条件
 
-Use the frontend/backend and Local Agent Chat selected in the machine's
-`skills/.env.local`. The model must support tool calling. Do not record credentials.
-Use Docker/Podman, nsjail, or a configured E2B service. The runner may acquire an
-empty Box before activation; adding a revision must preserve that Box. Host mode
-provides no sandbox isolation evidence.
+使用计算机的 `skills/.env.local` 中选择的前端/后端及 Local Agent 聊天。
+模型必须支持工具调用。不要记录凭据。
+使用 Docker/Podman、nsjail 或已配置的 E2B 服务。
+Runner 可能在激活前获取空 Box；增加修订版本时必须保留该 Box。
+Host 模式无法提供沙箱隔离证据。
 
-## Read-only path
+## 只读路径
 
-Install a unique Skill with instructions and a UTF-8 reference, then disable Box.
-Ask the Agent to activate it and read the reference. Check the reported revision,
-reference contents, and absence of sandbox creation. Execution requests must fail
-clearly; activation must not claim that files are already mounted.
+安装一项独特技能，其中含指令及 UTF-8 参考文档，然后禁用 Box。
+请 Agent 激活技能并读取参考文档。确认报告的修订版本、参考内容，以及没有创建沙箱。
+执行请求必须明确失败；激活不得声称文件已挂载。
 
-## Publish and execute
+## 发布与执行
 
-1. With Box enabled, create a draft under `/workspace/skill-drafts/<name>`.
-   Include `SKILL.md`, `scripts/use.py`, and `data/input.json`. Resolve resource
-   files relative to `__file__`; the script should print a deterministic marker.
-2. Call `register_skill` with the draft path, then `activate`. Record revision v1.
-3. Execute the script under the `mount_path` returned by activation. Write results to the
-   run's outbox or draft directory, never the published package.
-4. Attempt to overwrite a published file. The operation must fail and its contents
-   must remain unchanged. Check UI results, tool logs, and the published package.
+1. 启用 Box，在 `/workspace/skill-drafts/<name>` 下创建草稿。
+   包含 `SKILL.md`、`scripts/use.py` 以及 `data/input.json`。
+   相对于 `__file__` 解析资源文件；脚本应打印确定性的标记。
+2. 使用草稿路径调用 `register_skill`，然后调用 `activate`，记录修订版本 v1。
+3. 在激活返回的 `mount_path` 下执行脚本。
+   将结果写至本次运行的 outbox 或草稿目录，绝不写入已发布包。
+4. 尝试覆盖已发布文件。操作必须失败且文件内容保持不变。
+   检查 UI 结果、工具日志及已发布包。
 
-## Update an existing Skill
+## 更新已有技能
 
-Copy v1 to a separate writable draft. Modify the draft and publish with
-`base_revision=v1`; record v2. The existing run must continue reading/executing v1,
-including when `activate` is called again. A new run in the same conversation must
-activate v2. A stale `base_revision` update must fail. Removing the Skill from the
-new run's authorization must not break startup or restore the old activation.
-Verify a second UI edit/save adopts the revision returned by the first save.
+将 v1 复制到独立的可写草稿。修改草稿并以 `base_revision=v1` 发布，记录 v2。
+现有运行必须继续读取或执行 v1，包括再次调用 `activate` 时。
+同一会话中的新运行必须激活 v2。使用过期 `base_revision` 更新必须失败。
+从新运行授权中移除技能，不得导致启动失败或恢复旧激活状态。
+验证 UI 第二次编辑/保存会采纳第一次保存返回的新修订版本。
 
-## Shared Box and recovery
+## 共享 Box 与恢复
 
-With nsjail, alternate two authorized runs using v1 and v2 in the same Box. Check
-each script's independent version marker, retained `/tmp` state, and a running
-managed process. Neither activation nor a changed mount set may recreate the Box.
-Docker/Podman and E2B must likewise add v2 at its digest path while v1 and the
-existing Box remain usable. On fixed-mount backends, changing ordinary host mounts must fail without
-removing the session. Programs sharing a Box can see its cached packages; test
-version consistency without claiming that the shared filesystem isolates runs.
+使用 nsjail，在同一个 Box 中交替执行两个获得授权的运行，使用 v1 与 v2。
+检查各脚本独立的版本标记、保留的 `/tmp` 状态及仍在运行的托管进程。
+激活或挂载集合变更均不得重新创建 Box。
+Docker/Podman 与 E2B 同样必须在摘要路径添加 v2，同时保持 v1 和现有 Box 可用。
+对于固定挂载后端，修改普通主机挂载必须失败，且不可移除会话。
+共享 Box 的程序可看到缓存的软件包；测试版本一致性时，不得声称共享文件系统提供运行间隔离。
 
-Pins are Host-owned run ledger data, not conversation state. An active run whose
-in-memory pin is reloaded must use its recorded revision, even after publication
-or deletion of the current catalog entry. A missing recorded package must fail.
-A Core process restart expires tool sessions; calls from those sessions must be
-rejected. Do not report this as automatic run recovery.
+固定版本信息属于 Host 所有的运行账本数据，而非会话状态。
+活跃运行的内存固定版本信息重新加载后，必须使用记录的修订版本，
+即使当前目录条目之后已发布新版本或已删除。缺少记录的软件包必须失败。
+Core 进程重启会使工具会话过期，来自这些会话的调用必须被拒绝。
+不应将此行为报告为自动运行恢复。
 
-Capture the visible assistant results, relevant tool logs, revisions, and file
-contents. Public E2B credentials and deployment topology are separate prerequisites;
-mocked or local backend results do not establish E2B service acceptance.
+记录可见助手结果、相关工具日志、修订版本及文件内容。
+公网 E2B 凭据与部署拓扑属于独立前置条件；模拟或本地后端结果无法构成 E2B 服务验收。

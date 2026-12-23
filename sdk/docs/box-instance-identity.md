@@ -1,84 +1,53 @@
-# Box instance identity
+# Box 实例标识
 
-Startup cleanup removes only sandbox containers labeled with the current Box
-instance ID. Containers owned by other instances, including unlabeled legacy
-containers, are retained. Docker and Podman filter by both `langbot.box=true`
-and `langbot.box.instance_id`; nsjail requires both a matching session prefix
-and an exact `instance_id` in the session's `meta.json`.
+启动清理只移除标有当前 Box 实例 ID 的沙箱容器。其他实例拥有的容器（包括无标签的旧容器）均保留。Docker 和 Podman 同时按 `langbot.box=true` 和 `langbot.box.instance_id` 过滤；nsjail 要求会话前缀匹配，且会话 `meta.json` 内的 `instance_id` 完全匹配。
 
-Identity precedence is `lbp box --instance-id`, `LANGBOT_BOX_INSTANCE_ID`, then
-`instance_id` in `LANGBOT_BOX_CONFIG`. IDs contain 1–128 ASCII letters, digits,
-dots, colons, underscores or hyphens and start with a letter or digit. NsJail metadata
-checks prevent overlapping prefixes from confusing two owners.
+标识优先级依次为 `lbp box --instance-id`、`LANGBOT_BOX_INSTANCE_ID`、`LANGBOT_BOX_CONFIG` 中的 `instance_id`。
+ID 包含 1–128 个 ASCII 字母、数字、点、冒号、下划线或连字符，且以字母或数字开头。
+NsJail 元数据检查防止重叠前缀混淆两个所有者。
 
-Without explicit configuration, Box generates `instance-id` in its data
-directory once and reuses it after restarts. Choose the directory with
-`--data-dir` or `LANGBOT_BOX_DATA_DIR`; the default is `data/box` relative to the
-working directory. Give each deployment its own persistent directory. Preserve
-it across container recreation; do not copy it when cloning an instance. If
-persistence fails, Box uses a random ID, warns, and skips startup cleanup.
+未显式配置时，Box 在数据目录内生成一次 `instance-id`，重启后复用。通过 `--data-dir` 或 `LANGBOT_BOX_DATA_DIR` 选择目录；默认是相对工作目录的 `data/box`。
+为每个部署提供各自的持久目录。重新创建容器时保留目录；克隆实例时不要复制它。如果持久化失败，Box 使用随机 ID、发出警告并跳过启动清理。
 
-An OS file lock is held for the runtime lifetime. A second runtime using the
-same ID and data directory is rejected before cleanup. Failure to create the
-lock directory/file disables cleanup. Locks are released on shutdown or process
-exit. Explicitly reusing an ID with different data directories or on different
-hosts is not detected: operators sharing a Docker daemon must assign distinct
-IDs and must not run two owners of one ID concurrently.
+操作系统文件锁在运行时整个生命周期内保持。使用相同 ID 与数据目录的第二个运行时在清理前被拒绝。创建锁目录/文件失败时禁用清理。
+关闭或进程退出时释放锁。不同数据目录或不同主机显式复用同一 ID 无法检测：共享 Docker 守护进程的运营人员必须分配不同 ID，且不得同时运行同一 ID 的两个所有者。
 
-Core-managed subprocesses receive Core's stable instance UUID. Standalone and
-sidecar runtimes establish their identity before accepting RPC connections;
-INIT does not change ownership or trigger cleanup and rejects a different
-`instance_id`. Configure their ID at launch
-or use a persistent data directory. Box identity is separate from the trusted
-Core identity used for authorization.
+Core 管理的子进程接收 Core 的稳定实例 UUID。独立运行时和 Sidecar 运行时在接受 RPC 连接前建立自己的标识；
+INIT 不改变所有权或触发清理，并拒绝不同的 `instance_id`。
+启动时配置 ID，或使用持久数据目录。Box 标识独立于用于授权的可信 Core 标识。
 
-Cleanup logs list selected containers/directories. Other Docker owners are
-excluded by the daemon-side filter; nsjail logs skipped directories at DEBUG.
-No automatic unlabeled cleanup is provided. Old runtimes retain their old
-cleanup behavior until upgraded, so upgrade all runtimes sharing a daemon
-before relying on isolation from their startup cleanup.
+清理日志列出选中的容器/目录。其他 Docker 所有者由守护进程侧过滤器排除；nsjail 以 DEBUG 级别记录跳过目录。
+不提供自动清理无标签对象的功能。旧运行时在升级前仍保留旧清理行为，因此依赖启动清理隔离前，应升级共享守护进程的所有运行时。
 
-## Managed E2B recovery
+## 受管理 E2B 恢复
 
-A managed E2B Runtime records each disposable sandbox in its locked data directory
-before contacting the provider. After a crash, it checks the unique creation marker
-and the provider ID before deleting the old sandbox, including a paused one.
-If the create reply was lost, it can recover the ID from a single matching marker.
-The cleanup worker retries temporary failures and holds the workspace slot until
-cleanup is confirmed. This process leaves durable assistant workspaces and
-untagged sandboxes created by earlier releases alone.
+受管理 E2B Runtime 在联系服务商前，将每个一次性沙箱记录在加锁的数据目录中。
+崩溃后，删除旧沙箱前检查唯一创建标记及服务商 ID，包括已暂停的沙箱。
+创建回复丢失时，可通过唯一匹配标记恢复 ID。
+清理 worker 重试临时故障，并保持 Workspace 槽位，直至确认清理完成。
+这一过程不影响持久助手工作区与旧版本创建的无标签沙箱。
 
-Mount persistent storage at `LANGBOT_BOX_DATA_DIR` for each Runtime that must
-recover across Pod replacement. An `emptyDir` survives a container restart in
-the same Pod and disappears when the Pod is removed. A managed E2B create
-requires the Runtime to hold its identity lock and write the recovery journal.
+每个需要在 Pod 替换后恢复的 Runtime 都应在 `LANGBOT_BOX_DATA_DIR` 挂载持久存储。
+`emptyDir` 在同一 Pod 内重启容器时保留，但 Pod 删除后消失。
+受管理 E2B 的创建操作要求 Runtime 持有其标识锁，并写入恢复日志。
 
-The journal stores the original provider API endpoint and credential encrypted
-with a key derived from `LANGBOT_BOX_CONTROL_TOKEN`. This lets a fresh process
-clean up a workspace-owned sandbox before Core sends a new grant. With no control
-token, a private local key lives in the recovery directory. Protect the entire
-volume as a secret. Drain managed sessions and pending cleanup before rotating
-the token or retiring provider credentials. Restore the previous token if an
-older receipt cannot be decrypted.
+日志使用由 `LANGBOT_BOX_CONTROL_TOKEN` 派生的密钥，加密保存原始服务商 API 端点与凭据。
+新的进程因此可在 Core 发出新授权前清理 Workspace 所有的沙箱。
+没有控制令牌时，私有本地密钥保存在恢复目录中。应将整个卷作为机密保护。
+轮换令牌或停用服务商凭据前，排空受管理会话及待清理对象。如果旧回执无法解密，请恢复前一个令牌。
 
-## Managed Agent turn release
+## 受管理 Agent 轮次释放
 
-For managed E2B, Core registers each Agent run that acquires or binds the
-workspace Box. A run releases its hold after temporary file cleanup or while
-waiting for user input. The Runtime pauses the Box once the last hold and
-outstanding operations finish. A new hold within the grace period cancels the
-pause. Listing sessions, checking storage or receiving an approval does not
-wake a paused Box.
+对于受管理 E2B，Core 会注册每个获取或绑定 Workspace Box 的 Agent 运行。
+运行在临时文件清理后或等待用户输入时释放占用。
+最后一个占用及未完成操作都结束后，Runtime 暂停 Box。
+在宽限期内产生新占用会取消暂停。列出会话、检查存储或收到批准不会唤醒已暂停 Box。
 
-Configure `box.managed_turn_idle_sec` in Core. The default is 2 seconds.
-Use 0 to pause immediately or -1 to keep the previous TTL policy. A Core or
-Runtime without turn support retains the previous behavior. This setting
-does not enable Box, change the selected backend or alter assistant workspaces.
+在 Core 中配置 `box.managed_turn_idle_sec`。默认为 2 秒。
+使用 0 立即暂停，或 -1 保持旧 TTL 策略。不支持轮次释放的 Core 或 Runtime 保持旧行为。
+此设置不会启用 Box、更改选定后端或改变助手工作区。
 
-A confirmed pause frees one active slot. The workspace keeps its original Box
-ID and generation. Reuse requires a valid grant and available capacity.
-If resume fails, the Runtime keeps the reservation and retries the same Box on
-the next request. Revocation, grant expiry, idle expiry and restart cleanup
-still delete managed sessions. Turn release does not provide durable storage.
-Providers differ in whether they preserve memory and background processes.
-Validate that behavior before enabling workloads that depend on them.
+确认暂停后释放一个活跃槽位。Workspace 保留原始 Box ID 和代次。
+复用需要有效授权及可用容量。若恢复失败，Runtime 保留预留并在下次请求重试同一 Box。
+撤销、授权过期、空闲过期及重启清理仍删除受管理会话。
+轮次释放不提供持久存储。不同服务商在是否保留内存和后台进程方面存在差异。在启用依赖这些行为的工作负载前，先验证相关行为。

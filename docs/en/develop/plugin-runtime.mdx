@@ -1,12 +1,12 @@
 ---
-title: "Debugging Plugin Runtime, CLI, SDK"
+title: "调试插件运行时、CLI、SDK"
 ---
 
 <Info>
-  Plugin Runtime, CLI and SDK are open source in the `sdk/` directory of the LangBot repository: https://github.com/langbot-app/LangBot/tree/master/sdk, published to PyPI as `langbot-plugin`.
+  插件运行时、CLI、SDK 开源在 LangBot 仓库的 `sdk/` 目录：https://github.com/langbot-app/LangBot/tree/master/sdk, 以 `langbot-plugin` 包发布到 PyPI。
 </Info>
 
-Cloning the LangBot repository gives you both the main program and the SDK sources; there is no separate SDK repository to clone:
+克隆 LangBot 仓库即可同时获得主程序与 SDK 源码，无需再单独克隆 SDK 仓库：
 
 ```bash
 git clone https://github.com/langbot-app/LangBot
@@ -18,100 +18,100 @@ LangBot
 └── sdk           # Plugin SDK, CLI (lbp), Plugin Runtime, Box Runtime
 ```
 
-Enter the LangBot directory and install dependencies:
+进入 LangBot 目录，安装依赖：
 
 ```bash
 cd LangBot
 uv sync --dev
 ```
 
-At this point, uv will automatically create a virtual environment (.venv) for you. If your editor asks whether to use this virtual environment, please select `Yes`.
+此时，uv 将自动为您创建虚拟环境(.venv)，若您的编辑器询问您是否使用此虚拟环境，请选择`Yes`（是）。
 
 <img
   width="600"
   src="/images/zh/develop/confirm_venv.png"
 />
 
-If the prompt does not appear, please manually set the Python interpreter path to the interpreter in the venv from the bottom-right corner.
+若未弹出，请手动在右下角设置 Python 解释器路径为该 venv 中的解释器。
 
-Then open the terminal at the bottom of VS Code, which will automatically activate the venv.
+然后打开 VS Code 底部的终端，这将自动激活 venv。
 
-Or you can manually activate this virtual environment:
+或者请您手动激活此虚拟环境：
 
 ```bash
 # Please modify the command according to your .venv path
 source .venv/bin/activate
 ```
 
-## Start Plugin Runtime
+## 启动插件运行时 [#start-plugin-runtime]
 
 ```bash
 python -m langbot_plugin.cli.__init__ rt
 ```
 
-Plugin Runtime accepts the following parameters:
+Plugin Runtime 接受以下参数：
 
-- `--debug-only`: Do not start plugins in the `data/plugins` directory, only allow loading plugins through debug connections.
-- `--ws-debug-port`: Debug port to listen on, default is `5401`.
-- `--ws-control-port`: Control port to listen on (for LangBot main program connection), default is `5400`.
-- `-s`: Use `stdio` to accept control connections. **Use only in production environment**.
-- `--skip-deps-check`: To ensure that all plugin dependencies are installed, the Runtime will check and install all installed plugin dependencies on every startup. Use this parameter to disable this check.
+- `--debug-only`: 不启动`data/plugins`目录下的插件，仅允许通过调试连接加载插件。
+- `--ws-debug-port`: 监听的调试端口，默认是`5401`。
+- `--ws-control-port`: 监听的控制端口（供 LangBot 主程序连接），默认是`5400`。
+- `-s`: 使用`stdio`接受控制连接。**仅在生产环境使用**。
+- `--skip-deps-check`: 为了确保插件依赖均已安装，Runtime 会在每次启动时检查并安装所有已安装插件的依赖。携带此参数可禁用此检查。
 
-### Make LangBot Use Your Locally Modified SDK
+### 使 LangBot 使用您本地修改过的 SDK [#make-langbot-use-your-locally-modified-sdk]
 
-Run `uv sync` from the LangBot repository root to install the same checkout's `sdk/` in editable mode. Core uses changes to message entities or plugin data definitions directly, without another install or an SDK publication.
+在 LangBot 仓库根目录执行 `uv sync`，会自动从同仓 `sdk/` 以可编辑方式安装 SDK。修改消息实体或插件数据定义后，Core 会直接使用这些源码，无需另行安装或等待 SDK 发包。
 
 ```bash
 uv sync --dev
 uv run main.py --standalone-runtime
 ```
 
-Separately deployed Runtimes need the matching checkout or a compatible published SDK; installing Core does not upgrade other Runtime environments. A standalone Core installation from PyPI still uses its declared published SDK version.
+独立部署的 Runtime 需使用配套的仓库源码或已发布 SDK；Core 的安装不会自动升级其他 Runtime。单独从 PyPI 安装 Core 时，仍使用其声明的已发布 SDK 版本。
 
-### Make LangBot Connect to This Runtime
+### 使 LangBot 连接到此运行时 [#make-langbot-connect-to-this-runtime]
 
-Configure `plugin.runtime_ws_url` to `ws://localhost:5400/control/ws` in LangBot's `data/config.yaml`.
+在 LangBot 的`data/config.yaml`中配置`plugin.runtime_ws_url`为`ws://localhost:5400/control/ws`。
 
 ```yaml
 plugin:
   runtime_ws_url: ws://localhost:5400/control/ws
 ```
 
-Run `uv run main.py --standalone-runtime` from the LangBot repository root. After restarting, LangBot connects to this Runtime using WebSocket.
+在 LangBot 仓库根目录运行 `uv run main.py --standalone-runtime`。重启 LangBot 后，将使用 WebSocket 连接到此运行时。
 
-`LANGBOT_PLUGIN_RUNTIME_CONTROL_TOKEN` is optional by default. When it is unset on both LangBot and Runtime, the local OSS control connection is established without a token. To protect an exposed port 5400, configure the same high-entropy value of at least 32 characters on both sides. Once the Runtime configures a token, it rejects LangBot clients without the same value; configuring only the LangBot side does not enable authentication on the Runtime.
+默认情况下无需配置 `LANGBOT_PLUGIN_RUNTIME_CONTROL_TOKEN`：当 LangBot 与 Runtime 两端都未设置时，OSS 的本地控制连接直接建立。若部署环境需要为 5400 控制端口增加共享密钥，则应在两端配置同一个至少 32 个字符的高熵值。Runtime 端配置后，未携带相同密钥的 LangBot 会被拒绝；只在 LangBot 端配置并不会启用 Runtime 端的认证。
 
-### Debug a plugin with `lbp run`
+### 使用 `lbp run` 调试插件 [#debug-a-plugin-with-lbp-run]
 
-Multi-Workspace versions no longer allow a debug plugin to join the Runtime merely by reaching port `5401`. Every Workspace has a separate expiring debug key:
+多 Workspace 版本不再允许调试插件仅凭 `5401` 端口接入 Runtime。每个 Workspace 都有独立且会过期的调试密钥：
 
-1. Make sure LangBot and Plugin Runtime are running and connected as described above.
-2. On the LangBot WebUI Plugins page, open “Debug Info” and copy the debug URL and debug key. This requires resource-management permission in the current Workspace.
-3. Add the values to the plugin project's `.env`:
+1. 确认 LangBot 与 Plugin Runtime 已按上文启动并连接成功。
+2. 在 LangBot WebUI 的“插件”页面点击“调试信息”，复制调试 URL 和调试密钥。该操作需要当前 Workspace 的资源管理权限。
+3. 在插件项目的 `.env` 中配置：
 
 ```bash
 DEBUG_RUNTIME_WS_URL=ws://localhost:5401/plugin/debug/ws
 PLUGIN_DEBUG_KEY=<debug key copied from the WebUI>
 ```
 
-4. Start the plugin from its project directory:
+4. 在插件项目目录中启动：
 
 ```bash
 python -m langbot_plugin.cli.__init__ run
 ```
 
-Instead of storing the key in `.env`, you may run `python -m langbot_plugin.cli.__init__ run --plugin-debug-key '<debug key>'`. Keys are scoped to one Workspace and expire after two hours. Fetch a new key after it expires, the Runtime restarts, or you switch Workspaces. A client that configures only `DEBUG_RUNTIME_WS_URL` is rejected.
+也可以不写入 `.env`，改用 `python -m langbot_plugin.cli.__init__ run --plugin-debug-key '<debug key>'`。调试密钥按 Workspace 隔离且有效期为两小时；密钥过期、Runtime 重启或切换 Workspace 后，请回到 WebUI 重新获取。只配置 `DEBUG_RUNTIME_WS_URL` 会被 Runtime 拒绝。
 
-## Start Box Runtime in standalone mode
+## 以 standalone 模式启动 Box Runtime [#start-box-runtime-in-standalone-mode]
 
-Box Runtime follows the same control-connection rules as Plugin Runtime: a token is optional for OSS standalone development, and the connection works when `LANGBOT_BOX_CONTROL_TOKEN` is unset on both sides:
+Box Runtime 与 Plugin Runtime 的控制连接规则一致：OSS standalone 开发环境默认不强制配置 token，两端都未设置 `LANGBOT_BOX_CONTROL_TOKEN` 时可以直接连接：
 
 ```bash
 # Terminal 1: LangBot directory (virtual environment activated)
 python -m langbot_plugin.cli.__init__ box
 ```
 
-Point LangBot's `data/config.yaml` at the local Box Runtime:
+LangBot 的 `data/config.yaml` 使用本地 Box 地址：
 
 ```yaml
 box:
@@ -126,19 +126,19 @@ box:
 python main.py --standalone-runtime --standalone-box
 ```
 
-To protect an exposed port 5410, set the same high-entropy, non-whitespace value of at least 32 characters before starting each process:
+若需要保护暴露的 5410 端口，请在启动两个进程前分别设置完全相同、至少 32 个字符且不含空白的高熵值：
 
 ```bash
 export LANGBOT_BOX_CONTROL_TOKEN='<the exact same high-entropy secret on both sides>'
 ```
 
-Once Box Runtime configures a token, it rejects LangBot clients without the same value. Configuring only the LangBot side does not enable authentication on Box Runtime; an explicitly configured value shorter than 32 characters is still rejected by both sides. Do not commit the real value to configuration or Git.
+Box Runtime 端一旦配置 token，就会拒绝未携带相同 token 的 LangBot。只在 LangBot 端设置不会启用 Box Runtime 端认证；显式配置但不足 32 个字符的值仍会被两端拒绝。不要把真实密钥提交到配置文件或 Git。
 
-Core and Box always transfer attachments, Skill packages/drafts, and exported outputs over the authenticated Box connection without a shared Core/Runtime directory. File bytes use chunked RPC. Small sandbox commands prepare output snapshots and acknowledge cleanup, including files outside `/workspace`. Temporary export snapshots require writable workspace disk space (`offline_readonly` does not support output export). E2B workspace files stay in the sandbox instead of being mirrored to the host.
+Core 与 Box 始终通过认证后的 Box 连接传输附件、Skill 包/草稿与导出产物，无需共享宿主机目录。文件字节使用分块 RPC 传输；小型沙箱命令负责准备产物快照和确认清理，支持导出 `/workspace` 之外的文件。临时产物快照需要可写工作目录空间（`offline_readonly` 不支持导出）。E2B 的工作区文件保留在沙箱中，不与宿主目录镜像。
 
-### Runtime package cache
+### Runtime 包缓存 [#runtime-package-cache]
 
-With matching Core and SDK sources, Core transfers immutable Skill packages over the authenticated Box connection. Runtime verifies the archive and tree digest before making a read-only cache entry visible. Cache hits still require the current Workspace context; a digest alone grants no access.
+使用配套的 Core 与 SDK 源码时，Core 通过认证后的 Box 连接传输不可变 Skill 包。Runtime 校验压缩包及文件树 digest 后，才会发布只读缓存。缓存命中仍须携带当前 Workspace 上下文，digest 本身不授予访问权。
 
 ```yaml
 box:
@@ -147,24 +147,24 @@ box:
     artifact_cache_ttl_sec: 300
 ```
 
-The defaults allow 256 MiB of reusable package content and metadata, with a 300-second idle lifetime. The maximum values are 256 MiB and 86,400 seconds. Packages mounted by a live session remain protected, including while a managed process runs. If protected packages fill the cache, preparing another package fails explicitly. Sandbox projections and writable workspaces have separate limits.
+默认允许 256 MiB 的可复用包内容和元数据，闲置 300 秒后可回收；上限分别为 256 MiB 和 86,400 秒。会话仍挂载的包持续受保护，包括托管进程运行期间。若受保护的包占满缓存，准备新包会明确失败。沙箱中的投影和可写工作区另有限额。
 
-Runtime owns this cache below `LANGBOT_BOX_DATA_DIR`; it does not use a Core package directory. Evicted packages are fetched and verified again. GC removes only disposable cache entries, never database publications. Each archive is limited to 64 MiB; backend limits such as E2B’s 10 MiB per file still apply. The separate attachment-transfer limit remains unchanged.
+缓存由 Runtime 管理，位于 `LANGBOT_BOX_DATA_DIR` 下，不使用 Core 包目录。淘汰后会重新传输并校验。GC 只删除可丢弃缓存，不删除数据库中的发布版本。单个压缩包上限为 64 MiB，仍须满足后端限制，例如 E2B 单文件不超过 10 MiB。附件传输的独立限额保持原值。
 
-This cache requires POSIX descriptor-relative file IO; Linux is the validated Runtime platform. Changing these limits after the cache has been used requires restarting Box Runtime. Entries left protected by a Runtime crash continue to occupy capacity. For maintenance, stop the affected Runtime and its callers, confirm that its old backend sessions and processes have retired, then clear only its disposable cache.
+该缓存需要 POSIX 描述符相对文件操作，本阶段验证的平台为 Linux Runtime。首次使用缓存后修改上述限额，需要重启 Box Runtime。Runtime 崩溃时仍受保护的包会保留并继续占用容量。维护时须先停止该 Runtime 及调用方，确认旧后端会话及进程已退出，再清理其可丢弃缓存。
 
-## SDK (`sdk/`) Architecture
+## SDK（`sdk/`）架构 [#sdk-sdk-architecture]
 
-`sdk/src/langbot_plugin` contains the following:
+`sdk/src/langbot_plugin` 中包含以下内容：
 
-- `langbot_plugin.api`: Plugin-related entities and API definitions.
-- `langbot_plugin.assets`: Plugin templates.
-- `langbot_plugin.cli`: Plugin development CLI tools.
-- `langbot_plugin.entities`: Plugin system-related entities not defined in API.
-- `langbot_plugin.runtime`: Plugin runtime and underlying communication (stdio and websocket) implementation.
+- `langbot_plugin.api`：插件相关实体和 API 定义。
+- `langbot_plugin.assets`：插件模板。
+- `langbot_plugin.cli`：插件开发 CLI 工具。
+- `langbot_plugin.entities`：插件系统中非 API 定义的相关实体。
+- `langbot_plugin.runtime`：插件运行时和底层通信（stdio 和 websocket）实现。
 
-## `lbp` CLI Tool
+## `lbp` CLI 工具 [#lbp-cli-tool]
 
-The CLI tool provides Runtime startup, plugin initialization, plugin component management, Marketplace interaction, and other functions.
+CLI 工具提供 Runtime 启动、插件初始化、插件组件管理、Marketplace 交互等功能。
 
-For detailed program entry points, please see [`langbot_plugin.cli.__init__`](https://github.com/langbot-app/LangBot/blob/master/sdk/src/langbot_plugin/cli/__init__.py).
+详细的程序入口请查看[`langbot_plugin.cli.__init__`](https://github.com/langbot-app/LangBot/blob/master/sdk/src/langbot_plugin/cli/__init__.py)。

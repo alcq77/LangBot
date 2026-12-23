@@ -85,6 +85,7 @@ jobs:
       - uses: astral-sh/setup-uv@v4
         with:
           enable-cache: true
+      - uses: ./.github/actions/start-test-kafka
       - name: Install locked dependencies
         run: uv sync --dev --frozen
       - uses: ./.github/actions/build-lbctl

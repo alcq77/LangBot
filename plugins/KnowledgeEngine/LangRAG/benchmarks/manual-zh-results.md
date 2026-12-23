@@ -1,21 +1,21 @@
-# Chinese manual retrieval comparison · 2026-12-12
+# 中文手册检索对比 · 2026-12-12
 
-Keep full-text search as the low-resource default. On this public support-manual sample, LLM keyword expansion recovered one more complete, cited answer. Hybrid search with a Chinese embedding model recovered both answers missed by plain full-text. One additional correct answer changes the score by 9.1 percentage points, so this set is too small to select a tokenizer or reranker.
+保留全文搜索作为低资源消耗的默认方式。在这组公开支持手册样本中，LLM 关键词扩展额外找回一个完整且带引用的答案。采用中文嵌入模型的混合搜索找回了纯全文搜索遗漏的两个答案。每增加一个正确答案，分数就变化 9.1 个百分点，因此数据集太小，不能据此选定分词器或重排序模型。
 
-| Retrieval mode | Document recall@3 | MRR@3 | All answer facts correct | All facts supported by cited chunks |
+| 检索模式 | 文档召回率@3 | MRR@3 | 所有答案事实均正确 | 所有事实均有引用的文本块支持 |
 | --- | ---: | ---: | ---: | ---: |
-| Full-text | 81.8% | 0.818 | 9/11 | 9/11 |
-| Full-text + LLM keyword expansion | 90.9% | 0.909 | 10/11 | 10/11 |
-| Hybrid + BAAI/bge-small-zh-v1.5 | 100% | 0.818 | 11/11 | 11/11 |
+| 全文 | 81.8% | 0.818 | 9/11 | 9/11 |
+| 全文 + LLM 关键词扩展 | 90.9% | 0.909 | 10/11 | 10/11 |
+| 混合 + BAAI/bge-small-zh-v1.5 | 100% | 0.818 | 11/11 | 11/11 |
 
-Each arm also abstained without a citation on one unanswerable question. The retriever returned up to five chunks; recall@3 uses the first three distinct source documents in those results. All returned chunks were available for answering. Lower MRR for hybrid than for expanded text means the first relevant source did not always have the best rank, even when the required passages reached the answer model.
+每个实验组还对一道无答案问题选择了不作答且不提供引用。检索器最多返回五个文本块；召回率@3 使用结果中前三个不同的源文档。所有返回的文本块均可用于生成答案。混合搜索的 MRR 低于扩展全文搜索，意味着即使所需段落已经交给答案模型，首个相关源文档也不总是处于最佳排名。
 
-**Where the modes differed.** Searching with the colloquial question about a slow Pod missed the startup-probe budget and setting. The LLM supplied terms including `启动探针` and `failureThreshold`; the expanded search found the manual’s 30-minute budget. Both text modes missed the command table for “忘掉刚才那一问一答 / 重新说一遍”; the Chinese hybrid arm retrieved the table with `/undo` and `/retry`. Known product terms supplied by the LLM can contribute to the gain independently of Chinese segmentation.
+**各模式的差异。** 使用关于 Pod 启动缓慢的口语化问题进行搜索时，未找到启动探针的时限及设置。LLM 提供了包括 `启动探针` 和 `failureThreshold` 在内的关键词；扩展搜索找到了手册中的 30 分钟时限。两种全文模式均未找到“忘掉刚才那一问一答 / 重新说一遍”对应的命令表；中文混合检索组找到了包含 `/undo` 和 `/retry` 的表格。LLM 提供的已知产品术语可以独立于中文分词带来收益。
 
-**Model sensitivity.** The same comparison with Chroma’s real English all-MiniLM-L6-v2 ONNX encoder gave 81.8% recall@3 and 7/11 supported answers in its hybrid arm. Its tokenizer mapped 224 of the questions’ 356 non-padding wordpieces to `[UNK]`. This run uses a different real model and serves as a sensitivity check.
+**模型敏感性。** 使用 Chroma 的真实英语 all-MiniLM-L6-v2 ONNX 编码器进行相同对比时，混合检索组的召回率@3 为 81.8%，有证据支持的答案为 7/11。其分词器将问题中 356 个非填充 WordPiece 中的 224 个映射为 `[UNK]`。此轮使用不同的真实模型，作为敏感性检查。
 
-**Run and scoring.** Two isolated LangBot Core, Plugin Runtime, LangRAG, SQLite FTS5 and Chroma runs ingested 12 unmodified Chinese MDX pages from this repository. The 12 fixed questions cover five terminology, five colloquial, one two-source and one unanswerable case. Both runs used LangRAG’s chunk settings 420/60 and top-5 retrieval. An isolated, tool-free `gpt-6.2-sol` session behind a loopback OpenAI-compatible test adapter supplied real keyword expansions and evidence-only answers. The model received no gold labels. Each run recorded 12 successful rewrite calls and 12 accepted expansions in the plugin logs, with zero fallbacks. Identical answer prompts could reuse an earlier real generation; the BGE run reused 17 exact prompts from the MiniLM run. Providers and CPU test adapters differ from production; this comparison does not measure production latency or cost.
+**运行与评分。** 两轮相互隔离的 LangBot Core、Plugin Runtime、LangRAG、SQLite FTS5 和 Chroma 运行摄取了本仓库 12 个未经修改的中文 MDX 页面。12 个固定问题涵盖五个术语问题、五个口语问题、一个需要两个来源的问题以及一个无答案问题。两轮均使用 LangRAG 的 420/60 分块设定和 Top-5 检索。独立且不使用工具的 `gpt-6.2-sol` 会话通过回环 OpenAI 兼容测试适配器提供真实的关键词扩展及仅依据证据的答案。模型未收到标准答案标签。每轮插件日志均记录 12 次成功的改写调用及 12 次接受的扩展，回退次数为零。相同的答案提示词可复用先前真实生成的结果；BGE 轮复用了 MiniLM 轮中的 17 个完全相同的提示词。服务商与 CPU 测试适配器不同于生产环境；本对比不衡量生产时延或成本。
 
-The Chinese encoder used FP32 ONNX, CLS pooling, L2 normalization and no query prefix. The BAAI publisher weights at `02ed473a` and the Xenova export at `313386ad` matched on all 69 encoder parameter tensors after layout conversion. The integration ran on base `43508cf267dd` with the P1 candidate. The installed LangRAG implementation and rewrite source SHA-256 prefixes were `aad608d966dc` and `09acb8d5fe4b`. Both runs used generation dataset SHA-256 `140897d7bb67bb2674aa33917224c419c2a435a5fd707a9cb63bcdd2245275d3`. Independent review of the saved answers identified an equivalent citation for the command facts in the manual’s table. All six arms were rescored against `024e8a6bdfff68de103d5eb5cec789095d8c0e864f1e898183743525499a0823` with the same saved predictions and ranks. This credited the cited table in both hybrid arms.
+中文编码器使用 FP32 ONNX、CLS 池化、L2 归一化且不带查询前缀。BAAI 发布方在 `02ed473a` 的权重与 Xenova 在 `313386ad` 的导出权重经过布局转换后，在全部 69 个编码器参数张量上相符。集成运行基于 `43508cf267dd` 并使用 P1 候选版本。已安装的 LangRAG 实现和改写源码的 SHA-256 前缀分别为 `aad608d966dc` 和 `09acb8d5fe4b`。两轮均使用 SHA-256 为 `140897d7bb67bb2674aa33917224c419c2a435a5fd707a9cb63bcdd2245275d3` 的生成数据集。对已保存答案的独立审核发现，手册表格中的命令事实有一条等效引用。全部六个实验组均使用同样的已保存预测和排名，依据 `024e8a6bdfff68de103d5eb5cec789095d8c0e864f1e898183743525499a0823` 重新评分。这使两个混合检索组引用该表格的情况均获得计分。
 
-See the [benchmark commands and metric definitions](README.md#compare-live-full-text-expanded-and-hybrid-retrieval) and [fixed questions and evidence rubric](datasets/langbot_manual_zh.json).
+参见[基准测试命令与指标定义](README.md#compare-live-full-text-expanded-and-hybrid-retrieval)及[固定问题与证据评分规则](datasets/langbot_manual_zh.json)。

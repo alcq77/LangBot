@@ -1,23 +1,23 @@
-# Issue 3438 Round 5B — connector and pipeline concurrency
+# Issue 3438 第 5B 轮：连接器与流水线并发
 
-Two races reproduced on the original implementation. Both involved work that outlived its owner.
+原实现中复现两项竞态。两者都涉及工作生命周期超出其所有者。
 
-| Boundary | Reproduction and observed failure | Fix |
+| 边界 | 复现及观察到的故障 | 修复 |
 | --- | --- | --- |
-| Core Plugin Runtime handler | An inbound action suspended after the reader dispatched it. Closing the peer let the reader exit while the action was still waiting. | Enable the in-tree SDK handler's connection-owned action cancellation. Disconnect now cancels and joins accepted actions before returning from the reader. |
-| Message aggregator | Two sessions had pending debounce timers. Cancelling a drain during the first enqueue left the second buffer in the map with a finished timer. That session needed another arrival or an explicit flush to deliver its message. | Cancel each timer when claiming its batch. The drain snapshots buffer identities, so a timer can deliver a batch while the drain waits on another session. The drain joins that timer and leaves a replacement batch at the same key for its own debounce period. |
+| Core Plugin Runtime 处理器 | 读取器分发入站操作后，该操作挂起。关闭对端时，读取器可以退出，操作却仍在等待。 | 启用仓库内 SDK 处理器的连接级操作取消机制。断开连接现在会在读取器返回前取消并等待已接收操作结束。 |
+| 消息聚合器 | 两个会话都有待触发的防抖计时器。在第一次入队期间取消排空操作，第二个缓冲区留在映射中，但计时器已结束。该会话需要再次收到消息或显式刷新才能交付消息。 | 领取各批次时取消其计时器。排空操作会快照缓冲区标识，因此等待另一个会话时，计时器可以交付某批次。排空操作等待该计时器结束，同一键下的替换批次保留自身的防抖时长。 |
 
-## What the tests exercise
+## 测试覆盖内容
 
-- **Connector.** Two to four transport generations use the real Core handshake, reconnect loop and SDK action reader over in-memory JSON frames. Three callers wait behind each handshake while repeated reconnect requests contend for the same recovery task. Hypothesis varies reply order and which call remains in flight at disconnect. Every response carries its caller's token and generation. The tests inject expired, duplicate and unknown IDs, and deliver a late response to a retired handler while its ID is active on the replacement. They check caller outcomes, empty waiter maps, one disconnect notification per generation and the loop's task set after close. A separate inbound-action test gates the action body and checks that it has exited when the reader finishes.
-- **Controller and QueryPool.** Generated schedules fill a real pool with work for three sessions. A gated pipeline records each entry while the test chooses an active worker to complete, cancel or fail. The expected occupancy comes from outstanding work per session and the two configured caps. The test compares all started IDs with admitted IDs and checks semaphore capacities, pool indexes and tasks after drain. Pipeline execution, Workspace binding validation and steering are isolated so the test can control worker lifetimes.
-- **MessageAggregator.** Generated bursts exercise timer replacement, forced flush at the batch limit and drain of partial batches. A per-session input ledger predicts exact batch contents and order. Two controlled expiry schedules cover cancellation of the drain and a timer delivering while the drain waits, including a new batch arriving under the same key.
+- **连接器。** 两至四个传输代次通过内存 JSON 帧使用真实 Core 握手、重连循环和 SDK 操作读取器。每轮握手后有三个调用者等待，同时重复重连请求竞争同一恢复任务。Hypothesis 改变回复顺序及断连时仍在途的调用。每个响应携带其调用者的令牌与代次。测试注入过期、重复和未知 ID，并在替换处理器上的 ID 仍活跃时，向已退役的处理器交付迟到响应。检查调用者结果、空等待者映射、每代一次断连通知，以及关闭后的事件循环任务集。另一个入站操作测试为操作体设置门控，并检查读取器结束时该操作已退出。
+- **Controller 与 QueryPool。** 生成的调度序列将三个会话的工作填入真实池。门控流水线记录每次进入，同时测试选择一个活跃 worker 完成、取消或失败。根据各会话未完成工作及两个配置上限计算预期占用。测试比较全部启动 ID 和已准入 ID，并在排空后检查信号量容量、池索引及任务。将流水线执行、Workspace 绑定验证与引导隔离，使测试能控制 worker 生命周期。
+- **MessageAggregator。** 生成的突发消息覆盖计时器替换、达到批次上限的强制刷新及部分批次排空。每个会话的输入台账预测确切批次内容与顺序。两个受控过期调度覆盖排空取消及排空等待期间计时器交付的情况，包括同一键下新批次到达。
 
-These are in-process tests. The connector tests use the in-tree SDK with inline JSON codec execution. Live Runtime subprocesses, network transports and real plugin workloads were outside the run.
+这些均为进程内测试。连接器测试使用仓库内 SDK，并以内联方式执行 JSON 编解码。真实 Runtime 子进程、网络传输和真实插件负载不在本次运行范围。
 
-## Verification
+## 验证
 
-Linux working tree based on `db3bd0d35609157c738ca3aab87748dc23322a5f`, Python 3.14.10, in-tree `sdk/src/langbot_plugin` 0.7.33, Hypothesis 6.170.27. The focused tests ran directly. The sandbox denied sends on asyncio's local socket pair, which stalled an existing test awaiting a thread completion. The broader runs loaded a temporary pytest plugin from `/tmp` that capped selector waits at 1 ms. The application, test expectations and asynchronous worker threads ran normally under that adjustment.
+Linux 工作树基于 `db3bd0d35609157c738ca3aab87748dc23322a5f`，Python 3.14.10、仓库内 `sdk/src/langbot_plugin` 0.7.33、Hypothesis 6.170.27。针对性测试直接运行。沙箱拒绝在 asyncio 的本地套接字对上发送数据，使一个等待线程完成的现有测试停滞。更广泛的运行从 `/tmp` 加载临时 pytest 插件，将选择器等待限制为 1 毫秒。在这一调整下应用、测试预期及异步 worker 线程正常运行。
 
 ```bash
 .venv/bin/pytest -q tests/unit_tests/plugin/test_connector_lifecycle_hypothesis.py \
@@ -32,9 +32,9 @@ files=(src/langbot/pkg/{pipeline/aggregator,plugin/handler}.py
 .venv/bin/ruff format --check "${files[@]}"
 ```
 
-| Check | Result |
+| 检查 | 结果 |
 | --- | --- |
-| New modules | 6 passed, 14 warnings in 1.85s |
-| Connector glob and complete pipeline unit suite, including new tests | 1201 passed, 147 warnings in 61.57s (0:01:01) |
-| Handler unit tests | 192 passed, 19 warnings in 5.33s |
-| Ruff lint and format | Both passed on all four Python files |
+| 新模块 | 6 项通过，14 条警告，耗时 1.85 秒 |
+| 连接器通配测试和完整流水线单元测试集（含新测试） | 1201 项通过，147 条警告，耗时 61.57 秒（0:01:01） |
+| 处理器单元测试 | 192 项通过，19 条警告，耗时 5.33 秒 |
+| Ruff lint 与格式 | 全部四个 Python 文件均通过两项检查 |

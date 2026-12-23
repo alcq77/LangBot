@@ -1,47 +1,37 @@
-# Bounded archive reuse and soak process cleanup
+# 有界归档复用与耐久测试进程清理
 
-Two additional confirmed review findings are corrected:
+修复了两项已确认的额外审查发现：
 
-- Artifact continuation now uses the existing per-Core bounded archive LRU
-  (32 MiB / 256 entries), shared with legacy Skill resources. Every call still
-  checks live scoped version/content metadata, digest, manifest and upstream
-  authorization; it does not cache permissions or extracted response files.
-  The existing Workspace lock and blocking scope coalesce cold fetches and keep
-  cancellation safe. Oversized archives remain uncached by design.
-- Every soak round runs below a dedicated Linux subreaper supervisor. Cleanup
-  handles detached `setsid()` descendants, TERM-ignoring children, timeout and
-  SIGINT/SIGTERM. It signals only current direct/adopted children through pidfds
-  after identity/parent checks; `ECHILD`, not an empty /proc snapshot, confirms
-  completion. A nominally successful pytest with leaked descendants is cleaned
-  and marked failed. Unsupported Linux/pidfd capability fails before launch.
-  Timeout/report/cleanup failures remain visible in the manifest.
+- Artifact 继续读取现使用 Core 内已有的有界归档 LRU（32 MiB / 256 条目），与旧版 Skill 资源共享。
+  每次调用仍检查实时作用域版本/内容元数据、摘要、清单和上游授权；不缓存权限或已提取的响应文件。
+  现有工作区锁和阻塞作用域合并冷数据获取，并保证取消安全。超大归档按设计不缓存。
+- 每轮耐久测试运行在专用 Linux 子进程回收监控器之下。
+  清理涵盖已分离的 `setsid()` 后代、忽略 TERM 的子进程、超时和 SIGINT/SIGTERM。
+  在检查身份/父级后，仅通过 pidfd 向当前直接/已接管子进程发信号；
+  由 `ECHILD` 确认完成，而非空 /proc 快照。
+  即使 pytest 表面成功，只要有泄漏后代进程也会清理并标记失败。
+  Linux/pidfd 能力不受支持则在启动前失败。超时/报告/清理失败仍在清单中可见。
 
-## Validation
+## 验证
 
-Combined changed-boundary regression: **129 passed / 30 skipped / 0 failed**
-(29.11 seconds). [Console](cache-cleanup-evidence/regression.log),
-[JUnit](cache-cleanup-evidence/regression.xml).
+合并的变更边界回归：**129 通过 / 30 跳过 / 0 失败**（29.11 秒）。
+[控制台](cache-cleanup-evidence/regression.log)、[JUnit](cache-cleanup-evidence/regression.xml)。
 
-Independent review reran cache tests (**51 passed**) and real process-cleanup
-regressions (**13 passed**), including detached TERM-ignoring descendants and an
-unrelated process that must remain alive. No blocking issue remained.
+独立审查重新运行缓存测试（**51 通过**）及真实进程清理回归（**13 通过**），
+包括忽略 TERM 的分离后代进程及必须保持存活的无关进程。没有剩余阻塞问题。
 
-Actual supervisor-backed repeat smoke: **2 rounds / 6 cases passed**, no skips or
-failures; 10-second target with the final complete round allowed to finish.
-[Manifest](cache-cleanup-evidence/rounds.ndjson). This is development-checkout
-smoke, explicitly recorded as dirty, not long-duration or final-SHA acceptance.
-Ruff check/format and whitespace checks passed. Missing PG/S3 backend cases stay
-unverified locally and must be checked in CI/reviewer services.
+实际由监控器支持的重复冒烟测试：**2 轮 / 6 个用例通过**，无跳过或失败；
+目标为 10 秒，允许最后完整轮次完成。[清单](cache-cleanup-evidence/rounds.ndjson)。
+这是开发检出目录下的冒烟测试，明确记录存在未提交变更，并非长时间或最终 SHA 验收。
+Ruff 检查/格式化及空白检查通过。缺少的 PG/S3 后端用例在本地仍未验证，
+必须在 CI 或审查方服务中核验。
 
-## Authorized attribution correction
+## 已授权的归属纠正
 
-At the owner's request, all four existing PR commits were reconstructed with
-exactly the author/committer identity from repository commit
-`5f76347902604dac6345f870af99434505cae052`:
-`huanghuoguoguo <60681390+huanghuoguoguo@users.noreply.github.com>`.
-GitHub associates that historical author and committer with the authenticated
-owner account. No private email or guessed address was used. Each reconstructed
-commit has exactly the same tree as its predecessor; the [mapping](cache-cleanup-evidence/identity-map.json)
-preserves auditability of historical validation SHAs. New work uses the same
-identity. Publication uses an explicit force-with-lease against the previously
-verified remote head; no CLA was signed and no merge is performed.
+应仓库所有者要求，使用仓库提交 `5f76347902604dac6345f870af99434505cae052`
+中完全一致的作者及提交者身份重建现有四项 PR 提交：
+`huanghuoguoguo <60681390+huanghuoguoguo@users.noreply.github.com>`。
+GitHub 将该历史作者及提交者与已认证的所有者账户关联。未使用私人邮箱或猜测的地址。
+每个重建提交与其前身的树完全一致；[映射](cache-cleanup-evidence/identity-map.json)
+保留历史验证 SHA 的可审计性。新工作采用相同身份。
+发布时针对先前验证过的远程 HEAD 显式使用 force-with-lease；未签署 CLA，也不执行合并。

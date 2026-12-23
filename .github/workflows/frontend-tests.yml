@@ -47,8 +47,8 @@ jobs:
       - name: Check i18n keys against en-US reference
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/check-i18n.mjs
-      - name: Typecheck frontend on the PR
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'pull_request' }}
+      - name: Typecheck frontend
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm exec tsc --noEmit
       - name: Frontend unit tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}

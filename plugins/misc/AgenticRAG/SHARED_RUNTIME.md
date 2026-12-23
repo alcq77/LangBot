@@ -1,46 +1,41 @@
-# Shared runtime source candidate (SDK >=0.7.4)
+# 共享运行时源码候选版本（SDK >=0.7.4）
 
-This source declares `sharedRuntime: shared-runtime-v1` and `componentModel: stateless-v1`.
-It is source-reviewed for the multi-tenant contract; it is **not certified** and makes no
-claim of live tenant acceptance.
+本源码声明 `sharedRuntime: shared-runtime-v1` 和 `componentModel: stateless-v1`。
+已依据多租户约定进行源码审查，但**并未认证**，也不声称已通过真实租户验收。
 
-- Configuration is read per invocation with `self.get_config()`. AgenticRAG declares no
-  config items (`spec.config: []`); nothing from an installation is copied onto the
-  plugin, the components or module globals.
-- `initialize()` is empty, so a shared worker is never initialized with another
-  installation's settings. No SDK process-global settings are modified.
+- 每次调用通过 `self.get_config()` 读取配置。AgenticRAG 不声明配置项（`spec.config: []`）；
+  安装的任何数据都不会复制到插件、组件或模块全局变量。
+- `initialize()` 为空，因此共享工作进程不会使用其他安装的设置初始化。
+  不修改 SDK 进程全局设置。
 
-## Per invocation
+## 每次调用
 
-- `QueryKnowledge.call` builds a new `QueryBasedAPIProxy(query_id=<call argument>,
-  plugin_runtime_handler=self.plugin.plugin_runtime_handler)` for every tool call
-  (`components/tools/query_knowledge.py`); nothing is cached on the shared tool object, so
-  concurrent invocations cannot observe each other's query id.
-- `DisableNaiveRAG` reads the per-event Host signal `_host_query_knowledge_available`.
-  Only an explicit `True` with selected knowledge bases sets
-  `_skip_automatic_knowledge_retrieval` and adds the system prompt. The listener
-  preserves `_knowledge_base_uuids` for explicit tool calls. Earlier Hosts without
-  this signal keep automatic retrieval enabled.
-- Retrieval authority comes from the task-local SDK invocation; the tool passes the
-  runtime handler through to the proxy rather than holding an API client.
+- `QueryKnowledge.call` 为每次工具调用新建 `QueryBasedAPIProxy(query_id=<call argument>,
+  plugin_runtime_handler=self.plugin.plugin_runtime_handler)`，
+  （`components/tools/query_knowledge.py`）；
+  共享工具对象不保存缓存，因此并发调用无法观察到彼此的查询 ID。
+- `DisableNaiveRAG` 读取事件专属 Host 信号 `_host_query_knowledge_available`。
+  只有该信号明确为 `True` 且已选择知识库时，才设置
+  `_skip_automatic_knowledge_retrieval` 并添加系统提示词。
+  监听器保留 `_knowledge_base_uuids`，以便显式工具调用。
+  没有该信号的旧版 Host 会继续启用自动检索。
+- 检索权限来自任务局部 SDK 调用上下文；工具向代理传递运行时处理器，而非保留 API 客户端。
 
-## Identity
+## 身份
 
-No upstream/tenant identity is derived: knowledge-base access is scoped by the Host's
-query-based API, not by a plugin-computed identity.
+不派生上游或租户身份：知识库访问范围由 Host 的基于查询的 API 决定，
+而非插件计算的身份。
 
-## Tests
+## 测试
 
-`tests/test_shared_runtime.py` drives one plugin/component object graph across two
-distinct `InstallationBinding` values with the real SDK `bind_invocation(...)` and
-`InstallationBinding`, and asserts (a) each call constructs a fresh proxy carrying that
-call's query id and the shared runtime handler, and (b) the listener's naive-RAG decision
-follows the invocation's tool availability and only touches the per-event context.
-The tests simulate knowledge-base replies and Host signals.
+`tests/test_shared_runtime.py` 使用真实 SDK 的 `bind_invocation(...)` 和
+`InstallationBinding`，让同一插件/组件对象图跨两个不同的 `InstallationBinding` 值运行，
+并断言：（a）每次调用都创建新的代理，携带该次调用的查询 ID 和共享运行时处理器；
+（b）监听器关于朴素 RAG 的决定依据本次调用的工具可用情况，且仅修改该事件上下文。
+测试模拟知识库回复和 Host 信号。
 
-## Known limits
+## 已知限制
 
-- `spec.config` is empty: the plugin exposes no installation settings.
-- Core determines which tools are available to the current model and pipeline.
-- No claim of certification; independent review and two-Workspace invocation acceptance
-  are still required.
+- `spec.config` 为空：插件不暴露安装设置。
+- Core 决定当前模型和流水线可用的工具。
+- 不声称已通过认证，仍需独立审查及两个工作区的调用验收。

@@ -1,27 +1,24 @@
-# Pipeline unit test notes
+# Pipeline 单元测试说明
 
-For the test layout and tool commands, see [LangBot quality tools](../tools/README.md).
-For workflow selection and required integration evidence, see
-[Cross-component acceptance](CROSS_COMPONENT_TESTING.md#ci-tiers-and-evidence).
+测试目录布局和工具命令参见 [LangBot 质量工具](../tools/README.md)。工作流选择及所需集成验证证据参见[跨组件验收](CROSS_COMPONENT_TESTING.md#ci-tiers-and-evidence)。
 
-The initial pipeline suite added a mock Application factory and reusable
-Session, Conversation, Model, Adapter and Query fixtures. Current pipeline unit
-tests and fixtures live in [tests/unit_tests/pipeline](../tests/unit_tests/pipeline/).
+初版 Pipeline 测试套件加入了模拟 Application 工厂，以及可复用的 Session、Conversation、Model、Adapter 和 Query 夹具。目前的 Pipeline 单元测试和夹具位于 [tests/unit_tests/pipeline](../tests/unit_tests/pipeline/)。
 
-## Coverage in the initial suite
+<a id="coverage-in-the-initial-suite"></a>
 
-The suite covered session access rules, rate limit acquire and release,
-preprocessing and variable setup, reply quoting, group response rules, and
-pipeline manager CRUD.
+## 初版套件的覆盖范围
 
-## Fixture design
+该套件覆盖会话访问规则、限流许可的获取和释放、预处理与变量配置、回复引用、群聊响应规则，以及 Pipeline 管理器的增删改查。
 
-The shared fixtures preload PipelineManager to avoid the circular import
-through Application when pytest collects a stage test in isolation. Use real
-Query objects when the stage passes them to Pydantic for validation.
-[Pipeline fixtures](../tests/unit_tests/pipeline/conftest.py)
+<a id="fixture-design"></a>
 
-## Run the pipeline tests
+## 测试夹具设计
+
+共享夹具预先加载 PipelineManager，以避免 pytest 独立收集阶段测试时通过 Application 发生循环导入。如果阶段将 Query 对象传给 Pydantic 进行验证，请使用真实的 Query 对象。[Pipeline 测试夹具](../tests/unit_tests/pipeline/conftest.py)
+
+<a id="run-the-pipeline-tests"></a>
+
+## 运行 Pipeline 测试
 
 ```sh
 uv run pytest tests/unit_tests/pipeline -q

@@ -1,22 +1,22 @@
 ---
-title: "Message Platform Entities"
+title: "消息平台实体"
 ---
 
-LangBot supports multiple messaging platforms, and each platform has different `message entity` formats. To abstract away these differences, we have implemented a unified standard. Plugin developers only need to master and use the message entities described on this page in plugins, and LangBot's internal message processing logic can automatically handle message parsing and conversion.
+LangBot 支持多种消息平台，每个消息平台的消息实体（`message entity`）格式均不相同。为了屏蔽这些差异，我们实现了一套统一的标准。插件开发者只需要掌握并在插件中使用此页所述的消息实体，LangBot 内部的消息处理逻辑能够自动完成消息的解析和转换。
 
-## Message Chain
+## 消息链 [#message-chain]
 
-`Messages` on messaging platforms are different from messages used for AI interaction. Messages on messaging platforms are described in the form of `message chains`. Each independent message displayed on QQ is a message chain, which can contain various `message chain components` such as `text`, `images`, `@mentions`, etc. For example:
+消息平台的消息（`Messages`）不同于用于 AI 交互的消息，消息平台的消息以消息链（`message chains`）的形式描述，QQ 上展示的每一个独立的消息就是一条消息链，消息链中可以包含文字（`text`）、图片（`images`）、@提及（`@mentions`）等多种消息链组件（`message chain components`），例如：
 
 ![](/images/zh/plugin/dev/apis/plugin_dev_messages_01.png)
 
-This is a message chain containing one Plain component (Hello World) and one Image component (Usagi).
+这就是一个消息链，包含 一个 Plain 组件（Hello World）和 一个 Image 组件（乌萨奇）
 
-The definitions of message chains and message chain components are located in `langbot_plugin.api.entities.builtin.platform.message`.
+消息链和消息链组件的定义位于`langbot_plugin.api.entities.builtin.platform.message`中。
 
-### Constructing Message Chains
+### 构造消息链 [#constructing-message-chains]
 
-Please first import the `langbot_plugin.api.entities.builtin.platform.message` package to use the message components within it.
+请先引入`langbot_plugin.api.entities.builtin.platform.message`包，才能使用其中的消息组件。
 
 ```python
 from langbot_plugin.api.entities.builtin.platform.message import *
@@ -40,27 +40,27 @@ msg_chain = MessageChain([
 ])
 ```
 
-Currently supported message chain components:
+目前支持的消息链组件：
 
-- `Source` - Source message chain information. Messages received from messaging platforms will include this component at the front of the message chain to record message information
-- `Plain` - Plain text message
-- `Quote` - Quote message
-- `Image` - Image message
-- `AtAll` - @everyone message
-- `At` - @specific member message
-- `Voice` - Voice message
-  - For WAV replies from text to speech, LangBot estimates the voice length in seconds from the audio samples, even when the provider streams the file without a final size.
-  - Need to check messaging platform support
-- `Forward` - Forward message
-  - Not supported on many platforms, not recommended
-- `File` - File message
+- `Source` 源消息链信息，如果是从消息平台收到的消息，都会在消息链最前端包含此组件，记录消息信息
+- `Plain` 纯文本消息
+- `Quote` 引用消息
+- `Image` 图片消息
+- `AtAll` @全体成员消息
+- `At` @指定成员消息
+- `Voice` 语音消息
+  - 对于语音合成返回的 WAV 文件，即使服务商以流式传输方式发送且未写入最终大小，LangBot 也会根据音频数据估算语音时长（秒）。
+  - 需要检查消息平台支持性
+- `Forward` 转发消息
+  - 在很多平台不受支持，不建议使用
+- `File` 文件消息
 
-When creating components, named parameters must be used. For specific usage, you can check the definitions in the source code `langbot_plugin.api.entities.builtin.platform.message`.
+创建组件时，须使用具名参数传入。具体使用方式可以查看源码`langbot_plugin.api.entities.builtin.platform.message`中的定义。
 
-## Other Entities
+## 其他实体 [#other-entities]
 
-In addition to the above entities, there are also entities like `Friend` and `Group`. These entities are defined in `langbot_plugin.api.entities.builtin.platform.entities`.
+除了上述实体之外，还有好友 `Friend`和群组 `Group`等实体，这些实体的定义位于`langbot_plugin.api.entities.builtin.platform.entities`中。
 
-## Platform APIs
+## 平台 API [#platform-apis]
 
-Use [Platform APIs](/en/plugin/dev/apis/platform) to query users, manage groups, and call platform-specific actions. Runner uses the same `self.plugin` entrypoint; use `ctx.reply()` for the current conversation.
+查询用户、管理群组和调用平台专有接口，请使用[平台 API](/en/plugin/dev/apis/platform)。运行器使用相同的 `self.plugin` 入口，当前会话回复使用 `ctx.reply()`。

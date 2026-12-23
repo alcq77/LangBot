@@ -1,34 +1,42 @@
 # QWeather
 
-A [LangBot](https://github.com/langbot-app/langbot) plugin for displaying weather information using QWeather API.
+使用 QWeather API 显示天气信息的 [LangBot](https://github.com/langbot-app/langbot) 插件。
 
-Code adapted from [nonebot-plugin-heweather](https://github.com/kexue-z/nonebot-plugin-heweather)
+代码改编自 [nonebot-plugin-heweather](https://github.com/kexue-z/nonebot-plugin-heweather)。
 
-## Features
+<a id="features"></a>
 
-- Display weather information in text format
-- Support for QWeather API (free, standard, and commercial subscriptions)
-- Show current weather, air quality, forecast, warnings, and sunrise/sunset times
-- Multi-day forecast support
+## 功能
 
-## Configuration
+- 以文本形式显示天气信息
+- 支持 QWeather API（免费、标准、商业订阅）
+- 显示当前天气、空气质量、天气预报、预警及日出日落时间
+- 支持多日预报
 
-Before using this plugin, you need to:
+<a id="configuration"></a>
 
-1. Register and get an API key from [QWeather](https://dev.qweather.com/)
-2. Configure the plugin in LangBot WebUI:
-   - **QWeather API Key**: Your API key from QWeather
-   - **API Type**: Select your subscription type (Free/Standard/Commercial)
+## 配置
 
-## Usage
+使用本插件前，需要：
 
-Send the following command to get weather information:
+1. 在 [QWeather](https://dev.qweather.com/) 注册并获取 API 密钥
+2. 在 LangBot WebUI 中配置插件：
+   - **QWeather API Key**：你的 QWeather API 密钥
+   - **API Type**：选择订阅类型（Free/Standard/Commercial，即免费/标准/商业）
+
+<a id="usage"></a>
+
+## 使用方法
+
+发送以下命令获取天气信息：
 
 ```
 !weather <city_name>
 ```
 
-## Example Output
+<a id="example-output"></a>
+
+## 输出示例
 
 ```
 📍 北京 天气信息

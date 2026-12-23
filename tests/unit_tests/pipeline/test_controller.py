@@ -364,9 +364,21 @@ async def test_full_cache_schedules_cached_query_then_retries_head(limit):
     for query in (head, cached):
         query.launcher_type = LauncherTypes.PERSON
         query.launcher_id = query.sender_id = str(query.query_id)
+        # Use real QueryPool registration, including opaque IDs and cache indexes.
+        with patch('langbot.pkg.pipeline.pool.pipeline_query.Query', return_value=query):
+            await pool.add_query(
+                bot_uuid=query.bot_uuid,
+                launcher_type=query.launcher_type,
+                launcher_id=query.launcher_id,
+                sender_id=query.sender_id,
+                message_event=Mock(),
+                message_chain=Mock(),
+                adapter=Mock(),
+                pipeline_uuid=query.pipeline_uuid,
+                execution_context=query._execution_context,
+            )
     session = app.sess_mgr.get_scheduling_session(cached)
     await session._semaphore.acquire()
-    pool.queries.extend([head, cached])
     events = []
 
     def dispatch(coro, *, name, **kwargs):

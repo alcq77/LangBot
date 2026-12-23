@@ -20,6 +20,9 @@ import uuid
 from langbot.pkg.api.http.service.bot import BotService
 from langbot.pkg.entity.persistence.bot import Bot
 from langbot.pkg.workspace.errors import WorkspaceNotFoundError
+from langbot.pkg.persistence.repositories.resource_admission import count_resources
+from tests.unit_tests.persistence.test_resource_admission import manager as quota_manager  # noqa: F401
+from tests.unit_tests.persistence.test_resource_admission import seed_resource
 
 
 pytestmark = pytest.mark.asyncio
@@ -345,32 +348,21 @@ class TestBotServiceGetRuntimeBotInfo:
 class TestBotServiceCreateBot:
     """Tests for create_bot method."""
 
-    async def test_create_bot_max_limit_reached_raises(self):
-        """Raises ValueError when max_bots limit reached."""
-        # Setup
-        ap = SimpleNamespace()
-        ap.persistence_mgr = SimpleNamespace()
-        ap.instance_config = SimpleNamespace()
-        ap.instance_config.data = {'system': {'limitation': {'max_bots': 2}}}
-        ap.platform_mgr = SimpleNamespace()
-        ap.platform_mgr.load_bot = AsyncMock()
-
-        # Mock get_bots to return 2 bots already
-        bot1 = _create_mock_bot(bot_uuid='uuid-1')
-        bot2 = _create_mock_bot(bot_uuid='uuid-2')
-        mock_result = _create_mock_result([bot1, bot2])
-        ap.persistence_mgr.execute_async = AsyncMock(return_value=mock_result)
-        ap.persistence_mgr.serialize_model = Mock(
-            return_value={'uuid': 'uuid-1', 'name': 'Bot 1', 'adapter': 'telegram'}
+    async def test_create_bot_max_limit_reached_raises(self, quota_manager):  # noqa: F811
+        """A real tenant DB rejects Bot creation at the atomic quota."""
+        ap = SimpleNamespace(
+            persistence_mgr=quota_manager,
+            instance_config=SimpleNamespace(data={'system': {'limitation': {'max_bots': 2}}}),
+            platform_mgr=SimpleNamespace(load_bot=AsyncMock()),
+            pipeline_service=SimpleNamespace(get_pipelines=AsyncMock(return_value=[{'uuid': 'default-pipeline'}])),
         )
-
-        ap.pipeline_service = SimpleNamespace(get_pipelines=AsyncMock(return_value=[{'uuid': 'default-pipeline'}]))
+        await seed_resource(quota_manager, WORKSPACE_UUID, 'bots', 2)
         service = BotService(ap)
-
-        # Execute & Verify
-        with pytest.raises(ValueError, match='Maximum number of bots'):
-            await service.create_bot(WORKSPACE_UUID, {'name': 'New Bot', 'adapter': 'aiocqhttp', 'adapter_config': {}})
-        assert all(not call.args[0].is_insert for call in ap.persistence_mgr.execute_async.await_args_list)
+        async with quota_manager.tenant_scope(WORKSPACE_UUID):
+            with pytest.raises(ValueError, match='Maximum number of bots'):
+                await service.create_bot(WORKSPACE_UUID, {'name': 'New Bot', 'adapter': 'aiocqhttp', 'adapter_config': {}})
+        async with quota_manager.tenant_uow(WORKSPACE_UUID) as uow:
+            assert await count_resources(uow, WORKSPACE_UUID, 'bots') == 2
         ap.platform_mgr.load_bot.assert_not_awaited()
 
     async def test_create_bot_no_limit(self):

@@ -466,3 +466,32 @@ async def test_load_bot_ignores_fields_derived_by_the_bot_service():
     )
 
     assert platform_manager.bots == [runtime_bot]
+
+
+@pytest.mark.asyncio
+async def test_validated_hot_lookup_does_not_wait_for_other_workspace_mutation(manager):
+    a, b = _context(WORKSPACE_A, BOT_A), _context(WORKSPACE_B, BOT_B)
+    await manager.get_bot_by_uuid(a, BOT_A)
+    expected_b = await manager.get_bot_by_uuid(b, BOT_B)
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def slow_mutation():
+        async with manager._runtime_mutation(a):
+            entered.set()
+            await release.wait()
+
+    mutation = asyncio.create_task(slow_mutation())
+    same = None
+    try:
+        await asyncio.wait_for(entered.wait(), 1)
+        assert await asyncio.wait_for(manager.get_bot_by_uuid(b, BOT_B), 1) is expected_b
+        assert await asyncio.wait_for(manager.get_bot_by_uuid(_context(WORKSPACE_B, BOT_A), BOT_A), 1) is None
+        same = asyncio.create_task(manager.get_bot_by_uuid(a, BOT_A))
+        await asyncio.sleep(0)
+        assert not same.done()
+        release.set()
+        assert await asyncio.wait_for(same, 1) is manager.bots[0]
+    finally:
+        release.set()
+        await asyncio.gather(mutation, *([same] if same else []), return_exceptions=True)

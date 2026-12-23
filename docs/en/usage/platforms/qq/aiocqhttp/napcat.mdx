@@ -1,40 +1,40 @@
 ---
 title: "NapCat"
-description: "Connect QQ to LangBot via NapCat (aiocqhttp). Run an AI chatbot in QQ groups and private messages."
+description: "通过 NapCat（aiocqhttp）将 QQ 接入 LangBot，在 QQ 群聊与私信中运行 AI 聊天机器人。"
 ---
 
-Connect through the OneBot 11 protocol, you need to select ``OneBot v11`` as the adapter.
+通过 OneBot 11 协议接入，需选择使用``OneBot v11``作为适配器。
 
-## NapCat Installation Tutorial
+## NapCat安装教程 [#napcat-installation-tutorial]
 
-Follow the [NapCat official documentation for installation](https://napcat.napneko.icu/guide/start-install)
+按照 [NapCat 官方文档安装](https://napcat.napneko.icu/guide/start-install)
 
 <Tip>
-  To install NapCat and LangBot together with Docker on a Linux server, try the community-maintained one-click script on [Community Deployment Scripts](/en/deploy/community-scripts).
+  想在 Linux 服务器上用 Docker 一次装好 NapCat 和 LangBot，可以试试社区维护的一键部署脚本，见[社区部署脚本](/en/deploy/community-scripts)。
 </Tip>
 
-## NapCat Configuration Tutorial
+## NapCat配置教程 [#napcat-configuration-tutorial]
 
-Only using webui operation as an example, for other configuration methods, please check the NapCat documentation.
+仅以 webui 操作为例，其他的配置方式请查看 NapCat 文档。
 
-After logging in, you can check the logs in the console or Bash, find `[NapCat] [WebUi] WebUi Publish Panel Url: http://x.x.x.x:6099/webui?token=xxxxx `
+登录后，在控制台或Bash上可以查看日志 , 找到 `[NapCat] [WebUi] WebUi Publish Panel Url: http://x.x.x.x:6099/webui?token=xxxxx `
 ![napcat_webui_01](/images/zh/deploy/bots/qq/onebot/napcat/napcat_webui_01.png)
 
-Copy the Url to your browser or on Windows 11, press Ctrl and click the Url. After scanning the QR code to log in, you will enter the network configuration page.
+复制Url到浏览器或者 Windows 11 中按住 Ctrl 点击 URL。扫码登录后即可进入网络配置页面。
 
-Click Add Network Configuration, select WebSocket Client, click Enable, then fill in `ws://127.0.0.1:2280/ws` in the Url field and save.
+点击添加网络配置 WebSocket客户端 点击启用 然后在Url一栏填入 `ws://127.0.0.1:2280/ws`  并保存即可
 ![napcat_webui_02](/images/zh/deploy/bots/qq/onebot/napcat/napcat_webui_02.png)
 
-## NapCat Integration
+## NapCat 对接 [#napcat-integration]
 
-Next, open the LangBot configuration page
+接下来打开 LangBot 配置页面
 
-Click on Bots, then click Add
+点击机器人，点击添加
 
-Select `OneBot v11` for `Platform/Adapter Selection`
+`Platform/Adapter Selection`（平台/适配器选择）为`OneBot v11`
 
 ![napcat_webui_03](/images/zh/deploy/bots/qq/onebot/napcat/napcat_webui_03.png)
 
 <Info>
-Note, if you have network connection issues involving multiple docker containers, please refer to [Network Configuration Details](/en/workshop/network-details)
+注意，如果涉及多个 docker 容器的网络连接问题，请参考[网络配置详解](/en/workshop/network-details)
 </Info>

@@ -1,14 +1,14 @@
 ---
-title: "Component: Command"
+title: "组件：命令"
 ---
 
-Command components are triggered by user messages that start with a command prefix (set in the **Plugins & commands** tab of the bot, `/` by default). Commands belong to the **bot**: only plugins enabled on the bot (or on the route the message matches) have their commands matched, and enabled built-in [system commands](/en/deploy/system-commands) take precedence over same-named plugin commands. Here's an example of triggering a command:
+命令组件由用户以命令前缀（在机器人「插件和命令」页签一栏设置，默认 `/`）开头的消息触发。命令挂在**机器人**上：只有在机器人（或该消息命中的路由）上启用的插件，其命令才会匹配；启用的内置[系统命令](/en/deploy/system-commands)优先于同名插件命令。如下是命令触发示例：
 
 <img width="600" src="/images/zh/plugin/dev/components/command_use.png" />
 
-## Adding Command Components
+## 添加命令组件 [#adding-command-components]
 
-A single plugin can contain any number of commands. Execute the command `lbp comp Command` in the plugin directory and follow the prompts to enter the command configuration.
+单个插件中能添加任意数量的命令，请在插件目录执行命令`lbp comp Command`，并根据提示输入命令的配置。
 
 ```bash
 ➜  HelloPlugin > lbp comp Command
@@ -19,7 +19,7 @@ Component Command generated successfully.
 组件 Command 生成成功。
 ```
 
-This will generate `info.yaml` and `info.py` files in the `components/commands/` directory. The `.yaml` file defines the basic information for the `!info` command, and the `.py` file is the command handler:
+现在即会在`components/commands/`目录下生成`info.yaml`和`info.py`文件，`.yaml`定义了`!info`命令的基础信息，`.py`是该命令的处理程序：
 
 ```bash
 ➜  HelloPlugin > tree
@@ -33,7 +33,7 @@ This will generate `info.yaml` and `info.py` files in the `components/commands/`
 ...
 ```
 
-## Manifest File: Command Component
+## 清单文件：命令组件 [#manifest-file-command-component]
 
 ```yaml
 apiVersion: v1  # Do not modify
@@ -53,9 +53,9 @@ execution:
     attr: Info  # Command handler class name, matches the class name in info.py
 ```
 
-## Commands for a selected Runner
+## 为指定运行器声明命令 [#commands-for-a-selected-runner]
 
-To offer `/sessions` when a Chat or Agent uses your plugin's `default` Runner, add a Command component to the same plugin. Set `spec.runner` to the Runner component's local name. Keep the handler in `sessions.py`.
+如果希望只有使用本插件 `default` 运行器的聊天或智能体才能匹配 `/sessions`，可以在同一插件中添加命令组件，将 `spec.runner` 设为运行器组件的本地名称。处理逻辑写在 `sessions.py` 中。
 
 ```yaml
 apiVersion: v1
@@ -72,26 +72,26 @@ execution:
     attr: Sessions
 ```
 
-If `/sessions` needs to share the selection with the next Runner turn, use [Runner session controls](/en/plugin/dev/components/runner) instead. Declaring the same command both ways for one Runner fails registration.
+若希望 `/sessions` 和运行器下一轮对话共享会话选择，请使用[运行器会话管理](/en/plugin/dev/components/runner)。在同一运行器中用两种方式重复声明同名命令会导致注册失败。
 
-For each message, Core checks the selected route and the enabled plugins. If another plugin's `default` Runner handles the route, this command is absent from matching and `/help`. A missing route, an unavailable Runner or an invalid scope also excludes it. Omit the field for an ordinary plugin command.
+Core 逐条消息检查所选路由和已启用的插件。即使其他插件也有名为 `default` 的运行器，切换到它后，这条命令也不会参与匹配或出现在 `/help` 里。路由缺失、运行器不可用或声明无效时同样如此。省略该字段即可保留普通插件命令的行为。
 
-The normal prefix, system command priority, plugin order and sender permissions apply. Set `plugin_permissions["author/plugin/sessions"]` to `admins` for sensitive operations. Scope alone grants no extra permissions. Route-specific commands stay out of bot-wide platform menus. A match invokes the standard Command handler with `ExecuteContext`. The plugin owns session storage and business logic.
+命令沿用机器人的前缀、系统命令优先级、插件顺序和发送者权限。敏感操作可将 `plugin_permissions["author/plugin/sessions"]` 设为 `admins`。指定运行器不会授予额外权限。此类命令不加入机器人全局平台菜单。命中后，Core 将 `ExecuteContext` 交给标准命令处理函数，会话存储和业务逻辑由插件负责。
 
-Older Core releases ignore this field and can expose the command on every enabled route. Require a compatible Core version before distributing sensitive handlers.
+旧版 Core 会忽略这个字段，可能在所有启用了该插件的路由中匹配此命令。发布包含敏感操作的插件前，请确保部署的 Core 支持该字段。
 
-## How commands match and apply
+## 命令如何匹配与生效 [#how-commands-match-and-apply]
 
-- Commands apply only to `message.received`. They match by "prefix + registered command name" **before route rules**; a matched command runs directly instead of going to a Chat, an Agent or a plugin processor.
-- A command uses the message policy of the route the message would otherwise match (group response rules, access control, rate limit, content filter, long text, @mention, quote). When no route matches, the bot default policy applies.
-- With **Reply to commands in groups without @** turned on in the bot's Plugins & commands tab (`command_settings.group_bypass_respond_rules`), a group message that starts with a command prefix and names an enabled command (system, plugin or workflow command, including aliases) skips the group response rules, so it needs no @mention or wake-up prefix. Access control, ignore rules, rate limit, content filter and command permissions still apply. Unregistered `/xxx` and ordinary messages are unaffected. New bots have it on; bots created before the setting existed keep it off.
-- Command messages also fire `*MessageReceived`; after admission and before execution, `*CommandSent` fires and plugins can intercept it. See [Message Lifecycle Events](/en/plugin/dev/apis/pipeline-events).
-- Query-bound APIs such as `context.reply()` and `get_bot_uuid()` work while a command runs.
-- Commands do not take part in message aggregation. `/stop` still stops an AI reply in progress.
+- 只对 `message.received` 生效，按「前缀 + 已注册的命令名」匹配，**先于路由规则**；命中后直接执行命令，不交给聊天、Agent 或插件处理器。
+- 命令沿用这条消息本来会命中的路由的消息策略（群响应规则、黑白名单、限速、内容过滤、长文本、@发送者、引用）；没有命中路由时使用机器人默认策略。
+- 机器人「插件和命令」里的**群里直接发命令就回复**（`command_settings.group_bypass_respond_rules`）打开后，群里以命令前缀开头、并命中已启用命令（系统命令、插件命令、工作流命令，含别名）的消息不再需要 @ 或唤醒前缀，即跳过群响应规则；黑白名单、忽略规则、限速、内容过滤和命令权限照常生效。未注册的 `/xxx` 和普通消息不受影响。新建的机器人默认打开，升级前已有的机器人默认关闭。
+- 命令消息同样会触发 `*MessageReceived`；通过准入后、执行前触发 `*CommandSent`，插件可以拦截。详见[消息生命周期事件](/en/plugin/dev/apis/pipeline-events)。
+- 命令执行时可以使用 `context.reply()`、`get_bot_uuid()` 等依赖当前查询的 API。
+- 命令不参与消息聚合。`/stop` 仍可停止正在进行的 AI 回复。
 
-## Command Configuration
+## 命令配置 [#command-configuration]
 
-A command can declare a configuration form in its manifest `spec.config`, using the same format as a Runner's `spec.config`:
+命令可以在清单的 `spec.config` 中声明配置表单，格式与 Runner 的 `spec.config` 相同：
 
 ```yaml
 spec:
@@ -104,13 +104,13 @@ spec:
       default: plain
 ```
 
-On the bot's **Plugins** tab, users click **Command settings** on a plugin's row and fill in the configuration of each of its commands for that bot. At execution time, read these values from `context.config`; missing fields use their `default`. Plugins without saved command settings use the defaults. **Command settings** only appears for plugins with at least one command that declares `spec.config`.
+用户在机器人「插件」页签里，点插件那一行的「命令配置」，为该插件的每个命令填写配置，只对这个机器人生效。命令执行时通过 `context.config` 读取这份配置，未填写的字段使用 `default`。没有填写过命令配置的插件，命令使用默认值。只有至少一个命令声明了 `spec.config` 的插件才会显示「命令配置」。
 
-Commands without `spec.config` need no changes: enable the plugin on the bot and they work as before, with `context.config` as an empty dict. Plugin-level settings are still available through `self.get_plugin_config()`.
+未声明 `spec.config` 的命令无需修改：在机器人上启用插件即可使用，`context.config` 为空字典。插件级配置仍可通过 `self.get_plugin_config()` 读取。
 
-## Plugin Processing
+## 插件处理 [#plugin-processing]
 
-The following code is generated by default (`components/command/<command_name>.py`). You need to register and implement subcommand processing logic in the `initialize` method of the `Info` class.
+默认会生成如下代码(`components/command/<command_name>.py`)，您需要在`Info`类的`initialize`方法中注册并实现子命令的处理逻辑。
 
 ```python
 # Auto generated by LangBot Plugin SDK.
@@ -131,7 +131,7 @@ class Info(Command):
         "Fill with your code here"
 ```
 
-Adding subcommands:
+添加子命令：
 
 ```python
 ...
@@ -178,24 +178,24 @@ class Info(Command):
             )
 ```
 
-In this code, the `send` function is registered as a subcommand through the `@self.subcommand` decorator, prints the command context (ExecuteContext) information, and concatenates it into a reply message.
+该代码中，`send`函数通过装饰器`@self.subcommand`注册为子命令，并在其中打印了命令的上下文（ExecuteContext）信息并拼接成一条回复消息。
 
-### Subcommand Registration
+### 子命令注册 [#subcommand-registration]
 
-`name` is the subcommand name. Leaving it empty means handling the main command. If not empty, it matches the second parameter as the command. For example:
+`name` 为子命令名称，留空表示处理主命令。不为空则匹配第二个参数为命令，例如：
 
-- `!info` matches the subcommand with name=""
-- `!info field` matches the subcommand with name="field"
-- `!info field value` matches the subcommand with name="field", with `value` as the subcommand parameter
-- Specialy, `name="*"` matches all unmatched first-level subcommands, and passes each section after `info` as parameters, for example `!info 123`, `!info abc`. You can get `['123']` or `['abc']` from `context.crt_params`, depending on the user's input.
+- `!info` 匹配 name="" 的子命令
+- `!info field` 匹配 name="field" 的子命令
+- `!info field value` 匹配 name="field" 的子命令，`value` 为子命令参数
+- 特殊地，`name="*"` 匹配所有未匹配的一级子命令，并将`info`后的每一节作为参数传递传递参数，例如`!info 123`, `!info abc`. 此时可以从`context.crt_params`中获取到`['123']`或`['abc']`，取决于用户输入的参数。
 
-In subcommand functions, you can read command parameters through the `context` variable.
+子命令函数中，可通过 `context` 变量读取到命令参数。
 
-The effect of the above command is shown in the image:
+上述命令效果如图：
 
 <img width="600" src="/images/zh/plugin/dev/components/info_command_demo.png" />
 
-### Command Context
+### 命令上下文 [#command-context]
 
 ```python
 
@@ -247,9 +247,9 @@ class ExecuteContext(pydantic.BaseModel):
     ...
 ```
 
-### Command Return Values
+### 命令返回值 [#command-return-values]
 
-Command return values (CommandReturn) currently support returning text, images (image_url, image links), and errors.
+命令返回值(CommandReturn)目前支持返回文本（text）和图片（image_url，图片链接）、错误（error）。
 
 ```python
 yield CommandReturn(
@@ -261,57 +261,49 @@ yield CommandReturn(
 )
 ```
 
-Command processing supports returning multiple messages, so please use `yield` statements to return messages.
+命令处理支持返回多条消息，故请使用`yield`语句返回消息。
 
-For specific return values, please refer to the definition of `CommandReturn`: [langbot_plugin.api.entities.builtin.command.context.CommandReturn](https://github.com/langbot-app/LangBot/blob/master/sdk/src/langbot_plugin/api/entities/builtin/command/context.py)
+具体的返回值请参考`CommandReturn`的定义：[langbot_plugin.api.entities.builtin.command.context.CommandReturn](https://github.com/langbot-app/LangBot/blob/master/sdk/src/langbot_plugin/api/entities/builtin/command/context.py)
 
-## One installation, many usages
+## 一个安装，多份用法 [#one-installation-many-usages]
 
-A single command is triggered **concurrently by several conversations**:
+一个命令会被**多个会话并发触发**：
 
-- Read config per call; never read it in `initialize()` and cache it on the instance.
-- Never leave command arguments, return values or conversation data on instance fields or module-level variables; `ExecuteContext` is valid only for the current execution.
-- Concurrent triggering means instance fields get interleaved writes — do not use them to hold "current conversation" style state. Data that must survive calls belongs in Host storage, keyed with the conversation identity.
-- If you keep per-installation process-local caches, release them in `on_installation_revoked(binding)`.
+- 配置每次调用读取，不要在 `initialize()` 中读取后缓存到实例。
+- 不要把命令参数、返回值或会话数据留在实例字段或模块级变量上；`ExecuteContext` 只在本次执行内有效。
+- 并发触发意味着实例字段会被交织写入，不要用它保存「当前会话」之类的状态；需要跨调用保留的数据放 Host 存储，键包含会话身份。
+- 如果按安装维护了进程内缓存，请在 `on_installation_revoked(binding)` 中释放。
 
-See [Certified plugins and shared runtime](/en/plugin/certified-plugins) for the full specification.
+以上约束的完整说明见[认证插件与共享运行](/en/plugin/certified-plugins)。
 
-## Platform command menus
+## 平台命令菜单 [#platform-command-menus]
 
-On the bot's **Plugins** tab, enable **Register on platform** and select
-commands from its enabled plugins. Save the bot before using
-**Sync now**. Registration replaces the entire platform list, including manually
-configured commands. Disabling it clears the previously managed lists. Other adapters
-do not expose this panel.
+在机器人「插件」页签开启「注册到平台」，勾选已启用插件提供的命令。
+保存设置后可点击「立即同步」。注册会覆盖平台的全部命令，包括后台手动配置的命令；
+关闭后清空之前管理的命令列表。当前仅 Telegram 和 Discord 显示此面板。
 
-The effective list follows the order of the plugin list: the first plugin providing a
-command name wins, the same rule used to match commands. Descriptions come from `metadata.description` in the Workspace language,
-with localized variants registered where supported. Invalid names or descriptions
-are excluded with a reason shown in the panel. Telegram allows 100 commands, names
-matching `[a-z0-9_]{1,32}`, and descriptions of 1–256 characters. Discord allows 100
-global chat-input commands, names of 1–32 characters using its Unicode naming rules,
-and descriptions of 1–100 characters. Discord commands have one optional string
-argument, `args`.
+同名命令按插件列表的顺序去重，排在前面的插件优先（与命令匹配时的规则一致）。描述取清单的 `metadata.description`，
+按 Workspace 消息语言选择，支持时同时注册多语言版本。不符合平台限制的命令不会注册，
+页面会显示原因。Telegram 最多 100 条命令，名称为 `[a-z0-9_]{1,32}`，描述为 1–256 字符。
+Discord 最多 100 条全局聊天输入命令，名称遵循其 Unicode 命名规则，长度为 1–32 字符，
+描述为 1–100 字符，每条命令带一个可选字符串参数 `args`。
 
-Telegram commands use normal incoming messages; include `/` in the bot prefixes.
-Discord interactions are deferred before dispatch and converted to `message.received`,
-with prefix validation bypassed. Replies use interaction followups.
+Telegram 仍通过文本消息执行，机器人前缀须包含 `/`。Discord 先延迟确认交互，再转换成
+`message.received`，跳过前缀校验，回复走交互 followup。
 
-Menus synchronize on bot startup, settings saves, and plugin changes. Unchanged
-payloads skip remote writes. `GET /api/v1/platform/bots/{uuid}` returns
-`platform_command_sync` and filtering diagnostics. The `resource.manage` endpoint
-`POST /api/v1/bots/{uuid}/platform-commands/sync` and MCP tool
-`sync_bot_platform_commands` synchronize saved settings. This release registers
-Telegram's default scope and Discord's global command scope.
+机器人启动、保存设置和插件变更时自动同步；内容未变则跳过平台写入。
+`GET /api/v1/platform/bots/{uuid}` 返回 `platform_command_sync` 和过滤诊断。
+手动同步接口为 `POST /api/v1/bots/{uuid}/platform-commands/sync`，需要 `resource.manage`，
+对应 MCP 工具 `sync_bot_platform_commands`。本期使用 Telegram 默认作用域和 Discord 全局作用域。
 
-Limits: [Telegram BotCommand](https://core.telegram.org/bots/api#botcommand),
-[setMyCommands](https://core.telegram.org/bots/api#setmycommands),
-[Discord application commands](https://docs.discord.com/developers/interactions/application-commands),
-[Discord interaction responses](https://docs.discord.com/developers/interactions/receiving-and-responding).
+平台限制以 [Telegram BotCommand](https://core.telegram.org/bots/api#botcommand)、
+[setMyCommands](https://core.telegram.org/bots/api#setmycommands)、
+[Discord Application Commands](https://docs.discord.com/developers/interactions/application-commands)
+及[交互响应协议](https://docs.discord.com/developers/interactions/receiving-and-responding)为准。
 
-## What's Next
+## 接下来做什么 [#whats-next]
 
-You have learned the basic information about command registration and command execution. Next, you can:
+您已经了解了命令注册和命令执行的基本信息，接下来可以：
 
-- See the complete [`ExecuteContext` API reference](/en/plugin/dev/apis/agent-run#command).
-- Check out [Plugin Common APIs](/en/plugin/dev/apis/common).
+- 查看完整的 [`ExecuteContext` 上下文 API](/en/plugin/dev/apis/agent-run#command)
+- 查看 [LangBot API](/en/plugin/dev/apis/common)

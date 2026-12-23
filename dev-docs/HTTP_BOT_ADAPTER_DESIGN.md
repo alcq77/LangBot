@@ -1,118 +1,97 @@
-# HTTP Bot Adapter — Design Document
+# HTTP Bot 适配器 — 设计文档
 
-> Status: **Implemented** · Branch: `feat/http-bot-adapter` · Author: LangBot core
+> 状态：**已实现** · 分支：`feat/http-bot-adapter` · 作者：LangBot Core
 >
-> A first-class, **standalone** message-platform adapter (`http_bot`) that lets
-> any external system (e.g. LangBot Space ticketing, an internal back-office, a
-> CRM, a custom web app) talk to a LangBot pipeline over plain HTTP — **inbound**
-> by POSTing messages in, **outbound** by receiving replies on a callback URL —
-> with full support for the pipeline's native N→1 aggregation and 1→M
-> multi-reply semantics, and **without** holding a long-lived WebSocket
-> connection.
+> 一等、**独立的**消息平台适配器（`http_bot`），使任意外部系统（例如 LangBot Space
+> 工单系统、内部后台、CRM、自定义 Web 应用）通过普通 HTTP 与 LangBot 流水线交互：
+> **入站**通过 POST 推入消息，**出站**通过回调 URL 接收回复，
+> 完整支持流水线原生 N→1 聚合与 1→M 多回复语义，**无需**维持长期 WebSocket 连接。
 >
-> **Shipped in this branch:**
-> - `src/langbot/pkg/platform/sources/http_bot.yaml` — adapter manifest (auto-discovered)
+> **此分支交付：**
+> - `src/langbot/pkg/platform/sources/http_bot.yaml` — 适配器清单（自动发现）
 > - `src/langbot/pkg/platform/sources/http_bot.py` — `HttpBotAdapter`
-> - `src/langbot/pkg/platform/sources/http_bot_signing.py` — HMAC helpers
-> - `src/langbot/pkg/platform/sources/http_bot.svg` — icon
-> - `dev-docs/platforms/http-bot.md` — integration guide
-> - `dev-docs/http-bot-openapi.json` — machine-readable contract
-> - `examples/http-bot/` — Python + TypeScript reference clients
+> - `src/langbot/pkg/platform/sources/http_bot_signing.py` — HMAC 辅助函数
+> - `src/langbot/pkg/platform/sources/http_bot.svg` — 图标
+> - `dev-docs/platforms/http-bot.md` — 集成指南
+> - `dev-docs/http-bot-openapi.json` — 机器可读契约
+> - `examples/http-bot/` — Python + TypeScript 参考客户端
 >
-> **Final decisions (resolving the original open questions):**
-> 1. Callback URL is **config-only** — never accepted per-message (SSRF closed).
-> 2. **Session reset is provided** — `POST /bots/<uuid>/reset` keyed by `session_id`.
-> 3. Reference **clients are provided** — `examples/http-bot/client.py` + `client.ts`.
-> 4. **Sync convenience mode is included** — `POST /bots/<uuid>/sync` (opt-in, lossy).
+> **最终决策（解决原开放问题）：**
+> 1. 回调 URL **仅来自配置**，绝不接受逐消息设置（关闭 SSRF 路径）。
+> 2. **提供会话重置**：`POST /bots/<uuid>/reset`，以 `session_id` 为键。
+> 3. **提供参考客户端**：`examples/http-bot/client.py` + `client.ts`。
+> 4. **包含同步便捷模式**：`POST /bots/<uuid>/sync`（选择加入，有损）。
 
 ---
 
-## 1. Background & Motivation
+## 1. 背景与动机
 
-### 1.1 The concrete need
+### 1.1 具体需求
 
-LangBot Space wants to use a LangBot pipeline as the brain for **ticket
-handling**. The integration is **server-to-server**: Space's backend pushes a
-user's ticket messages into LangBot and renders LangBot's replies back into the
-ticket thread.
+LangBot Space 希望使用 LangBot 流水线作为**工单处理**的大脑。
+集成面向**服务端到服务端**：Space 后端将用户工单消息推入 LangBot，并将 LangBot 回复渲染回工单线程。
 
-This interaction is **not** request/response shaped:
+该交互**不是**请求/响应形态：
 
-- **N → 1**: a user may fire several messages in a row ("the app crashed" …
-  "when I click export" … "here's a screenshot"). The pipeline's
-  **message aggregation** feature should debounce and merge these into one turn.
-- **1 → N**: a single turn may yield **multiple** outbound messages — a tool/
-  function call narrating progress, a plugin emitting several cards, a streamed
-  answer split into chunks.
+- **N → 1**：用户可能连续发送多条消息（“应用崩溃了”……“点击导出时”……“这是截图”）。
+  流水线的**消息聚合**功能应进行防抖，将它们合并成一轮。
+- **1 → N**：单轮可能产生**多条**出站消息——工具/函数调用叙述进度、插件发出多张卡片、流式答案拆为多个块。
 
-### 1.2 Why the existing options don't fit
+### 1.2 现有选项为何不适用
 
-LangBot today exposes exactly one externally-reachable way to drive a pipeline
-that is **not** tied to a specific IM vendor: the **WebSocket** path
-(`/api/v1/pipelines/<uuid>/ws/connect` for dashboard debug, and
-`/api/v1/embed/<bot_uuid>/ws/connect` for the embeddable web widget).
+LangBot 当时恰好暴露一条**不**绑定特定 IM 厂商的外部可达流水线驱动方式：
+**WebSocket** 路径（仪表板调试使用 `/api/v1/pipelines/<uuid>/ws/connect`，
+可嵌入 Web 组件使用 `/api/v1/embed/<bot_uuid>/ws/connect`）。
 
-For a server-to-server integration the WebSocket path has real friction:
+对于服务端到服务端集成，WebSocket 路径存在实际阻力：
 
-| Problem | Detail |
+| 问题 | 详情 |
 |---|---|
-| Long-lived connection | Caller must maintain a socket, heartbeats, and reconnect logic for what is fundamentally a fire-and-collect workload. |
-| Session identity | Inbound messages are keyed by the transient `connection_id` (`websocket_{connection_id}`); the caller **cannot supply a stable, business-meaningful session id** (e.g. a ticket number). Multi-ticket isolation is not expressible. |
-| Auth mismatch | The debug socket is gated by the **dashboard JWT** (must not be handed to an external service); the embed socket is gated by **Cloudflare Turnstile** (a *browser* human-check that a backend cannot satisfy). Neither is a server-to-server credential. |
-| In-memory, single-process state | Session history lives in process memory and is lost on restart. |
+| 长连接 | 本质只是发送并收集结果的工作负载，却要求调用者维护 socket、心跳和重连逻辑。 |
+| 会话身份 | 入站消息以临时 `connection_id`（`websocket_{connection_id}`）为键；调用者**无法提供稳定且具有业务意义的会话 ID**（如工单号）。无法表达多工单隔离。 |
+| 认证不匹配 | 调试 socket 由**仪表板 JWT** 保护（不得交给外部服务）；嵌入 socket 由 **Cloudflare Turnstile** 保护（后端无法满足的*浏览器*人工验证）。两者都不是服务端到服务端凭据。 |
+| 内存中、单进程状态 | 会话历史存于进程内存，重启即丢失。 |
 
-> **Key realisation.** The N→1 / 1→M behaviour the caller wants is **not**
-> provided by WebSocket — it is provided by the **pipeline** (aggregation +
-> the adapter being free to call `reply_message` any number of times). It is
-> therefore **transport-independent**. We can deliver the exact same semantics
-> over a far lighter HTTP transport.
+> **关键认识。** 调用者需要的 N→1 / 1→M 行为并非由 WebSocket 提供，
+> 而是由**流水线**提供（聚合 + 适配器可以任意次数调用 `reply_message`）。
+> 因此这些语义**独立于传输方式**。可以通过更轻量的 HTTP 传输实现完全相同的语义。
 
-### 1.3 Why a *new, standalone* adapter (not a refactor of an existing one)
+### 1.3 为何采用*新的独立*适配器（而非重构现有适配器）
 
-The brief is explicit: **do not reuse / fork an existing vendor adapter.** The
-vendor adapters (`lark`, `wecom`, `qqofficial`, `slack`, …) carry vendor-specific
-signature schemes, payload shapes, and message-segment mappings. Bending one of
-them into a "generic" mode would couple a public integration surface to one
-vendor's quirks and make the developer experience worse for everyone.
+要求明确：**不得复用/派生现有厂商适配器。**
+厂商适配器（`lark`、`wecom`、`qqofficial`、`slack` 等）带有厂商特定签名方案、负载形状及消息段映射。
+将其中之一改造为“通用”模式会使公开集成界面耦合到某家厂商的特殊细节，
+从而使所有开发者的体验变差。
 
-Instead we ship `http_bot` as a clean, independent adapter whose **entire
-contract is LangBot's own** — documented, versioned, and designed front-to-back
-around *integrator* developer experience.
+因此将 `http_bot` 作为干净、独立的适配器交付，其**整个契约由 LangBot 自己拥有**，
+有文档、有版本，且从头到尾围绕*集成方*开发体验设计。
 
 ---
 
-## 2. Goals & Non-Goals
+## 2. 目标与非目标
 
-### Goals
+### 目标
 
-- **G1** A standalone `http_bot` adapter, selectable like any other platform
-  adapter in the dashboard, with its own config schema and docs.
-- **G2** **Inbound**: external systems POST messages to a stable LangBot URL,
-  carrying a **caller-defined `session_id`** that maps 1:1 to a LangBot session.
-- **G3** **Outbound**: LangBot delivers each reply by POSTing to a
-  caller-configured **callback URL**; one turn may produce **many** callbacks.
-- **G4** Preserve pipeline-native **N→1 aggregation** and **1→M multi-reply**.
-- **G5** Server-to-server **auth**: shared-secret HMAC request signing both
-  directions (no JWT, no Turnstile, no long-lived socket).
-- **G6** **Great DX**: copy-pasteable curl, a tiny reference client, an OpenAPI
-  fragment, idempotency, clear error envelope, and a local echo-server recipe.
+- **G1** 独立的 `http_bot` 适配器，可像其他平台适配器一样在仪表板中选择，有独立配置 schema 和文档。
+- **G2** **入站**：外部系统向稳定的 LangBot URL POST 消息，携带**调用者定义的 `session_id`**，与 LangBot 会话一一对应。
+- **G3** **出站**：LangBot 向调用者配置的**回调 URL** POST 每条回复；一轮可产生**多个**回调。
+- **G4** 保留流水线原生 **N→1 聚合**和 **1→M 多回复**。
+- **G5** 服务端到服务端**认证**：双向共享秘密 HMAC 请求签名（无 JWT、无 Turnstile、无长期 socket）。
+- **G6** **优秀开发体验**：可复制粘贴的 curl、小型参考客户端、OpenAPI 片段、幂等性、清晰错误 envelope 及本地 echo 服务配置方法。
 
-### Non-Goals
+### 非目标
 
-- Not replacing or deprecating the WebSocket / embed widget path (that remains
-  the right tool for *browser*, real-time, streaming chat UIs).
-- Not a synchronous "one request → one response" RPC (explicitly rejected: it
-  cannot express 1→M; see §9 for the optional sync convenience mode).
-- No built-in message **persistence/replay** in v1 (callbacks are at-least-once
-  best-effort; durability is the caller's responsibility — see §8).
-- No multi-tenant API-key management UI in v1 (one secret per bot; see §11).
+- 不替换或弃用 WebSocket/嵌入组件路径（它仍适用于*浏览器*上的实时流式聊天 UI）。
+- 非同步“一次请求 → 一次响应”RPC（明确拒绝：无法表达 1→M；可选同步便捷模式见 §9）。
+- v1 不内置消息**持久化/重放**（回调为至少一次、尽力而为；持久性由调用者负责，见 §8）。
+- v1 不提供多租户 API 密钥管理 UI（每机器人一个秘密；见 §11）。
 
 ---
 
-## 3. How LangBot routes a message (the parts we plug into)
+## 3. LangBot 如何路由消息（接入的部分）
 
-Understanding the existing flow is what makes this adapter cheap. A message
-flows through these stages (verified against current `master`):
+理解现有流程是降低此适配器成本的关键。
+消息经过以下阶段（已针对当时的 `master` 验证）：
 
 ```
                 INBOUND                                         OUTBOUND
@@ -137,32 +116,30 @@ flows through these stages (verified against current `master`):
                                     reply methods 1..M times
 ```
 
-Two framework facts we rely on:
+依赖的两个框架事实：
 
-1. **N→1 aggregation is free.** `botmgr` hands every inbound event to
-   `self.ap.msg_aggregator.add_message(...)`, which debounces per
-   `session_id` and merges consecutive messages into one pipeline turn
-   (`pkg/pipeline/aggregator.py`). The adapter does nothing special.
+1. **N→1 聚合无需额外实现。** `botmgr` 将每个入站事件交给
+   `self.ap.msg_aggregator.add_message(...)`，按 `session_id` 防抖，
+   将连续消息合并为一个流水线轮次（`pkg/pipeline/aggregator.py`）。
+   适配器无需特殊处理。
 
-2. **1→M is free.** The pipeline (and any plugin in the chain) calls
-   `adapter.reply_message()` / `reply_message_chunk()` **as many times as it
-   wants** per turn. The adapter's only job is to deliver each call outward.
-   For `http_bot` that means: **one outbound callback POST per call.**
+2. **1→M 无需额外实现。** 流水线（及链中任意插件）每轮可以按需要**任意次数**调用
+   `adapter.reply_message()` / `reply_message_chunk()`。
+   适配器唯一任务是向外投递每次调用。
+   对 `http_bot` 而言，这意味着：**每次调用一个出站回调 POST。**
 
-3. **A unified inbound route already exists.** `WebhookRouterGroup`
-   (`pkg/api/http/controller/groups/webhooks.py`) maps
-   `POST /bots/<bot_uuid>[/<path>]` (auth `NONE`) to
-   `adapter.handle_unified_webhook(bot_uuid, path, request)`. `http_bot`
-   implements that method and is reachable **without registering any new
-   route** — it does its own signature verification, exactly like the vendor
-   webhook adapters do.
+3. **统一入站路由已经存在。** `WebhookRouterGroup`
+   （`pkg/api/http/controller/groups/webhooks.py`）将
+   `POST /bots/<bot_uuid>[/<path>]`（认证 `NONE`）映射到
+   `adapter.handle_unified_webhook(bot_uuid, path, request)`。`http_bot`
+   实现该方法，因此**无需注册任何新路由**即可访问；它自行验证签名，与厂商 Webhook 适配器完全相同。
 
-> Net new code is essentially: one `http_bot.py` adapter, one `http_bot.yaml`
-> schema, signing helpers, and docs. No router, aggregator, or pipeline changes.
+> 实质新增代码为：一个 `http_bot.py` 适配器、一个 `http_bot.yaml`
+> schema、签名辅助函数及文档。无需变更路由器、聚合器或流水线。
 
 ---
 
-## 4. Architecture Overview
+## 4. 架构概览
 
 ```
 ┌────────────────────┐         (1) inbound: POST signed message
@@ -178,32 +155,27 @@ Two framework facts we rely on:
                                  message:[...] }      (sent 1..M times)
 ```
 
-- The adapter is **stateless across requests** at the HTTP layer; session
-  continuity is carried by `session_id` and resolved by LangBot's normal
-  session manager.
-- **Inbound** and **outbound** are **independent HTTP exchanges**. LangBot does
-  not answer the inbound POST with the pipeline result; it `202 Accepts` it and
-  later POSTs the reply(s) to the callback URL. This is what makes 1→M natural.
+- HTTP 层适配器**跨请求无状态**；会话连续性由 `session_id` 携带，通过 LangBot 正常会话管理器解析。
+- **入站**与**出站**是**独立 HTTP 交换**。LangBot 不将流水线结果作为入站 POST 的响应，而是 `202 Accepts` 接收，之后将回复 POST 至回调 URL。这使 1→M 自然成立。
 
 ---
 
-## 5. Configuration Schema (`http_bot.yaml`)
+## 5. 配置 Schema（`http_bot.yaml`）
 
-Follows the existing `MessagePlatformAdapter` manifest convention (cf.
-`slack.yaml`). Fields:
+遵循现有 `MessagePlatformAdapter` 清单约定（参见 `slack.yaml`）。字段：
 
-| field | type | required | purpose |
+| 字段 | 类型 | 必填 | 用途 |
 |---|---|---|---|
-| `inbound_secret` | string (secret) | yes | HMAC key the **caller** uses to sign inbound POSTs; LangBot verifies. |
-| `callback_url` | string (url) | no* | Where LangBot POSTs replies. *Optional if the caller supplies `callback_url` per-message (see §6.1); a static default lives here. |
-| `outbound_secret` | string (secret) | no | HMAC key LangBot uses to sign outbound callbacks; caller verifies. Defaults to `inbound_secret` if empty. |
-| `default_session_type` | enum `person`/`group` | no | Default when a message omits `session_type`. Default `person`. |
-| `signature_required` | bool | no | If `false`, skip inbound signature check (dev only; logs a warning). Default `true`. |
-| `callback_timeout` | int (seconds) | no | Per-callback HTTP timeout. Default `15`. |
-| `callback_max_retries` | int | no | Retries on 5xx/timeout with backoff. Default `3`. |
-| `webhook_url` | webhook-url (display) | — | Read-only field rendering the inbound URL `…/bots/<bot_uuid>` for copy-paste, like other webhook adapters. |
+| `inbound_secret` | string（secret） | 是 | **调用者**用于签署入站 POST 的 HMAC 密钥；LangBot 验证。 |
+| `callback_url` | string（url） | 否* | LangBot 回复 POST 的目标。*如果调用者逐消息提供 `callback_url`（见 §6.1），此项可选；这里保存静态默认值。 |
+| `outbound_secret` | string（secret） | 否 | LangBot 用于签署出站回调的 HMAC 密钥；调用者验证。为空时默认为 `inbound_secret`。 |
+| `default_session_type` | enum `person`/`group` | 否 | 消息省略 `session_type` 时的默认值。默认 `person`。 |
+| `signature_required` | bool | 否 | 若为 `false`，跳过入站签名检查（仅开发，记录警告）。默认 `true`。 |
+| `callback_timeout` | int（秒） | 否 | 每次回调 HTTP 超时。默认 `15`。 |
+| `callback_max_retries` | int | 否 | 遇 5xx/超时时进行带退避的重试。默认 `3`。 |
+| `webhook_url` | webhook-url（显示） | — | 只读字段，像其他 Webhook 适配器一样渲染入站 URL `…/bots/<bot_uuid>` 供复制粘贴。 |
 
-Manifest sketch (i18n labels elided for brevity):
+清单草图（为简洁省略 i18n 标签）：
 
 ```yaml
 apiVersion: v1
@@ -238,9 +210,9 @@ execution:
 
 ---
 
-## 6. The HTTP Contract (this is the DX surface)
+## 6. HTTP 契约（开发体验界面）
 
-### 6.1 Inbound — push a message into LangBot
+### 6.1 入站 — 将消息推入 LangBot
 
 ```
 POST /bots/{bot_uuid}
@@ -250,7 +222,7 @@ X-LB-Signature: sha256=<hex hmac>
 X-LB-Idempotency-Key: <uuid>        # optional, dedup window
 ```
 
-Body:
+请求体：
 
 ```jsonc
 {
@@ -267,7 +239,7 @@ Body:
 }
 ```
 
-Response (LangBot does **not** block on the pipeline):
+响应（LangBot **不会**阻塞等待流水线）：
 
 ```jsonc
 // 202 Accepted
@@ -282,15 +254,12 @@ Response (LangBot does **not** block on the pipeline):
 }
 ```
 
-**N→1 in practice.** Fire three POSTs with the same `session_id` inside the
-aggregation window → the pipeline runs **once** with the three messages merged.
-No special flag needed; this is the aggregator's default behaviour when enabled
-on the pipeline.
+**N→1 实际行为。** 在聚合窗口内发出三个具有同一 `session_id` 的 POST → 流水线**运行一次**，合并三条消息。
+无需特殊标志；流水线上启用聚合器时，这是其默认行为。
 
-### 6.2 Outbound — LangBot delivers replies to your callback
+### 6.2 出站 — LangBot 向你的回调投递回复
 
-For each `reply_message` / `reply_message_chunk` the pipeline emits, LangBot
-POSTs to `callback_url`:
+对于流水线发出的每个 `reply_message` / `reply_message_chunk`，LangBot 向 `callback_url` 发起 POST：
 
 ```
 POST {callback_url}
@@ -299,7 +268,7 @@ X-LB-Timestamp: 1718000001
 X-LB-Signature: sha256=<hex hmac over body>
 ```
 
-Body:
+请求体：
 
 ```jsonc
 {
@@ -315,8 +284,7 @@ Body:
 }
 ```
 
-**1→M in practice.** A turn that fires a function call then a final answer
-produces e.g.:
+**1→M 实际行为。** 触发函数调用随后产生最终答案的轮次，例如生成：
 
 ```
 POST callback  → { sequence: 1, is_final: false, message: ["Checking logs…"] }
@@ -324,52 +292,48 @@ POST callback  → { sequence: 2, is_final: false, message: ["Found 2 failed exp
 POST callback  → { sequence: 3, is_final: true,  message: ["Fixed. Try again now."] }
 ```
 
-The caller stitches by `session_id` + `sequence`, and knows the turn is complete
-when `is_final: true` arrives.
+调用者按 `session_id` + `sequence` 拼接，在收到 `is_final: true` 时知道轮次完成。
 
-Your callback endpoint should return `200` quickly. A non-2xx triggers retry
-with backoff (`callback_max_retries`).
+回调端点应快速返回 `200`。非 2xx 触发带退避重试（`callback_max_retries`）。
 
-### 6.3 Error envelope (inbound)
+### 6.3 错误 envelope（入站）
 
-Consistent, machine-readable; never leak internals:
+一致、机器可读；永不泄漏内部细节：
 
 ```jsonc
 { "code": 40101, "msg": "invalid signature", "data": null }
 ```
 
-| HTTP | code | meaning |
+| HTTP | code | 含义 |
 |---|---|---|
-| 202 | 0 | accepted |
-| 400 | 40001 | malformed body / missing `session_id` or `message` |
-| 401 | 40101 | bad/expired signature |
-| 403 | 40301 | bot disabled |
-| 404 | 40401 | bot_uuid not found / not an `http_bot` adapter |
-| 409 | 40901 | duplicate idempotency key (already accepted) |
-| 413 | 41301 | message too large |
-| 500 | 50001 | internal error |
+| 202 | 0 | 已接收 |
+| 400 | 40001 | 畸形请求体 / 缺少 `session_id` 或 `message` |
+| 401 | 40101 | 签名错误/过期 |
+| 403 | 40301 | 机器人禁用 |
+| 404 | 40401 | bot_uuid 未找到 / 非 `http_bot` 适配器 |
+| 409 | 40901 | 幂等键重复（已接受） |
+| 413 | 41301 | 消息过大 |
+| 500 | 50001 | 内部错误 |
 
 ---
 
-## 7. Signing scheme (both directions)
+## 7. 签名方案（双向）
 
-Symmetric, dependency-free HMAC-SHA256 — trivial to implement in any language.
+对称、无依赖的 HMAC-SHA256——在任意语言中都容易实现。
 
 ```
 signing_string = "{timestamp}.{raw_request_body}"
 signature      = "sha256=" + hex(HMAC_SHA256(secret, signing_string))
 ```
 
-Verification rules:
+验证规则：
 
-- Reject if `|now - timestamp| > 300s` (replay window).
-- Constant-time compare (`hmac.compare_digest`).
-- Inbound verified with `inbound_secret`; outbound signed with
-  `outbound_secret` (falls back to `inbound_secret`).
-- `signature_required: false` bypasses verification **and logs a warning** —
-  intended only for local development behind a trusted network.
+- 如果 `|now - timestamp| > 300s` 则拒绝（重放窗口）。
+- 常量时间比较（`hmac.compare_digest`）。
+- 入站使用 `inbound_secret` 验证；出站使用 `outbound_secret` 签名（回退至 `inbound_secret`）。
+- `signature_required: false` 绕过验证**并记录警告**——仅适用于可信网络后的本地开发。
 
-Reference (Python, ~6 lines):
+参考（Python，约 6 行）：
 
 ```python
 import hmac, hashlib, time
@@ -382,42 +346,32 @@ def sign(secret: str, body: bytes, ts: int | None = None) -> tuple[str, str]:
 
 ---
 
-## 8. Delivery semantics & reliability
+## 8. 投递语义与可靠性
 
-- **Inbound**: `202 Accepted` means *queued*, not *processed*. Use
-  `X-LB-Idempotency-Key` to make client retries safe (dedup window, e.g. 10 min).
-- **Outbound**: **at-least-once**, best-effort. Retries on timeout/5xx with
-  exponential backoff up to `callback_max_retries`. Callbacks for one
-  `session_id` are delivered **in `sequence` order** (serialised per session);
-  across sessions they may interleave.
-- **No persistence in v1**: if LangBot restarts mid-turn, in-flight callbacks
-  may be lost. Durable replay is deferred (see §13). Callers needing exactly-once
-  should dedup on `(session_id, reply_to, sequence)`.
-- **Backpressure**: the adapter must not block the pipeline on slow callbacks —
-  outbound POSTs run on a per-session ordered queue with the configured timeout.
+- **入站**：`202 Accepted` 表示*已入队*，而非*已处理*。使用 `X-LB-Idempotency-Key` 让客户端安全重试（去重窗口，例如 10 分钟）。
+- **出站**：**至少一次**、尽力而为。超时/5xx 时使用指数退避重试，最大次数 `callback_max_retries`。一个 `session_id` 的回调按 `sequence` **顺序**投递（每会话串行）；跨会话可交错。
+- **v1 无持久化**：如果 LangBot 在轮次中途重启，进行中的回调可能丢失。持久重放延期（见 §13）。要求恰好一次的调用者应按 `(session_id, reply_to, sequence)` 去重。
+- **背压**：适配器不得因慢回调阻塞流水线——出站 POST 在每会话有序队列上运行，并使用配置的超时。
 
 ---
 
-## 9. Optional: synchronous convenience mode (v1.1, behind a flag)
+## 9. 可选：同步便捷模式（v1.1，由标志控制）
 
-Some simple callers genuinely want "POST a message, get the reply in the HTTP
-response" and don't care about streaming/multi-part. We can offer an **opt-in**
-sync endpoint that internally waits for `is_final` and **collapses** all 1→M
-parts into one array:
+有些简单调用者确实希望“POST 消息，在 HTTP 响应中得到回复”，且不关心流式/多段输出。
+可提供**选择加入**的同步端点，内部等待 `is_final`，并将所有 1→M 部分**折叠**为一个数组：
 
 ```
 POST /bots/{bot_uuid}/sync     →    200 { session_id, message: [ ...all parts concatenated... ] }
 ```
 
-Implemented by attaching a per-request future that resolves on the final reply,
-with a hard timeout. This is a **convenience wrapper** over the same machinery,
-explicitly documented as lossy for streaming/ordering. Not in v1 core.
+实现方式是附加每请求 future，在最终回复时解析并具有硬超时。
+这是相同机制的**便捷包装层**，明确记录流式/顺序有损。不在 v1 核心范围。
 
 ---
 
-## 10. Adapter implementation sketch (`platform/sources/http_bot.py`)
+## 10. 适配器实现草图（`platform/sources/http_bot.py`）
 
-Implements `AbstractMessagePlatformAdapter`. Key methods:
+实现 `AbstractMessagePlatformAdapter`。关键方法：
 
 ```python
 class HttpBotAdapter(AbstractMessagePlatformAdapter):
@@ -459,53 +413,38 @@ class HttpBotAdapter(AbstractMessagePlatformAdapter):
     async def kill(self): pass
 ```
 
-`_post_callback` resolves the session's callback URL, assigns the next
-`sequence`, signs the body, and enqueues an ordered, retrying POST.
+`_post_callback` 解析会话回调 URL、分配下一 `sequence`、签署请求体，并将有序且可重试的 POST 入队。
 
-Session→callback mapping is kept in a small in-memory dict keyed by
-`session_id` (acceptable for v1; a turn's callback URL is captured at inbound
-time so replies always have a destination even if config later changes).
+会话→回调映射保存在以 `session_id` 为键的小型内存 dict 中
+（v1 可接受；在入站时捕获该轮次回调 URL，因此即使之后配置变化，回复仍有目的地）。
 
 ---
 
-## 11. Security considerations
+## 11. 安全考虑
 
-- **Inbound route is `AuthType.NONE`** at the framework level (same as all
-  webhook adapters) — the adapter **must** enforce HMAC itself. Default
-  `signature_required: true`.
-- **Timestamp window** (±300s) + idempotency key blunt replay.
-- **SSRF on callback_url**: validate scheme (`https` in prod), and consider an
-  allow-list / block of private CIDRs since LangBot initiates the POST. Document
-  this; enforce in code where feasible.
-- **Secret storage**: secrets live in the bot's `adapter_config` like every
-  other adapter credential; surfaced as `type: string`/secret in the dashboard.
-- **One secret per bot** in v1. Per-caller key rotation / multiple keys is a
-  future enhancement (§13).
+- **框架级入站路由为 `AuthType.NONE`**（与所有 Webhook 适配器相同）——适配器**必须**自行强制执行 HMAC。默认 `signature_required: true`。
+- **时间戳窗口**（±300 秒）+ 幂等键缓解重放。
+- **callback_url 上的 SSRF**：验证 scheme（生产使用 `https`），并考虑白名单/阻止私有 CIDR，因为 LangBot 发起 POST。记录此设计；可行时在代码中强制实施。
+- **秘密存储**：秘密像其他适配器凭据一样保存在机器人 `adapter_config` 中；在仪表板作为 `type: string`/secret 显示。
+- v1 **每机器人一个秘密**。逐调用者密钥轮换/多个密钥为未来增强（§13）。
 
 ---
 
-## 12. Developer Experience (explicit deliverables)
+## 12. 开发者体验（明确交付物）
 
-The whole point of a standalone adapter is that **integrating is pleasant**. v1
-ships:
+独立适配器的意义在于**集成体验舒适**。v1 交付：
 
-1. **`dev-docs/platforms/http-bot.md`** — task-oriented integration guide:
-   create the bot → copy inbound URL → set secret → stand up a callback
-   endpoint → send first message → handle 1→M.
-2. **Copy-paste curl** for the first message (with a working signing one-liner).
-3. **Reference clients** (≤50 LOC each) in `examples/http-bot/`:
-   `client.py` (push + a Flask/Quart callback receiver) and `client.ts`.
-4. **OpenAPI fragment** `dev-docs/http-bot-openapi.json` describing inbound +
-   callback shapes, so integrators can codegen.
-5. **Local echo recipe**: a one-command callback server that prints every
-   reply, so a developer sees N→1 and 1→M working in under five minutes.
-6. **Postman/Hoppscotch collection** (nice-to-have).
+1. **`dev-docs/platforms/http-bot.md`** — 面向任务的集成指南：创建机器人 → 复制入站 URL → 设置秘密 → 启动回调端点 → 发送首条消息 → 处理 1→M。
+2. 首条消息的**可复制粘贴 curl**（含可用的一行签名命令）。
+3. `examples/http-bot/` 中的**参考客户端**（各 ≤50 LOC）：
+   `client.py`（推送 + Flask/Quart 回调接收器）及 `client.ts`。
+4. **OpenAPI 片段** `dev-docs/http-bot-openapi.json`，描述入站和回调形态，使集成方可生成代码。
+5. **本地 echo 配置方法**：一个打印每条回复的一条命令回调服务端，使开发者不到五分钟即可看到 N→1 和 1→M 工作。
+6. **Postman/Hoppscotch 集合**（可选提升项）。
 
-DX acceptance check: *a developer who has never seen LangBot can, from the docs
-alone, push a message and observe a multi-part reply on their callback within
-10 minutes.*
+开发体验验收检查：*从未接触过 LangBot 的开发者仅凭文档，能在 10 分钟内推入消息并在自己的回调上观察到多段回复。*
 
-### Quickstart (curl)
+### 快速开始（curl）
 
 ```bash
 BOT=https://your-langbot/bots/2f1c....
@@ -522,54 +461,43 @@ curl -sS -X POST "$BOT" \
 
 ---
 
-## 13. Future work
+## 13. 未来工作
 
-- **Durable outbound queue** (persist + replay across restarts; exactly-once).
-- **Per-caller API keys** with rotation and scopes (multi-tenant Space usage).
-- **Sync convenience endpoint** (§9) once core is stable.
-- **Server-Sent Events outbound option** for callers that *do* want a stream but
-  not a full duplex socket — single GET, server pushes chunks.
-- **Dashboard "test console"** for `http_bot` (send a message, watch callbacks)
-  mirroring the existing WebSocket debug panel.
+- **持久出站队列**（持久化 + 跨重启重放；恰好一次）。
+- 带轮换和作用域的**每调用者 API 密钥**（多租户 Space 使用）。
+- 核心稳定后提供**同步便捷端点**（§9）。
+- **Server-Sent Events 出站选项**：适用于确实希望流式但无需全双工 socket 的调用者——单个 GET，服务端推送块。
+- 为 `http_bot` 提供仪表板“**测试控制台**”（发送消息、观察回调），与现有 WebSocket 调试面板对应。
 
 ---
 
-## 14. Rollout / task breakdown
+## 14. 推广 / 任务拆分
 
-| # | Task | Touches |
+| # | 任务 | 涉及范围 |
 |---|---|---|
-| 1 | `http_bot.yaml` manifest + icon | `platform/sources/` |
-| 2 | `HttpBotAdapter` (inbound verify, event build, outbound queue) | `platform/sources/http_bot.py` |
-| 3 | Signing helper module (shared) | `platform/sources/` or `utils/` |
-| 4 | i18n strings (en/zh/ja) | adapter yaml + web locale |
-| 5 | Integration docs `dev-docs/platforms/http-bot.md` | `docs/` |
-| 6 | OpenAPI fragment + reference clients | `docs/`, `examples/http-bot/` |
-| 7 | Tests: signature verify, N→1 aggregation, 1→M ordering, retry | `tests/` |
-| 8 | (opt) SSRF guard for callback_url | adapter |
+| 1 | `http_bot.yaml` 清单 + 图标 | `platform/sources/` |
+| 2 | `HttpBotAdapter`（入站验证、事件构建、出站队列） | `platform/sources/http_bot.py` |
+| 3 | 签名辅助模块（共享） | `platform/sources/` 或 `utils/` |
+| 4 | i18n 字符串（en/zh/ja） | 适配器 yaml + Web locale |
+| 5 | 集成文档 `dev-docs/platforms/http-bot.md` | `docs/` |
+| 6 | OpenAPI 片段 + 参考客户端 | `docs/`、`examples/http-bot/` |
+| 7 | 测试：签名验证、N→1 聚合、1→M 顺序、重试 | `tests/` |
+| 8 | （可选）callback_url 的 SSRF 防护 | 适配器 |
 
-No changes required to: the unified webhook router, the aggregator, the query
-pool, or the pipeline. That is the design's main payoff.
+无需修改统一 Webhook 路由器、聚合器、QueryPool 或流水线。这是该设计的主要收益。
 
 ---
 
-## 15. Resolved decisions
+## 15. 已解决的决策
 
-1. **Callback URL trust** — **config-only.** The inbound message may not carry a
-   `callback_url`; replies always go to the bot-config URL. Closes the SSRF
-   vector where a leaked inbound secret could redirect replies.
-2. **Session lifecycle** — **`POST /bots/<uuid>/reset`** (body `{session_id,
-   session_type?}`) drops the matching session from the session manager; the
-   next message starts a fresh conversation. Implemented via sub-path routing in
-   `handle_unified_webhook`.
-3. **Group semantics** — for `session_type: group`, `session_id` is the group/
-   launcher id; `sender.id` (and optional `sender.group_name`) identify the
-   member. A Space ticket maps to one `session_id`.
-4. **Backpressure** — bounded per-session outbound queue (maxlen 1000); on
-   overflow the oldest reply is dropped and a warning logged, so a persistently
-   down callback can never exhaust memory.
+1. **回调 URL 信任**——**仅配置**。入站消息不得携带 `callback_url`；回复始终发往机器人配置 URL。关闭泄漏入站秘密可能重定向回复的 SSRF 路径。
+2. **会话生命周期**——**`POST /bots/<uuid>/reset`**（请求体为 `{session_id,
+   session_type?}`）从会话管理器删除匹配会话；下一条消息开启新对话。通过 `handle_unified_webhook` 的子路径路由实现。
+3. **群组语义**——对于 `session_type: group`，`session_id` 为群组/launcher ID；`sender.id`（以及可选 `sender.group_name`）标识成员。一个 Space 工单映射为一个 `session_id`。
+4. **背压**——有界每会话出站队列（maxlen 1000）；溢出时丢弃最旧回复并记录警告，使持续不可用的回调永远无法耗尽内存。
 
-### Still open / deferred (see §13)
+### 仍开放 / 延期（见 §13）
 
-- Durable outbound queue (persist + replay across restarts).
-- Per-caller API keys with rotation/scopes for multi-tenant Space usage.
-- SSE outbound option and a dashboard test console.
+- 持久出站队列（持久化 + 跨重启重放）。
+- 面向多租户 Space 使用的逐调用者 API 密钥，带轮换/作用域。
+- SSE 出站选项和仪表板测试控制台。

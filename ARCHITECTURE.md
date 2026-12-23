@@ -1,47 +1,47 @@
-# Architecture
+# 架构
 
-This document is a map of LangBot's moving parts. It is intentionally more stable than a feature guide and more concrete than the README: when you need to change behavior, start here, then follow the file references into the code.
+本文是 LangBot 各组成部分的地图。它特意比功能指南更稳定、比 README 更具体：需要改变行为时，从这里开始，再沿文件引用深入代码。
 
-For agent-specific working rules, see `AGENTS.md`. For plugin-runtime and Box-runtime implementation details, also read the SDK map in [`sdk/ARCHITECTURE.md`](sdk/ARCHITECTURE.md).
+智能体专用工作规则见 `AGENTS.md`。插件运行时及 Box 运行时的实现细节另见 SDK 架构图 [`sdk/ARCHITECTURE.md`](sdk/ARCHITECTURE.md)。
 
-## What LangBot Is
+## LangBot 是什么
 
-LangBot is an open-source platform for building production IM bots backed by LLMs, agents, RAG, plugins, MCP tools, and a web management panel.
+LangBot 是一个开源的生产级 IM 机器人构建平台，由 LLM、智能体、RAG、插件、MCP 工具及 Web 管理面板提供支持。
 
-At runtime, one LangBot process owns:
+运行时，一个 LangBot 进程负责：
 
-- a Quart/Hypercorn HTTP service and the built web UI on `:5300`;
-- messaging-platform adapters such as Discord, Telegram, Slack, WeChat, QQ, WeCom, Lark, DingTalk, KOOK, LINE, Satori, Matrix, and HTTP/WebSocket bots;
-- a pipeline engine that turns inbound platform messages into LLM/tool/plugin work and replies;
-- persistence, storage, vector database, telemetry, monitoring, and configuration managers;
-- bridges to the Plugin Runtime and Box Runtime provided by the plugin SDK (`sdk/`, package `langbot-plugin`);
-- an MCP server at `/mcp` exposing a curated agent-facing subset of the service layer.
+- 位于 `:5300` 的 Quart/Hypercorn HTTP 服务及构建好的 Web UI；
+- Discord、Telegram、Slack、WeChat、QQ、WeCom、Lark、DingTalk、KOOK、LINE、Satori、Matrix 及 HTTP/WebSocket 机器人等消息平台适配器；
+- 将入站平台消息转换为 LLM、工具、插件工作与回复的流水线引擎；
+- 持久化、存储、向量数据库、遥测、监控及配置管理器；
+- 插件 SDK（`sdk/`，包名 `langbot-plugin`）提供的 Plugin Runtime 及 Box Runtime 的桥接层；
+- 位于 `/mcp` 的 MCP 服务，公开服务层中精选的面向智能体的子集。
 
-## Repository Boundary
+## 仓库边界
 
-LangBot is a monorepo whose parts are released independently.
+LangBot 是一个各部分独立发布的单体仓库。
 
-- `LangBot/` is the main product: backend, web UI, platform adapters, pipeline engine, HTTP API, MCP server, RAG, persistence, skills integration, and the bridge code that talks to runtimes.
-- `LangBot/plugins/` contains the official plugin catalog (`Runner/`, `KnowledgeEngine/`, `misc/`). Sources share this checkout; each plugin retains independent tests, dependencies, versioning, packaging and Marketplace publication. Core wheels, sdists, Docker contexts, release ZIPs and fnOS packages exclude this tree. See `plugins/RELEASING.md` and `plugins/MIGRATION.md`.
-- `LangBot/sdk/` is published independently to PyPI as `langbot-plugin` (tags `sdk/vX.Y.Z`, no GitHub Release). Core's `uv` source maps its exact package requirement to editable `sdk/`; checkouts, Docker, release ZIPs and fnOS use this coordinated source. The standalone Core wheel excludes SDK code and retains the published PyPI dependency. The SDK contains plugin developer APIs, shared entities, `lbp`, the Plugin Runtime (`lbp rt`), and the Box Runtime (`lbp box`). See `sdk/RELEASING.md`. It was imported from the archived `langbot-app/langbot-plugin-sdk` repository at v0.7.24 (`sdk/SOURCE.json`).
-- [`langbot-cli`](https://github.com/langbot-app/langbot-cli) is a separately released `lbctl` client for managing a running Workspace through the HTTP Service API; it is not part of the LangBot server or the SDK's `lbp` CLI.
-- Plugins import SDK APIs from `langbot_plugin.*`; the LangBot main process imports the same package for shared entities and runtime protocols.
+- `LangBot/` 是主产品：后端、Web UI、平台适配器、流水线引擎、HTTP API、MCP 服务、RAG、持久化、技能集成及与运行时通信的桥接代码。
+- `LangBot/plugins/` 包含官方插件目录（`Runner/`、`KnowledgeEngine/`、`misc/`）。源码共用当前检出目录；每个插件仍保留独立测试、依赖、版本管理、打包及市场发布。Core wheel、sdist、Docker 上下文、发行 ZIP 和 fnOS 包均排除该目录。参见 `plugins/RELEASING.md` 和 `plugins/MIGRATION.md`。
+- `LangBot/sdk/` 以 `langbot-plugin` 独立发布到 PyPI（标签 `sdk/vX.Y.Z`，无 GitHub Release）。Core 的 `uv` 源把精确的包依赖版本映射到可编辑的 `sdk/`；源码检出、Docker、发行 ZIP 及 fnOS 使用该协同源码。独立 Core wheel 不含 SDK 代码，保留 PyPI 已发布依赖。SDK 包含插件开发者 API、共享实体、`lbp`、Plugin Runtime（`lbp rt`）及 Box Runtime（`lbp box`）。参见 `sdk/RELEASING.md`。它从归档的 `langbot-app/langbot-plugin-sdk` 仓库 v0.7.24 导入（`sdk/SOURCE.json`）。
+- [`langbot-cli`](https://github.com/langbot-app/langbot-cli) 是独立发布的 `lbctl` 客户端，通过 HTTP Service API 管理运行中的工作区；不属于 LangBot 服务端或 SDK 的 `lbp` CLI。
+- 插件从 `langbot_plugin.*` 导入 SDK API；LangBot 主进程也导入该包的共享实体及运行时协议。
 
-If a change modifies SDK entities, component APIs, action protocols, `lbp rt`, or `lbp box`, change `sdk/` and the Core bridge in one PR, run the SDK tests in `sdk/`, and test Core through standard root `uv sync`. Source deployments can use the coordinated change immediately; publishing the standalone Core PyPI package still requires a matching SDK release and Core pin. Independently deployed Runtimes and plugins retain their own installation and compatibility requirements.
+如果变更修改 SDK 实体、组件 API、action 协议、`lbp rt` 或 `lbp box`，应在同一 PR 中修改 `sdk/` 与 Core 桥接层，在 `sdk/` 中运行 SDK 测试，并通过标准根目录 `uv sync` 测试 Core。源码部署可立即使用协同变更；发布独立 Core PyPI 包仍要求对应 SDK 版本发布及 Core 版本锁定。独立部署的运行时和插件保留自己的安装及兼容性要求。
 
-## Startup Path
+## 启动路径
 
-The process entrypoint is small and layered:
+进程入口简短并分层：
 
-1. `main.py` delegates to `langbot.__main__.main()`.
-2. `src/langbot/__main__.py` parses `--standalone-runtime`, `--standalone-box`, and `--debug`, checks dependencies, generates missing config/data files, and calls `pkg.core.boot.main()`.
-3. `pkg/core/boot.py` executes startup stages in order: `LoadConfigStage`, `GenKeysStage`, `SetupLoggerStage`, `BuildAppStage`, `ShowNotesStage`.
-4. `BuildAppStage` constructs the `Application` object by wiring managers, services, runtime connectors, and controllers.
-5. `Application.run()` starts the platform manager, query controller, HTTP controller, telemetry/cleanup loops, and plugin initialization.
+1. `main.py` 委托给 `langbot.__main__.main()`。
+2. `src/langbot/__main__.py` 解析 `--standalone-runtime`、`--standalone-box` 和 `--debug`，检查依赖、生成缺失配置和数据文件，调用 `pkg.core.boot.main()`。
+3. `pkg/core/boot.py` 依次执行启动阶段：`LoadConfigStage`、`GenKeysStage`、`SetupLoggerStage`、`BuildAppStage`、`ShowNotesStage`。
+4. `BuildAppStage` 连接管理器、服务、运行时连接器及控制器，构造 `Application` 对象。
+5. `Application.run()` 启动平台管理器、查询控制器、HTTP 控制器、遥测与清理循环及插件初始化。
 
-The central runtime object is `pkg/core/app.py::Application`. It is a service locator for long-lived managers. That is not elegant, but it is the current architectural center; most subsystems receive `ap: Application` and collaborate through it.
+核心运行时对象是 `pkg/core/app.py::Application`。它是长期存活管理器的服务定位器。这并不优雅，但它是当前架构中心；大多数子系统接收 `ap: Application` 并通过它协作。
 
-## Top-Level Layout
+## 顶层布局
 
 ```text
 LangBot/
@@ -73,9 +73,9 @@ LangBot/
 └── tests/                          # Unit/integration/e2e/manual tests
 ```
 
-## The Runtime Graph
+## 运行时关系图
 
-The most useful mental model is this graph:
+最实用的理解模型是下图：
 
 ```text
 Platform adapter
@@ -89,7 +89,7 @@ Platform adapter
   → response via adapter
 ```
 
-The HTTP and MCP surfaces are parallel entrypoints into the same service layer:
+HTTP 与 MCP 接口是通往同一服务层的并行入口：
 
 ```text
 HTTP client / Web UI
@@ -103,266 +103,179 @@ MCP client
   → the same service layer directly
 ```
 
-## Message Flow
+## 消息流
 
-Inbound platform messages enter through adapter-specific SDK callbacks. The common path is:
+入站平台消息通过适配器专用 SDK 回调进入。共同路径如下：
 
-1. A platform adapter under `pkg/platform/sources/` converts platform-specific events into SDK message/event entities.
-2. `RuntimeBot` in `pkg/platform/botmgr.py` selects the route, creates the entry `Query`, binds the bot message policy and fires `*MessageReceived`. Plugin commands match next and run directly; other messages are discarded, pushed to webhooks, handed to an Agent or a workflow, or sent to the message aggregator for a Chat (pipeline). See [Bot message policy and message lifecycle](dev-docs/architecture/message-policy.md).
-3. `MessageAggregator` batches/normalizes messages before adding a `Query` to `QueryPool`.
-4. `Controller` in `pkg/pipeline/controller.py` selects queries subject to global pipeline concurrency and per-session concurrency.
-5. `RuntimePipeline` in `pkg/pipeline/pipelinemgr.py` runs configured pipeline stages using a responsibility-chain style executor that supports generator stages.
-6. The chat stage emits plugin events and projects the current query into the Runner Host orchestrator. The selected plugin Runner returns streaming or final results while the Host owns authorization, tools, telemetry, and conversation history.
-7. Output stages send text, cards, chunks, files, or error notices back through the original platform adapter.
+1. `pkg/platform/sources/` 下的平台适配器将平台专用事件转换为 SDK 消息/事件实体。
+2. `pkg/platform/botmgr.py` 的 `RuntimeBot` 选择路由，创建入口 `Query`，绑定机器人消息策略并触发 `*MessageReceived`。随后匹配并直接运行插件命令；其他消息则丢弃、推送至 webhook、交给智能体或工作流，或者发送到聊天（流水线）的消息聚合器。参见[机器人消息策略与消息生命周期](dev-docs/architecture/message-policy.md)。
+3. `MessageAggregator` 批量处理与规范化消息，再将 `Query` 加入 `QueryPool`。
+4. `pkg/pipeline/controller.py` 的 `Controller` 根据全局流水线并发与每会话并发限制选择查询。
+5. `pkg/pipeline/pipelinemgr.py` 的 `RuntimePipeline` 使用支持生成器阶段的责任链式执行器运行配置的流水线阶段。
+6. 聊天阶段发出插件事件，并将当前查询投影到 Runner Host 编排器中。选定插件 Runner 返回流式或最终结果，Host 负责授权、工具、遥测与对话历史。
+7. 输出阶段通过原平台适配器发回文本、卡片、分块、文件或错误通知。
 
-Pipeline components are registered by decorators and package import side effects. When adding a new stage, loader, runner, or adapter, check the corresponding preregistration mechanism instead of inventing a second registry.
+流水线组件通过装饰器与包导入副作用注册。添加新阶段、加载器、运行器或适配器时，应检查相应预注册机制，而非另造第二套注册表。
 
-## Workflows
+## 工作流
 
-Workflows are a processor kind alongside Chats (Pipelines), Agents and plugin event
-processors. A graph holds one start step per trigger (message, command, platform
-event, schedule, webhook); `Bot.event_bindings` route message and platform events to
-a Workspace-owned workflow (`target_type: workflow`), and commands, schedules and
-webhooks start it directly. `WorkflowService` (`api/http/service/workflow.py`) runs
-`workflow/flow.py`, which walks one path (branches, loops, delays) and reaches
-LangBot only through the Execution API (`api/application/workflow_operations.py`).
-Runs, steps, versions and data tables are persisted; runs appear in monitoring as
-source `workflow`, in the in-flight bar, in logs and in telemetry. Manual HTTP/MCP
-test runs require runtime-operation permission and collect replies without sending
-through a bot. See `dev-docs/architecture/workflow-system.md`.
+工作流是一种处理器，与聊天（流水线）、智能体及插件事件处理器并列。图中每个触发器（消息、命令、平台事件、定时任务、webhook）有一个开始步骤；`Bot.event_bindings` 将消息与平台事件路由至工作区拥有的工作流（`target_type: workflow`），命令、定时任务及 webhook 可直接启动工作流。`WorkflowService`（`api/http/service/workflow.py`）运行 `workflow/flow.py`，沿一个路径（分支、循环、延迟）执行，仅通过 Execution API（`api/application/workflow_operations.py`）访问 LangBot。运行、步骤、版本及数据表都持久化保存；监控中运行显示为来源 `workflow`，还显示在进行中任务栏、日志及遥测中。手动 HTTP/MCP 测试运行需要运行操作权限，收集回复但不通过机器人发送。参见 `dev-docs/architecture/workflow-system.md`。
 
-## Platform Layer
+## 平台层
 
-Platform code lives under `pkg/platform/`.
+平台代码在 `pkg/platform/` 下。
 
-- `botmgr.py` owns runtime bots, routing rules, event logging, webhook pushing, and adapter lifecycle.
-- Bots store `message_policy` (trigger, safety, general output and plugin enablement; routes may override it) and exclusive Agent/Pipeline/Workflow routes in `event_bindings` and independent plugin subscriptions in `plugin_processors` (`processor_uuid`, `enabled`). Subscriptions resolve event patterns from the installed Runner and fan out alongside the primary route. Configuration, state, debug and run logs belong to the reusable processor instance.
-- `sources/` contains adapter implementations. Each adapter subclasses `langbot_plugin.api.definition.abstract.platform.adapter.AbstractMessagePlatformAdapter` from the SDK.
-- Platform entities such as `MessageChain`, `Image`, `At`, `Voice`, and events come from the SDK (`sdk/`, `langbot_plugin`), not from Core.
-- `pkg/platform/image_urls.py` renews image references in authorized monitoring/history responses and before Host model attempts without downloading. The shared resource URL catalog persists renewed URLs behind stable references. OneBot connection-local state in `adapters/aiocqhttp/image_urls.py` identifies the implementation lazily and reuses NapCat credentials until their returned TTL expires. Other implementations use standard `get_msg` when the URL's creation or last successful check is at least 30 minutes old. URLs can be shared across Workspaces; bot ownership checks, credentials and original message identities remain scoped to their connection.
+- `botmgr.py` 负责运行时机器人、路由规则、事件日志、webhook 推送及适配器生命周期。
+- 机器人保存 `message_policy`（触发、安全、通用输出和插件启用；路由可覆盖它），在 `event_bindings` 保存互斥的智能体/流水线/工作流路由，在 `plugin_processors` 保存独立插件订阅（`processor_uuid`、`enabled`）。订阅解析已安装 Runner 的事件模式，并与主路由并行扇出。配置、状态、调试及运行日志属于可复用的处理器实例。
+- `sources/` 包含适配器实现。每个适配器继承 SDK 的 `langbot_plugin.api.definition.abstract.platform.adapter.AbstractMessagePlatformAdapter`。
+- `MessageChain`、`Image`、`At`、`Voice` 等平台实体与事件来自 SDK（`sdk/`、`langbot_plugin`），而非 Core。
+- `pkg/platform/image_urls.py` 在经授权的监控/历史响应中及 Host 模型尝试之前更新图片引用，无需下载。共享资源 URL 目录将更新后的 URL 持久化在稳定引用背后。`adapters/aiocqhttp/image_urls.py` 中 OneBot 连接本地状态延迟识别实现，并复用 NapCat 凭据直至所返回 TTL 到期。其他实现当 URL 创建或最后成功检查已至少 30 分钟时，使用标准 `get_msg`。URL 可跨工作区共享；机器人归属检查、凭据、原始消息身份仍限定在其连接范围内。
 
-The platform layer should translate between external platform APIs and LangBot's shared message/event model. It should not contain LLM-provider logic or pipeline business logic.
+平台层应在外部平台 API 与 LangBot 共享消息/事件模型之间进行转换。不应包含 LLM 供应商或流水线业务逻辑。
 
-## Pipeline Layer
+## 流水线层
 
-Pipeline code lives under `pkg/pipeline/`.
+流水线代码在 `pkg/pipeline/` 下。
 
-Important pieces:
+重要组成：
 
-- `pool.py::QueryPool` stores pending queries and cached in-flight queries for plugin backward-compatible calls.
-- `controller.py::Controller` schedules query processing and enforces concurrency.
-- `pipelinemgr.py::RuntimePipeline` materializes database pipeline config into a runtime stage chain.
-- `process/handlers/chat.py::ChatMessageHandler` is the main LLM conversation handler.
-- Stage families include response rules, banned sessions, content filters, preprocessors, rate limits, message truncation, long text handling, response-back, and wrappers. Response rules, access control, filters, rate limits, long text and response-back delegate to the shared `pkg/message_policy/` runtime so Agent and command delivery apply the same bot policy.
-- The pipeline is called **Chat** in user-facing text; identifiers keep `pipeline`.
+- `pool.py::QueryPool` 保存待处理查询及缓存的进行中查询，用于向后兼容的插件调用。
+- `controller.py::Controller` 调度查询处理并执行并发限制。
+- `pipelinemgr.py::RuntimePipeline` 将数据库中的流水线配置实例化为运行时阶段链。
+- `process/handlers/chat.py::ChatMessageHandler` 是主要的 LLM 对话处理器。
+- 阶段族包含响应规则、封禁会话、内容过滤器、预处理器、速率限制、消息截断、长文本处理、响应回传及包装器。响应规则、访问控制、过滤、速率限制、长文本及响应回传委托给共享的 `pkg/message_policy/` 运行时，使智能体与命令投递应用相同机器人策略。
+- 流水线在用户界面文本中称为 **Chat**（聊天）；标识符保留 `pipeline`。
 
-Pipelines are configuration-driven. Prefer adding a stage or extending an existing stage family over hard-coding behavior in platform adapters.
+流水线由配置驱动。优先添加阶段或扩展现有阶段族，而非在平台适配器中硬编码行为。
 
-## Agents, Providers, RAG, and Tools
+## 智能体、供应商、RAG 与工具
 
-Agent orchestration lives under `pkg/agent/`; model providers and tools live under `pkg/provider/`.
+智能体编排位于 `pkg/agent/`；模型供应商和工具位于 `pkg/provider/`。
 
-- `modelmgr/` manages configured model providers and requesters.
-- `pkg/agent/runner/` discovers plugin Runner components, resolves bindings, constructs run-scoped context/resources, and records execution state.
-- `tools/toolmgr.py` aggregates tools from native tools, plugin tools, external MCP servers, and skill-authoring tools.
-- `tools/loaders/mcp.py` is the MCP client side: external MCP servers that LangBot connects to for agent tools.
-- RAG lives across `pkg/rag/`, `pkg/vector/`, model services, and plugin KnowledgeEngine actions.
+- `modelmgr/` 管理已配置的模型供应商及请求器。
+- `pkg/agent/runner/` 发现插件 Runner 组件、解析绑定、构建运行范围的上下文与资源，并记录执行状态。
+- `tools/toolmgr.py` 聚合原生工具、插件工具、外部 MCP 服务以及技能编写工具。
+- `tools/loaders/mcp.py` 是 MCP 客户端侧：LangBot 为智能体工具连接的外部 MCP 服务。
+- RAG 分布在 `pkg/rag/`、`pkg/vector/`、模型服务及插件 KnowledgeEngine action 中。
 
-Do not confuse LangBot's MCP client side with LangBot's own MCP server at `/mcp`; they are different surfaces.
+不要将 LangBot MCP 客户端与它自己位于 `/mcp` 的 MCP 服务混淆；它们是不同接口。
 
-## Plugin System
+## 插件系统
 
-The plugin system crosses the repo boundary.
+插件系统跨越仓库边界。
 
-In this repo:
+本仓库中：
 
-- `pkg/plugin/connector.py` connects LangBot to the Plugin Runtime over stdio or WebSocket.
-- `pkg/plugin/handler.py` exposes LangBot actions to the runtime and calls runtime actions for plugin operations.
-- `pkg/provider/tools/loaders/plugin.py` exposes plugin Tool components to LLM runners.
-- EventListener hooks are bot message lifecycle hooks: `RuntimeBot` emits `*MessageReceived` / `*CommandSent` and platform notifications, Chat stages and Agent delivery emit normal-message and response events, and only Chat emits prompt-processing events. Plugins are enabled per bot through `message_policy.plugins`.
-- Webhook components are public ingress: `api/http/controller/groups/plugin_webhooks.py` serves `/plugins/webhooks/<installation_uuid>/<name>[/<path>]` without authentication, resolves the Workspace from the connector's desired-state projection (never request headers, like `/bots/<bot_uuid>`), and forwards the raw request (≤1 MiB, no `Cookie`) through `webhook_request` under that installation's binding and tenant scope. `pkg/plugin/webhook_ingress.py` owns per-installation admission and the response header policy: plugin responses share the WebUI origin, so they always carry a sandbox CSP. The plugin verifies the caller. URLs are listed by the `plugin.webhooks` operation (HTTP, MCP, assistant, plugins, lbctl).
-- [Certified plugin policy](dev-docs/architecture/certified-plugins.md) defines Core's archive-fact, admission, and tenant-log-visibility boundary; the SDK remains responsible for certificate verification.
+- `pkg/plugin/connector.py` 通过 stdio 或 WebSocket 将 LangBot 连接到 Plugin Runtime。
+- `pkg/plugin/handler.py` 向运行时公开 LangBot action，并调用运行时 action 进行插件操作。
+- `pkg/provider/tools/loaders/plugin.py` 向 LLM 运行器公开插件 Tool 组件。
+- EventListener 钩子是机器人消息生命周期钩子：`RuntimeBot` 发出 `*MessageReceived` / `*CommandSent` 及平台通知；聊天阶段与智能体投递发出普通消息及响应事件，仅聊天发出提示词处理事件。插件通过 `message_policy.plugins` 按机器人启用。
+- Webhook 组件是公开入口：`api/http/controller/groups/plugin_webhooks.py` 无需认证地提供 `/plugins/webhooks/<installation_uuid>/<name>[/<path>]`，从连接器的期望状态投影解析工作区（永不取请求头，与 `/bots/<bot_uuid>` 相同），通过 `webhook_request` 在该安装绑定及租户范围内转发原始请求（≤1 MiB，不含 `Cookie`）。`pkg/plugin/webhook_ingress.py` 负责每安装准入及响应头策略：插件响应与 WebUI 共享 origin，因此始终携带沙箱 CSP。插件负责验证调用方。URL 由 `plugin.webhooks` 操作列出（HTTP、MCP、助手、插件、lbctl）。
+- [认证插件策略](dev-docs/architecture/certified-plugins.md)定义 Core 的归档事实、准入和租户日志可见性边界；SDK 仍负责证书验证。
 
-In `sdk/`:
+在 `sdk/` 中：
 
-- `src/langbot_plugin/api/` defines `BasePlugin`, component base classes, message/event entities, contexts, proxies, and manifests.
-- `src/langbot_plugin/runtime/` implements `lbp rt`, plugin discovery, dependency installation, process launching, and control/debug connections.
-- `src/langbot_plugin/entities/io/` defines the action protocol shared by LangBot, runtime, and plugin processes.
+- `src/langbot_plugin/api/` 定义 `BasePlugin`、组件基类、消息/事件实体、上下文、代理及 manifest。
+- `src/langbot_plugin/runtime/` 实现 `lbp rt`、插件发现、依赖安装、进程启动及控制/调试连接。
+- `src/langbot_plugin/entities/io/` 定义 LangBot、运行时及插件进程共享的 action 协议。
 
-The Plugin Runtime supports stdio and WebSocket control transports. Direct local LangBot runs spawn the runtime over stdio on every OS, Windows included. Containerized/standalone deployments connect over WebSocket using `plugin.runtime_ws_url` and `--standalone-runtime`.
+Plugin Runtime 支持 stdio 与 WebSocket 控制传输。本地直接运行 LangBot 时，在包括 Windows 的每种操作系统上通过 stdio 启动运行时。容器化/独立部署使用 `plugin.runtime_ws_url` 与 `--standalone-runtime` 通过 WebSocket 连接。
 
-## Box Runtime and Skills
+## Box Runtime 与技能
 
-Core owns Workspace settings, entitlement projection, retention and transfer limits,
-and turn ownership. Core reads deployment policy through `pkg/box/config.py` and
-Workspace settings through `pkg/box/settings.py`. Box Runtime advertises capabilities
-during INIT and enforces physical capacity, process limits and filesystem boundaries.
+Core 负责工作区设置、权益投影、保留及传输限制，以及轮次归属。Core 通过 `pkg/box/config.py` 读取部署策略，通过 `pkg/box/settings.py` 读取工作区设置。Box Runtime 在 INIT 期间声明能力，并执行物理容量、进程限制和文件系统边界。
 
-Runner plugins choose sandbox enablement, reuse-key interpolation, acquisition,
-binding, and explicit file import/export. The Host exposes authenticated resource
-APIs (`get_box_status`, `list_boxes`, `acquire_box`) and run-bound operations
-(`bind_box`, `import_box_attachments`, `export_box_files`, `reply_files`). Box Runtime
-owns backend lifecycle and atomically enforces capacity on acquisition. Reusing an existing
-Box is allowed when no additional capacity remains.
+Runner 插件选择沙箱启用、复用键插值、获取、绑定及显式文件导入/导出。Host 公开经认证的资源 API（`get_box_status`、`list_boxes`、`acquire_box`）及绑定运行的操作（`bind_box`、`import_box_attachments`、`export_box_files`、`reply_files`）。Box Runtime 负责后端生命周期，并在获取时以原子方式执行容量限制。没有额外容量剩余时，仍可复用现有 Box。
 
-A run binds one Box before native sandbox tools or file transfer. The Host does not
-choose a conversation scope or stage attachments before starting the Runner. Input
-references retain the original attachment metadata; import yields paths specific to
-the run. Output export requires explicit normalized absolute sandbox file paths and returns
-opaque handles scoped to that run. The selected files are validated as one batch
-before registration; successful export removes only those files, and cleanup
-failure is a warning with accepted handles retained. Writing an outbox file alone
-does not deliver it. Core and Plugin Runtime must provide the selected-path API;
-LocalAgent CI verifies this contract against the latest stable published SDK.
-`message.completed.file_ids` attaches explicitly exported files to Pipeline output;
-Agents send them explicitly with `ctx.reply_files()`, subject to event reply permission.
-The Pipeline wrapper never scans a Box. Binding ends with the run; the reusable Box
-remains subject to Runtime idle expiry. Legacy shared workspace files survive expiry.
-In explicit network mode Runtime owns the workspace and removes it after the backend
-has stopped; reusable session files last only for that session.
-Network runs bind a Runtime session generation. External deletion, TTL expiry
-and unrelated replacement fence both execution and file transfer, even when
-the Box ID is reused. Stale cleanup leaves the replacement intact.
-Only a trusted Runtime `command_timeout` retirement permits an open run to
-recover its binding. Runtime checks the retired generation and Workspace
-placement before creating or returning its recorded successor. Core rechecks
-the run, placement, Box ID, backend and configuration revision before adopting
-that generation. A command rejected before execution for that retirement may
-be retried once. Timed-out commands and commands with unknown outcomes are
-never automatically replayed.
-Box is the optional sandbox subsystem used by native execution tools, stdio MCP servers, agent-side skill authoring, and managed processes. Skill storage and read-only access are Core responsibilities and remain available without Box. Core and Box communicate exclusively over authenticated RPC; Core never shares a filesystem with Box and user host mounts are not supported.
+运行在使用原生沙箱工具或文件传输前绑定一个 Box。Host 不会在启动 Runner 之前选择对话范围或预置附件。输入引用保留原始附件元数据；导入会产生当前运行独有的路径。输出导出要求显式、规范化的沙箱绝对文件路径，并返回限定于该运行的不透明句柄。选中文件在注册前作为一个批次验证；导出成功仅移除所选文件，清理失败仅产生警告，保留已接受的句柄。单纯写入 outbox 文件不会投递文件。Core 与 Plugin Runtime 必须提供选定路径 API；LocalAgent CI 针对最新稳定已发布 SDK 验证此契约。
+`message.completed.file_ids` 将显式导出的文件附加到流水线输出；智能体通过 `ctx.reply_files()` 显式发送，受事件回复权限限制。流水线包装器绝不扫描 Box。绑定随运行结束；可复用 Box 仍受 Runtime 空闲过期策略约束。旧版共享工作区文件在过期后仍保留。
+显式网络模式下，Runtime 拥有工作区，并在后端停止后移除；可复用会话文件仅在该会话内存在。
+网络运行绑定 Runtime 会话代际。外部删除、TTL 过期与无关替换隔离执行与文件传输，即使 Box ID 被复用也是如此。过期清理不影响替换实例。
+只有可信 Runtime 的 `command_timeout` 退役才允许尚未关闭的运行恢复绑定。Runtime 在创建或返回所记录的后继实例前检查已退役代际与工作区放置位置。Core 在采用该代际前重新检查运行、放置位置、Box ID、后端及配置修订版本。因这种退役在执行前被拒绝的命令可重试一次。超时命令及结果未知的命令绝不自动重放。
+Box 是可选的沙箱子系统，供原生执行工具、stdio MCP 服务、智能体侧技能编写及托管进程使用。技能存储与只读访问属于 Core 职责，无 Box 时仍可用。Core 与 Box 仅通过经认证的 RPC 通信；Core 永不与 Box 共享文件系统，也不支持用户宿主机挂载。
 
-In this repo:
+本仓库中：
 
-- `pkg/box/service.py` is the application-facing facade for exec, sessions, managed processes, status, reconnects, and sandbox profiles.
-- `pkg/box/backend_policy.py` applies deployment defaults and checks Runtime capabilities for the selected Workspace. Assistant and private Agent operations share the storage policy for backend compatibility, SDK support and mount requirements. A conflicting storage advertisement blocks acquisition and retirement. Core retains control of authorization and Cloud admission. Runners keep the existing Box calls.
-- `pkg/box/billing.py` checks the Runtime billing protocol, balance and pricing revision for platform-funded compute. It reports confirmed windows to Space and acknowledges only accepted batches. The backend policy maps the signed connection to provider-specific options. Workspace and deployment credentials do not create platform usage events. Every Cloud session still requires a fresh admission grant. E2B uses the original usage protocol. Managed OpenSandbox verifies the signed account binding against the Box deployment and only accepts platform funding. The Runner cannot supply a connection, billing revision or credentials.
-- BoxService's internal `prepare_skill_artifact` seam checks a pinned repository publication and prepares the Runtime's own verified cache over authenticated RPC. Each execution composes artifact references from authorized run pins; user execution payloads cannot choose cache digests or host mounts. See [Runtime artifact cache](dev-docs/BOX_ARTIFACT_CACHE.md).
-- [Outbox export failures](dev-docs/BOX_OUTBOX_EXPORT.md) documents bounded reads, permission fallback, and cleanup after Runner acceptance.
-- `pkg/box/connector.py` connects to the Box Runtime over stdio when Core launches it (Windows, Linux and macOS alike), or over WebSocket for Docker, `--standalone-box`, or an explicit `box.runtime.endpoint`. The rule is shared with the Plugin Runtime connector through `ManagedRuntimeConnector.select_runtime_transport()`.
-- Core-launched Box subprocesses receive a stable `LANGBOT_BOX_INSTANCE_ID`:
-  explicit `box.instance_id`, then the environment override, then Core's instance
-  UUID. Standalone Box identity is fixed before RPC initialization; configure it
-  at launch with `--instance-id` or `LANGBOT_BOX_INSTANCE_ID`, or persist its
-  generated identity with `LANGBOT_BOX_DATA_DIR`. Box Runtime owns its private
-  workspaces, artifact cache, and Docker artifact projections under
-  `LANGBOT_BOX_DATA_DIR`. Each deployment needs its own data directory and
-  identity. The runtime holds an identity lock, so Kubernetes uses Recreate
-  rather than overlapping two owners during rollout. INIT cannot reassign Box
-  ownership.
-- `pkg/provider/tools/loaders/native.py` is the Core orchestration seam: the
-  Skill loader supplies pinned artifact references for execution, and all native
-  workspace file tools (`read`/`write`/`edit`/`glob`/`grep`) execute inside Box.
-  `mcp_stdio.py` and execution-backed tools depend on Box availability.
-- `pkg/skill/repository.py` is the fenced Workspace boundary for filesystem or database persistence. Database catalogs and retained versions live in `skill_registry`/`skill_versions`; package bytes use the shared database/named-S3 `pkg/storage/content.py` store. Metadata and resource reads do not materialize a persistent local cache and send exact publications to Box over RPC. Updates use a database `base_revision` CAS in the same tenant transaction as version/content writes. The filesystem backend retains the SDK `SkillStore` behavior. See [Skill persistence](dev-docs/SKILL_PERSISTENCE.md).
-- `pkg/skill/manager.py` caches the Core repository catalog for progressive disclosure. Activation and read-only resource tools do not require Box; script execution and Workspace mutation still do.
+- `pkg/box/service.py` 是面向应用的门面，提供执行、会话、托管进程、状态、重连与沙箱配置档。
+- `pkg/box/backend_policy.py` 应用部署默认值并检查选定工作区的 Runtime 能力。助手与私有智能体操作共享存储策略，涵盖后端兼容性、SDK 支持及挂载要求。冲突的存储能力声明会阻止获取及退役。Core 保持对授权及 Cloud 准入的控制。Runner 保持原有 Box 调用。
+- `pkg/box/billing.py` 检查平台出资计算所需的 Runtime 计费协议、余额和定价修订。它向 Space 报告已确认的时间窗口，仅确认已接受的批次。后端策略将签名连接映射为供应商专用选项。工作区及部署凭据不产生平台用量事件。每个 Cloud 会话仍需要新的准入授权。E2B 使用原有用量协议。托管 OpenSandbox 对照 Box 部署验证签名账户绑定，并只接受平台出资。Runner 不可提供连接、计费修订版本或凭据。
+- BoxService 内部的 `prepare_skill_artifact` 接合点检查锁定的仓库发布版本，并通过经认证的 RPC 准备 Runtime 自己的已验证缓存。每次执行根据已授权的运行锁定引用组合资产引用；用户执行载荷不能选择缓存摘要或宿主机挂载。参见[运行时资产缓存](dev-docs/BOX_ARTIFACT_CACHE.md)。
+- [Outbox 导出失败](dev-docs/BOX_OUTBOX_EXPORT.md)描述有界读取、权限回退及 Runner 接受后的清理。
+- `pkg/box/connector.py` 在 Core 启动 Box Runtime 时（Windows、Linux、macOS 相同）通过 stdio 连接；在 Docker、`--standalone-box` 或显式 `box.runtime.endpoint` 情况下通过 WebSocket 连接。该规则通过 `ManagedRuntimeConnector.select_runtime_transport()` 与 Plugin Runtime 连接器共享。
+- Core 启动的 Box 子进程接收稳定的 `LANGBOT_BOX_INSTANCE_ID`：依次取显式 `box.instance_id`、环境变量覆盖值、Core 实例 UUID。独立 Box 的身份在 RPC 初始化前确定；启动时用 `--instance-id` 或 `LANGBOT_BOX_INSTANCE_ID` 配置，或通过 `LANGBOT_BOX_DATA_DIR` 持久化自动生成的身份。Box Runtime 负责 `LANGBOT_BOX_DATA_DIR` 下的私有工作区、资产缓存及 Docker 资产投影。各部署都需要自己的数据目录及身份。运行时持有身份锁，因此 Kubernetes 使用 Recreate 而不是在滚动部署时让两个所有者重叠运行。INIT 不可重新分配 Box 所有权。
+- `pkg/provider/tools/loaders/native.py` 是 Core 编排接合点：技能加载器为执行提供锁定的资产引用，所有原生工作区文件工具（`read`/`write`/`edit`/`glob`/`grep`）都在 Box 中执行。`mcp_stdio.py` 与依赖执行的工具取决于 Box 可用性。
+- `pkg/skill/repository.py` 是文件系统或数据库持久化的隔离工作区边界。数据库目录及保留版本位于 `skill_registry`/`skill_versions`；包字节使用共享数据库/命名 S3 的 `pkg/storage/content.py` 存储。元数据及资源读取不生成持久本地缓存，并通过 RPC 向 Box 发送精确发布版本。更新在与版本/内容写入相同的租户事务中使用数据库 `base_revision` CAS。文件系统后端保留 SDK `SkillStore` 行为。参见[技能持久化](dev-docs/SKILL_PERSISTENCE.md)。
+- `pkg/skill/manager.py` 缓存 Core 仓库目录，用于渐进式披露。激活及只读资源工具不需要 Box；脚本执行及工作区变更仍需要。
 
-Sandbox sessions, Runtime-owned private workspaces, and managed processes are
-generation-scoped. LangBot validates the current execution binding before an MCP
-stdio relay attach and sends the Workspace/generation binding in authenticated
-headers, so a placement cutover retires stale processes and closes
-already-attached relays.
+沙箱会话、Runtime 拥有的私有工作区以及托管进程均限定于代际。LangBot 在 MCP stdio 中继连接前验证当前执行绑定，并在经认证的请求头中发送工作区/代际绑定，因此放置切换会退役旧进程并关闭已连接中继。
 
-In `sdk/`:
+在 `sdk/` 中：
 
-- `src/langbot_plugin/box/server.py` implements `lbp box` and the WebSocket endpoints on `:5410`.
-- `src/langbot_plugin/box/runtime.py` owns sandbox sessions, Runtime-private workspaces, artifact cache mounts, quotas, and managed processes.
-- `backend.py`, `nsjail_backend.py`, `e2b_backend.py` and `opensandbox_backend.py` implement sandbox backends. OpenSandbox uses Runtime-owned connection settings. Assistant and private Agent workspaces can use Docker named volumes or remote lifecycle API snapshots. Only Box resolves the service account and image for the trusted Workspace. Network policy and storage capabilities travel through Box RPC.
-- `src/langbot_plugin/skill_store.py` is consumed by Core, not Box. Activation
-  pins the first revision for a run in Host-owned run ledger metadata; instructions,
-  resource reads, execution mounts, and revision-scoped dependency state use that
-  exact publication. A new run refreshes the Workspace catalog and resolves the
-  current revision, ignoring old conversation activation state. Lost in-memory
-  pins in an active authorized run are reloaded from its ledger. After a Core
-  process restart, expired run sessions cannot call tools: the Host rejects them
-  rather than silently resolving a new version. This does not add automatic run resumption. Core mounts only activated and authorized Skills. Published
-  trees are never agent write targets: authoring happens in Workspace drafts and
-  an explicit registration/update atomically publishes the next revision. Core
-  turns authorized content digests into generic read-only artifact references;
-  Box does not understand Skill names, metadata, revisions, files, or CRUD.
+- `src/langbot_plugin/box/server.py` 实现 `lbp box` 及 `:5410` 的 WebSocket 端点。
+- `src/langbot_plugin/box/runtime.py` 负责沙箱会话、Runtime 私有工作区、资产缓存挂载、配额及托管进程。
+- `backend.py`、`nsjail_backend.py`、`e2b_backend.py` 及 `opensandbox_backend.py` 实现沙箱后端。OpenSandbox 使用 Runtime 管理的连接设置。助手及私有智能体工作区可使用 Docker 命名卷或远程生命周期 API 快照。只有 Box 为可信工作区解析服务账户与镜像。网络策略及存储能力经 Box RPC 传递。
+- `src/langbot_plugin/skill_store.py` 由 Core 使用，而非 Box。激活将运行首次修订版本锁定在 Host 拥有的运行账本元数据中；指令、资源读取、执行挂载及修订范围的依赖状态均使用该精确发布版本。新运行刷新工作区目录并解析当前修订版本，忽略旧对话激活状态。活跃已授权运行中遗失的内存锁定引用从其账本重载。Core 进程重启后，已过期的运行会话不能调用工具：Host 拒绝它们，而非悄悄解析新版本。这并不增加自动运行恢复。Core 只挂载已激活且已授权的技能。已发布目录树绝不成为智能体的写入目标：编写发生在工作区草稿中，显式注册/更新以原子方式发布下一修订版本。Core 将已授权的内容摘要转为通用只读资产引用；Box 不理解技能名称、元数据、修订版本、文件或 CRUD。
 
-Skill execution paths include the publication digest (`/opt/langbot-artifacts/<digest>`).
-Docker mounts a read-only cache when creating the Box and atomically adds
-verified packages before execution; E2B seals and verifies a private staging copy
-before publishing a stable projection. nsjail applies the requested mounts in a
-separate namespace for each execution. Activating a Skill after acquiring a Box
-therefore does not recreate the session or stop its managed processes.
+技能执行路径包含发布摘要（`/opt/langbot-artifacts/<digest>`）。Docker 创建 Box 时挂载只读缓存，并在执行前以原子方式添加已验证包；E2B 在发布稳定投影之前封存并验证私有暂存副本。nsjail 在每次执行的独立命名空间内应用所请求的挂载。因此，获取 Box 后激活技能不会重建会话或停止其托管进程。
 
-A shared Box remains a Workspace filesystem sharing boundary: its commands can
-see previously materialized packages. Run pins prevent revision switching; they
-are not access isolation between mutually untrusted programs in the same Box.
-Use package-relative script paths or the path returned by activation. Core tools
-translate legacy `/workspace/.skills/<name>` command paths to the run's digest
-path, but do not rewrite paths embedded inside scripts. Published packages remain
-read-only; use writable drafts and the existing per-run outbox for output.
+共享 Box 仍是工作区文件系统共享边界：其中的命令可看到此前已物化的包。运行锁定防止修订版本切换，并不是同一 Box 中互不信任程序之间的访问隔离。使用包相对脚本路径或激活返回的路径。Core 工具将旧版 `/workspace/.skills/<name>` 命令路径转换为该运行的摘要路径，但不重写脚本内嵌路径。已发布包保持只读；输出应使用可写草稿和现有的每运行 outbox。
 
-Skill storage uses `skills.root`. Box execution config lives under `box:`:
-`box.enabled`, `box.backend`, `box.runtime.endpoint`, and `box.local.*`. Start
-LangBot with `--standalone-box` when connecting to an externally launched Box
-runtime.
+技能存储使用 `skills.root`。Box 执行配置位于 `box:` 下：`box.enabled`、`box.backend`、`box.runtime.endpoint` 及 `box.local.*`。连接外部启动的 Box Runtime 时，用 `--standalone-box` 启动 LangBot。
 
-Box operates exclusively in network private workspace mode without requiring any
-shared Core/Box filesystem or user host mounts. Deprecated keys
-(`file_transfer_mode`, `workspace_mode`, `local_mounts`, and
-`local.{host_root,default_workspace,allowed_mount_roots,skills_root}`) are logged
-as warnings and ignored on upgrade. Runtime must acknowledge network workspace
-support during INIT. Draft registration archives a bounded, link-free directory
-inside Box, downloads it through the authenticated file protocol, then validates
-and publishes once with the existing revision CAS. Run completion removes only
-that run's inbox, outbox and snapshots through Runtime; drafts and other runs
-remain. Fresh-install defaults and offline legacy import are selected during
-startup as described in the persistence contract.
+Box 仅在网络私有工作区模式下运行，不要求任何 Core/Box 共享文件系统或用户宿主机挂载。弃用键（`file_transfer_mode`、`workspace_mode`、`local_mounts` 及 `local.{host_root,default_workspace,allowed_mount_roots,skills_root}`）在升级时记录警告并忽略。Runtime 必须在 INIT 时确认支持网络工作区。草稿注册将 Box 内有界且不含链接的目录归档，通过经认证的文件协议下载，再使用现有修订 CAS 验证并发布一次。运行结束仅通过 Runtime 移除该运行的 inbox、outbox 和快照；草稿及其他运行保留。全新安装默认值及离线旧版导入在启动时按持久化契约进行选择。
 
-## HTTP API, Web UI, and MCP Server
+## HTTP API、Web UI 与 MCP 服务
 
-The [Application API foundation](dev-docs/architecture/application-api.md) provides
-versioned Workspace and execution-context operations for future consumer adoption.
-Existing HTTP/MCP/assistant entrypoints retain their current service paths.
+[Application API 基础](dev-docs/architecture/application-api.md)提供有版本的工作区及执行上下文操作，用于未来的消费者接入。现有 HTTP/MCP/助手入口保留当前服务路径。
 
-`pkg/api/http/controller/main.py` builds a Quart app, registers route groups, serves the built SPA, and wraps the ASGI app with the MCP dispatcher.
+`pkg/api/http/controller/main.py` 构建 Quart 应用、注册路由组、提供构建好的 SPA，并用 MCP 分发器包装 ASGI 应用。
 
-- HTTP route groups live under `pkg/api/http/controller/groups/`.
-- Service-layer logic lives under `pkg/api/http/service/`.
-- The built web UI is served from the frontend build path with SPA fallback.
-- The MCP server lives under `pkg/api/mcp/` and is mounted at `/mcp`.
-- The MCP mount binds authenticated request identity only. Each tool opens its own Workspace persistence scope in the session manager's execution task, before language lookup or service access; database scopes must not be inherited from the ASGI dispatcher.
+- HTTP 路由组位于 `pkg/api/http/controller/groups/`。
+- 服务层逻辑位于 `pkg/api/http/service/`。
+- 构建好的 Web UI 从前端构建路径提供服务，并采用 SPA 回退。
+- MCP 服务位于 `pkg/api/mcp/`，挂载于 `/mcp`。
+- MCP 挂载仅绑定已认证的请求身份。每个工具在会话管理器的执行任务内，在语言查询或服务访问之前，打开自己的工作区持久化范围；数据库范围不得从 ASGI 分发器继承。
 
-The MCP server intentionally exposes a curated subset of the API. Tools call service classes directly rather than making HTTP requests back into LangBot.
+MCP 服务特意只公开 API 的精选子集。工具直接调用服务类，而非通过 HTTP 请求回到 LangBot。
 
-Maintenance rule: when adding, removing, or changing an HTTP endpoint that should be agent-accessible, update the matching MCP tool and the relevant in-repo skill under `skills/` in the same pass.
+维护规则：新增、移除或变更应向智能体开放的 HTTP 端点时，同步更新相应 MCP 工具及 `skills/` 下有关的仓库内技能。
 
-## Persistence and Configuration
+<a id="persistence-and-configuration"></a>
 
-Persistence is centered on `pkg/persistence/mgr.py`.
+## 持久化与配置
 
-- SQLite is the default database; PostgreSQL is supported.
-- Every SQLite connection sets a 30-second `busy_timeout` for concurrent writer bursts and a 64 MiB `journal_size_limit`, including connections recreated after migration or pool disposal. SQLite's default automatic checkpoint policy and synchronous setting remain unchanged. The limit reduces retained WAL space when the WAL resets; it does not cap active transactions or WAL pinned by readers. Online maintenance does not periodically force checkpoints or truncate WAL files. Diagnose persistent excess growth by checking checkpoint progress and actual transaction lifetimes, then shorten the responsible transaction rather than forcing readers to finish.
-- After schema initialization and migration, every SQLite startup completes `wal_checkpoint(TRUNCATE)` before runtime setup and producers start. Lock waits allow up to 60 seconds; checkpoint I/O may take longer. An incomplete checkpoint fails startup without undoing successful migrations, and the next startup retries even at schema head. The connection busy timeout is restored afterward. PostgreSQL is unaffected.
-- SQLite files use incremental auto-vacuum. Migration `0042_sqlite_incremental_vacuum` converts existing files before producers start, with a verified backup and restoration on conversion failure when a full rebuild is required. Fresh files enable the format before creating tables. Monitoring cleanup reclaims free pages in independent adaptive batches (1–512 pages, starting at 8, targeting 25 ms), pausing 250 ms between batches and starting no new batches after a two-second round budget. Busy writers take priority. No full `VACUUM` or forced WAL checkpoint runs during online cleanup.
-- Models live under `pkg/entity/persistence/`.
-- `pkg/persistence/media.py::MediaReferenceText` validates bound conversation payloads on ORM/Core writes while preserving the existing TEXT schema and string API. It rejects recognized structured inline images: retained images go through `MediaCache.externalize_chain_dump()` before serialization, while metadata-only snapshots and transcripts use `redact_inline_images()`. Reads and comparisons preserve historical values for incremental cleanup. Runtime/adapter messages, arbitrary diagnostic text, and opaque strings are outside this contract.
-- `pkg/persistence/resource_urls.py` interns structured resource URL fields in retained messages, history and monitoring at the typed SQL boundary, in the source transaction. `MediaReferenceJSON` preserves native JSON monitoring details. Payloads store opaque references to the global `resource_urls` catalog; typed SQL reads and comparisons expand them to current URLs, preserving API shapes and source-record authorization. Configuration URLs and URLs in free text are excluded. Catalog lookups use only the primary-key and URL-hash unique indexes. Successful refreshes overwrite the current URL and persist the check time even when standard `get_msg` returns the same URL. Converging URLs retain only ID redirects, with no old URL. PostgreSQL row locks serialize concurrent refreshes. SQLite serializes refreshes per engine without holding a write transaction during upstream calls, then checks the catalog snapshot in a short immediate write transaction so another engine's newer result is not overwritten. Bounded in-memory aliases let reused Runner payloads resolve old URLs without retaining those URLs in the database. Migration `0041_resource_urls` normalizes existing payloads using their source creation timestamps before producers start; downgrade expands references before dropping the catalog.
-- Timezone-less SQL `DateTime` columns store UTC-naive values on both backends. Normalize aware values with `pkg/persistence/datetime_utils.py::as_naive_utc` at the bind boundary, including deadlines, leases, event times, and query/retention cutoffs; do not merely strip an offset. Existing naive rows represent UTC. Restore UTC awareness for application comparisons and epoch serialization. Runner ledger/event/transcript stores follow this existing schema contract without a data migration or changes to journal/tenant authorization.
-- Fresh schemas are created from current metadata, then Alembic migrations run to head. LangBot 4.x does not upgrade 3.x databases.
-- New schema changes use Alembic under `pkg/persistence/alembic/versions/`; there is no legacy migration chain in 4.x.
+持久化以 `pkg/persistence/mgr.py` 为中心。
 
-Configuration starts from `src/langbot/templates/config.yaml` and is generated into `data/config.yaml` on first run. Fresh files select database Skill/content persistence and network Box transfer; old explicit choices and missing-key legacy behavior remain compatible. Before producers start, scoped legacy publications and local assets import with database-owned progress and fencing, retaining old sources; see [Skill persistence](dev-docs/SKILL_PERSISTENCE.md). Most long-lived managers read from `ap.instance_config.data`.
+- SQLite 是默认数据库；支持 PostgreSQL。
+- 每个 SQLite 连接为写入并发突发设置 30 秒的 `busy_timeout` 及 64 MiB 的 `journal_size_limit`，包括迁移或连接池销毁后重建的连接。SQLite 默认自动检查点策略及同步设置保持不变。限制减少 WAL 重置时保留的空间；不限制活跃事务或读取者锁定的 WAL。在线维护不定期强制检查点，也不截断 WAL 文件。诊断持续过度增长应检查检查点进度及实际事务生命周期，再缩短负责的事务，而非强迫读取者结束。
+- 在模式初始化及迁移之后，每次 SQLite 启动都在运行时设置及生产者启动之前完成 `wal_checkpoint(TRUNCATE)`。锁等待允许最长 60 秒；检查点 I/O 可更长。检查点未完成会使启动失败，但不会撤销成功迁移，下一次启动即使已经在模式 head 也会重试。随后恢复连接 busy timeout。PostgreSQL 不受影响。
+- SQLite 文件使用增量 auto-vacuum。迁移 `0042_sqlite_incremental_vacuum` 在生产者启动前转换现有文件；需要完整重建时，具有已验证备份，并在转换失败时恢复。新文件在创建表前启用格式。监控清理以独立、自适应批次回收空闲页（1–512 页，从 8 页开始，目标 25 ms），批次间暂停 250 ms，每轮预算为两秒，预算耗尽后不开始新批次。忙碌的写入者优先。在线清理期间不运行完整 `VACUUM` 或强制 WAL 检查点。
+- 模型位于 `pkg/entity/persistence/`。
+- `pkg/persistence/media.py::MediaReferenceText` 在 ORM/Core 写入时验证已绑定对话载荷，同时保留现有 TEXT 模式和字符串 API。它拒绝可识别的结构化内联图片：需保留的图片在序列化前通过 `MediaCache.externalize_chain_dump()` 处理，而仅含元数据的快照及转录使用 `redact_inline_images()`。读取及比较保留历史值以供增量清理。运行时/适配器消息、任意诊断文本及不透明字符串不属于该契约。
+- `pkg/persistence/resource_urls.py` 在带类型的 SQL 边界于源事务中对保留消息、历史及监控里的结构化资源 URL 字段进行驻留。`MediaReferenceJSON` 保留原生 JSON 监控详情。载荷保存指向全局 `resource_urls` 目录的不透明引用；带类型的 SQL 读取及比较将其展开为当前 URL，保留 API 形状及源记录授权。配置 URL 及自由文本中的 URL 不在此范围。目录查询仅使用主键及 URL 哈希唯一索引。成功刷新覆盖当前 URL 并持久化检查时间，即使标准 `get_msg` 返回相同 URL。收敛的 URL 仅保留 ID 重定向，不保留旧 URL。PostgreSQL 行锁串行化并发刷新。SQLite 按引擎串行化刷新，在上游调用期间不持有写事务，随后在短暂的 immediate 写事务中检查目录快照，避免覆盖另一引擎的新结果。有界内存别名使复用的 Runner 载荷可解析旧 URL，而不在数据库保留这些 URL。迁移 `0041_resource_urls` 在生产者启动前用源创建时间戳规范化现有载荷；降级在删除目录前展开引用。
+- 两种后端的不带时区 SQL `DateTime` 列保存 UTC-naive 值。在绑定边界使用 `pkg/persistence/datetime_utils.py::as_naive_utc` 规范化带时区的值，包括截止时间、租约、事件时间及查询/保留界限；不得仅去除偏移量。现有 naive 行代表 UTC。进行应用比较及 epoch 序列化时恢复 UTC 时区感知。Runner 账本/事件/转录存储遵循现有模式契约，无数据迁移，亦不改变日志/租户授权。
+- 新模式从当前元数据创建，再运行 Alembic 迁移至 head。LangBot 4.x 不升级 3.x 数据库。
+- 新模式变更使用 `pkg/persistence/alembic/versions/` 下的 Alembic；4.x 没有旧版迁移链。
 
-Storage maintenance applies `storage.media_cache.retention_days` to both CAS files and historical inline images. Inline image expiry uses the owning record's creation time and preserves text, URLs, and record identity. It does not backfill CAS. `pkg/storage/inline_media_cleanup.py` processes one payload row at a time, with a per-table limit of 100 indexed candidates or 8 MiB of JSON characters per maintenance pass (one oversized row may exceed the latter limit). Run events lack a Workspace column, so their candidate cursor also advances past foreign or missing records; payloads are loaded only after checking Workspace ownership. Durable Workspace metadata cursors and timestamp/identity indexes keep completed history out of subsequent scans; newly written history must retain its actual creation timestamp. Updates and cursor advancement commit together. Invalid historical JSON is preserved. SQLite pages become reusable after payload removal; the database file is not automatically vacuumed by this task.
+配置从 `src/langbot/templates/config.yaml` 开始，首次运行生成至 `data/config.yaml`。新文件选择数据库技能/内容持久化与网络 Box 传输；旧版显式选择及缺失键的旧行为保持兼容。生产者启动前，按数据库拥有的进度及隔离控制导入有范围的旧版发布及本地资产，保留旧来源；参见[技能持久化](dev-docs/SKILL_PERSISTENCE.md)。大多数长期存活的管理器从 `ap.instance_config.data` 读取配置。
 
-### Conversation summary boundary
+存储维护对 CAS 文件及历史内联图片都应用 `storage.media_cache.retention_days`。内联图片过期使用所属记录的创建时间，并保留文本、URL 及记录身份。不回填 CAS。`pkg/storage/inline_media_cleanup.py` 每次处理一行载荷，每次维护每表最多 100 个以索引选择的候选或 8 MiB JSON 字符（超大单行可超过后一限制）。运行事件没有工作区列，因此其候选游标也会越过其他工作区或缺失的记录；仅在检查工作区归属之后加载载荷。持久工作区元数据游标及时间戳/身份索引使已处理历史不再进入后续扫描；新写历史须保留实际创建时间戳。更新与游标推进一同提交。无效的历史 JSON 保留。载荷移除后 SQLite 页可供复用；此任务不自动 vacuum 数据库文件。
 
-`MonitoringService` delegates all interactive session lists to `SessionSummaryReader` in `pkg/persistence/`. The reader selects public columns from `monitoring_sessions` without history joins or repairs, keeping list cost independent of historical payload size. Sessions describe conversations, not executions; API filter semantics are documented in [LangBot MCP Operations](skills/skills/langbot-mcp-ops/SKILL.md#unified-execution-monitoring).
+<a id="conversation-summary-boundary"></a>
 
-`SessionSummaryWriter` updates summaries in the source write's Workspace transaction. Each distinct message record counts once, including assistant and failure records. A platform `message.received` event contributes only while no non-assistant message matches its event ID or legacy message ID. Replays add no credit; late links retire ingress credit once, including across group/topic sessions. Observed start/activity timestamps never shrink the session's time range. Live writes and offline initialization share the same source mapping.
+### 会话摘要边界
 
-All display fields come from one source snapshot, including empty values. Missing names display the user ID instead of inheriting another record's name. Non-assistant sources outrank assistant sources, followed by timestamp and binary source-key order. Processor filters match the selected snapshot. Immutable message winners fold into `base_snapshot`; uncovered ingress retains a replaceable `candidate_snapshot` on its receipt. Covering or transferring ingress restores the remaining winner atomically, without reading history.
+`MonitoringService` 将所有交互式会话列表委托给 `pkg/persistence/` 中的 `SessionSummaryReader`。读取器从 `monitoring_sessions` 选择公开列，不联接历史也不修复，使列表成本与历史载荷大小无关。会话描述对话，而非执行；API 筛选语义见 [LangBot MCP 操作](skills/skills/langbot-mcp-ops/SKILL.md#unified-execution-monitoring)。
 
-Receipts and event anchors are Workspace-scoped and expire in bounded batches under history retention. Expiry preserves counters and seals any uncovered ingress snapshot into the base in the same transaction. Summaries are deleted only after their receipts are gone. Deduplication and late linking are guaranteed within this retention window.
+`SessionSummaryWriter` 在源写入的工作区事务中更新摘要。每条不同的消息记录仅计数一次，包括助手及失败记录。平台 `message.received` 事件仅在没有非助手消息与其事件 ID 或旧版消息 ID 匹配时贡献计数。重放不增加计数；迟到关联仅一次消除入口计数，包括跨群组/话题会话。观察到的起始/活动时间戳永不缩小会话时间范围。实时写入及离线初始化共用源映射。
 
-Migration `0040_session_summaries` marks historical Workspaces as pending. OSS startup automatically completes `SessionSummaryBackfill` before starting HTTP or message producers, then continues in the same process; no manual backfill or additional container restart is needed. Batches and progress commit together, so an interrupted startup resumes from its cursor. Initialization is bounded, never selects message bodies or variables, and preserves historical counts as a lower bound when source history has expired. Invalid or oversized required metadata stops startup for diagnosis. Fresh databases and completed initialization skip history scanning; pending source writes remain blocked. There is no request-time or background repair.
+所有显示字段来自一个源快照，包括空值。缺失名称显示用户 ID，而非继承另一记录的名称。非助手来源优先于助手来源，其后以时间戳及二进制源键排序。处理器筛选匹配选定快照。不可变消息胜者折叠进 `base_snapshot`；尚未覆盖的入口在其收据上保留可替换的 `candidate_snapshot`。覆盖或转移入口会以原子方式恢复剩余胜者，无需读取历史。
 
-Cloud runtimes retain the initialization gate because other instances may write concurrently. For Cloud deployment or manual maintenance, stop **all** writers, back up the database, apply the migration, and run the command below for each pending Workspace before starting services. Set the named environment variable to a `sqlite+aiosqlite` or `postgresql+asyncpg` database URL; SQLite must point to an existing file. The connection must have access to the migrated schema and Workspace.
+收据及事件锚点限定在工作区范围内，在历史保留策略下按有界批次过期。过期保留计数器，并在同一事务中把未覆盖入口快照封存进基底。摘要仅在其收据全部消失后删除。此保留窗口内保证去重及迟到关联。
+
+迁移 `0040_session_summaries` 将历史工作区标记为待处理。OSS 启动时在开始 HTTP 或消息生产者之前自动完成 `SessionSummaryBackfill`，随后在同一进程内继续；不需要手动回填或额外容器重启。批次及进度一同提交，中断启动从游标恢复。初始化范围有界，永不选择消息正文或变量；源历史已过期时保留历史计数作为下限。无效或过大的必需元数据会停止启动以便诊断。新数据库及已完成初始化跳过历史扫描；待处理的源写入仍被阻止。没有请求时修复或后台修复。
+
+Cloud 运行时保留初始化门槛，因为其他实例可能并发写入。对于 Cloud 部署或手动维护，停止**全部**写入者、备份数据库、应用迁移，并在开始服务前对每个待处理工作区运行下列命令。将指定环境变量设为 `sqlite+aiosqlite` 或 `postgresql+asyncpg` 数据库 URL；SQLite 必须指向现有文件。连接必须有权访问已迁移模式及工作区。
 
 ```bash
 uv run python -m langbot.pkg.persistence.session_summary_backfill \
@@ -370,45 +283,45 @@ uv run python -m langbot.pkg.persistence.session_summary_backfill \
   --database-url-env LANGBOT_SUMMARY_DATABASE_URL
 ```
 
-## Frontend
+## 前端
 
-The frontend lives in `web/` and is a Vite SPA using React Router 7, shadcn/ui, Tailwind CSS, and pnpm. It is not Next.js, despite some historical filenames.
+前端位于 `web/`，是使用 React Router 7、shadcn/ui、Tailwind CSS 及 pnpm 的 Vite SPA。尽管部分历史文件名如此，它并非 Next.js。
 
-In development, `pnpm dev` serves the UI on `:3000` and reads `VITE_API_BASE_URL` to call the backend on `:5300`. In production, the built frontend is packaged into the Python distribution and served by the backend.
+开发中，`pnpm dev` 在 `:3000` 提供 UI，并读取 `VITE_API_BASE_URL` 以调用 `:5300` 的后端。生产中，构建好的前端打包进 Python 发行包，由后端提供服务。
 
-Keep frontend API behavior aligned with `pkg/api/http/service/` and route groups. User-facing strings must go through the existing i18n setup.
+保持前端 API 行为与 `pkg/api/http/service/` 和路由组一致。面向用户的字符串必须使用现有 i18n 设置。
 
-## Agent-Facing Surfaces
+## 面向智能体的接口
 
-LangBot is deliberately agent-friendly. The agent-facing surfaces are part of the architecture, not extra docs.
+LangBot 特意设计为对智能体友好。面向智能体的接口是架构组成部分，并非附加文档。
 
-- `skills/` is the single source of truth for in-repo skills.
-- `pkg/api/mcp/server.py` exposes the LangBot MCP server at `/mcp`.
-- `lbctl` calls the authenticated HTTP Service API from a terminal; its source and releases live in `langbot-cli`.
-- `api.global_api_key` authenticates API/MCP access without a browser login.
-- `AGENTS.md` and `ARCHITECTURE.md` tell coding agents how the repo works.
+- `skills/` 是仓库内技能的唯一事实来源。
+- `pkg/api/mcp/server.py` 在 `/mcp` 公开 LangBot MCP 服务。
+- `lbctl` 从终端调用经认证的 HTTP Service API；其源码及发布版本位于 `langbot-cli`。
+- `api.global_api_key` 无需浏览器登录即可认证 API/MCP 访问。
+- `AGENTS.md` 和 `ARCHITECTURE.md` 告诉编码智能体仓库如何工作。
 
-When one of these changes, update the others if the behavior or contract changed. API, MCP tools, and skills are one system; drift is a bug.
+其中任何一项发生改变且行为或契约有变时，更新其他相关项。API、MCP 工具及技能是一个系统；不同步是缺陷。
 
-## Where to Change Things
+## 到哪里修改
 
-- New HTTP API: add/adjust a service in `pkg/api/http/service/`, a route group in `pkg/api/http/controller/groups/`, tests, and MCP/skills if agent-accessible.
-- New platform adapter: add a `pkg/platform/sources/*` adapter, component metadata/templates as needed, i18n, docs, and tests/smoke coverage.
-- New pipeline behavior: add or extend a pipeline stage family under `pkg/pipeline/`; avoid putting pipeline rules in adapters.
-- New LLM provider/requester: work under `pkg/provider/modelmgr/` and related service/UI surfaces.
-- New LLM tool source: extend `pkg/provider/tools/loaders/` and `ToolManager` intentionally.
-- New plugin component/API/protocol: change `sdk/` in the same PR as the LangBot bridge code; release the SDK before publishing the standalone Core PyPI package that needs it.
-- New Box capability: change both `pkg/box/` and `sdk/src/langbot_plugin/box/`, plus config and tests.
-- New database schema: add an Alembic migration.
+- 新 HTTP API：在 `pkg/api/http/service/` 增加或调整服务，在 `pkg/api/http/controller/groups/` 调整路由组，添加测试；如果面向智能体，更新 MCP/技能。
+- 新平台适配器：添加 `pkg/platform/sources/*` 适配器、按需要添加组件元数据/模板、i18n、文档及测试/冒烟覆盖。
+- 新流水线行为：在 `pkg/pipeline/` 下添加或扩展流水线阶段族；避免将流水线规则放到适配器中。
+- 新 LLM 供应商/请求器：在 `pkg/provider/modelmgr/` 及相关服务/UI 接口中工作。
+- 新 LLM 工具来源：有目的地扩展 `pkg/provider/tools/loaders/` 和 `ToolManager`。
+- 新插件组件/API/协议：在与 LangBot 桥接代码相同 PR 中修改 `sdk/`；在发布依赖它的独立 Core PyPI 包前先发布 SDK。
+- 新 Box 能力：同时修改 `pkg/box/` 及 `sdk/src/langbot_plugin/box/`，以及配置与测试。
+- 新数据库模式：添加 Alembic 迁移。
 
-## Design Biases
+## 设计取向
 
-- Keep platform translation, pipeline orchestration, provider execution, and runtime protocols separate.
-- Reuse existing registries and service layers instead of adding parallel paths.
-- Prefer small, explicit agent surfaces over exposing every internal API.
-- Treat cross-repo contracts with the SDK as public interfaces.
-- Test behavior at the narrowest useful layer first, then add integration/e2e coverage for runtime or platform changes.
+- 保持平台转换、流水线编排、供应商执行及运行时协议分离。
+- 复用现有注册表与服务层，而非添加平行路径。
+- 优先采用小而明确的智能体接口，而非公开所有内部 API。
+- 将与 SDK 的跨仓库契约当作公开接口。
+- 首先在最小实用层测试行为，然后为运行时或平台变化补充集成/端到端覆盖。
 
-## Documentation repositories
+## 文档仓库
 
-The public documentation site lives in `docs/` and is built with Node.js 24 and Fumapress. Internal design and review notes live in `dev-docs/`. The landing site keeps its `docs` submodule path but tracks LangBot `master`, building from the nested `docs/` directory. The old `langbot-app/langbot-docs` repository can be archived; publication never writes to it. See `dev-docs/DOCS_MIGRATION.md` for publication and cutover details.
+公开文档站位于 `docs/`，使用 Node.js 24 及 Fumapress 构建。内部设计及评审笔记位于 `dev-docs/`。落地站点保留其 `docs` 子模块路径，但跟踪 LangBot `master`，从嵌套的 `docs/` 目录构建。旧 `langbot-app/langbot-docs` 仓库可以归档；发布从不写入其中。发布与切换详情参见 `dev-docs/DOCS_MIGRATION.md`。

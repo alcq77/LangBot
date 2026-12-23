@@ -1,147 +1,128 @@
-# Runtime artifact cache
+# Runtime 制品缓存
 
-Box can receive an immutable package over its authenticated control connection,
-verify it, and mount its own copy without a Core filesystem path. The protocol is
-generic: it carries a tree manifest and digest, not Skill names or CRUD operations.
-Both Core and Box need the coordinated SDK and a Runtime with POSIX
-descriptor-relative file IO (Linux is the validated deployment). Explicit
-`box.file_transfer_mode: network` connects native Skill execution and draft
-publication to this protocol; legacy mode retains its shared-path behavior.
+Box 可通过已认证控制连接接收不可变软件包，进行验证并挂载自己的副本，无需 Core 文件系统路径。
+该协议为通用协议：携带目录树 Manifest 和摘要，而非 Skill 名称或 CRUD 操作。
+Core 和 Box 均需要协调一致的 SDK，以及支持 POSIX 相对于描述符文件 IO 的 Runtime
+（已验证部署为 Linux）。显式的 `box.file_transfer_mode: network` 将原生 Skill 执行和草稿发布连接至此协议；
+旧版模式保持共享路径行为。
 
-Both legacy and network modes reuse a fresh matching Docker status from
-`client.get_status()` without probing unrelated backends, while retaining
-post-RPC placement checks. E2B, self-hosted `nsjail`, backend mismatches and
-explicit backend overrides retain full readiness enumeration.
+旧版和网络模式均复用 `client.get_status()` 返回的新鲜且匹配的 Docker 状态，
+不探测无关后端，同时保留 RPC 后部署位置检查。
+E2B、自托管 `nsjail`、后端不匹配以及显式后端覆盖仍执行完整就绪枚举。
 
-## Host boundary and transfer
+## Host 边界与传输
 
-`BoxService.prepare_skill_artifact(context, name, revision)` is an internal Host
-API for an already-authorized pinned Skill. Its caller owns run/resource grants;
-this method does not add a plugin, MCP, assistant or HTTP operation. It checks the
-current Workspace placement and sandbox admission, checks the exact publication
-metadata on every call, and validates the Runtime receipt. Database probes use
-persisted manifest, size and archive digest without reading the body. Only a miss
-fetches archive bytes; neither path rebuilds a persistent Core cache.
+`BoxService.prepare_skill_artifact(context, name, revision)` 是用于已授权固定 Skill 的内部 Host API。
+其调用方拥有运行/资源授权；该方法不添加插件、MCP、助手或 HTTP 操作。
+它检查当前 Workspace 部署位置和沙箱准入，每次调用检查确切发布元数据，并验证 Runtime 回执。
+数据库探测使用持久化 Manifest、大小及归档摘要而不读取正文。
+仅未命中时获取归档字节；两条路径均不重建持久 Core 缓存。
 
-In database/network mode, Agent resource listings validate the authoritative
-immutable manifest without blob IO. Listing and activation are not content health
-checks: they can succeed with an unavailable or corrupt blob.
+在数据库/网络模式中，Agent 资源列表验证权威不可变 Manifest 而无需 blob IO。
+列表及激活不是内容健康检查：blob 不可用或损坏时也可能成功。
 
-For content reads, Core keeps a private process-local LRU of complete verified ZIP
-bytes, bounded to 32 MiB and 256 entries, with no user configuration. Every request
-still checks current Workspace scope, placement generation, version and content-ref
-metadata in the database, then checks archive SHA and uses the SDK to verify the
-complete ZIP/CRC and every file SHA. Only a successful SDK read admits those same
-immutable bytes to the cache. The budget covers retained cache bytes, not in-flight request
-memory; no local persistent cache or restored tree is created.
+对于内容读取，Core 保留完整、经验证 ZIP 字节的进程局部私有 LRU，
+限制为 32 MiB、256 个条目，不提供用户配置。
+每个请求仍检查数据库中的当前 Workspace 作用域、部署位置代次、版本和 content-ref 元数据，
+随后检查归档 SHA，并通过 SDK 验证完整 ZIP/CRC 及所有文件 SHA。
+只有成功的 SDK 读取才能使这些相同不可变字节进入缓存。
+预算限制保留的缓存字节，不限制在途请求内存；不创建本地持久缓存或恢复的目录树。
 
-A verified cached copy remains readable when its source blob is offline or corrupt;
-content reads therefore are not source-storage health checks either. Cold reads,
-process restart and eviction require fetching and validating the source again.
-Database failure, revoked access or missing version/content-ref records still
-reject a cached read. Runtime execution's full byte validation, pins and GC are
-unchanged by this Core memory cache.
+经验证的缓存副本在其源 blob 离线或损坏时仍可读；因此内容读取也不是源存储健康检查。
+冷读取、进程重启及驱逐需要再次获取和验证源。
+数据库故障、访问撤销或版本/content-ref 记录缺失仍拒绝缓存读取。
+Core 内存缓存不改变 Runtime 执行的完整字节验证、固定保护和 GC。
 
-`BoxArtifactDescriptor` contains `content_digest`, `manifest`, `archive_size` and
-`archive_sha256`. `ActionRPCBoxClient.prepare_artifact` first probes the Runtime;
-only a miss transfers the archive using the existing namespace-owned `FILE_CHUNK`
-protocol. `PREPARE_ARTIFACT` consumes the completed transfer. Transport ownership,
-trusted instance/Workspace context, generation fences and sandbox admission apply
-to hits and misses. There is no caller-supplied download URL or user API token.
-Box INIT can negotiate fixed 256 KiB chunks in both directions, reducing serial
-round trips without changing archive bytes. Older peers retain 16 KiB sends;
-ordinary plugin connections retain their original limits. File size, integrity,
-ordering and ownership checks still apply. Each connection direction admits one
-large chunk through encoding and ACK at a time, preventing concurrent files from
-queuing large messages ahead of control actions.
-Other actions do not acquire this file-send lock. Receive decoding uses the
-existing write lock; the original action admission limits still apply.
+`BoxArtifactDescriptor` 包含 `content_digest`、`manifest`、`archive_size` 和 `archive_sha256`。
+`ActionRPCBoxClient.prepare_artifact` 首先探测 Runtime；
+仅未命中时通过已有的命名空间所有 `FILE_CHUNK` 协议传输归档。
+`PREPARE_ARTIFACT` 消费已完成传输。
+传输所有权、可信实例/Workspace 上下文、代次隔离及沙箱准入均适用于命中和未命中。
+不存在调用方提供的下载 URL 或用户 API 令牌。
+Box INIT 可双向协商固定 256 KiB 分块，在不改变归档字节的情况下减少串行往返。
+较早对端保留 16 KiB 发送；普通插件连接保留原有限额。
+文件大小、完整性、顺序和所有权检查仍适用。
+每个连接方向每次允许一个大分块进行编码并等待 ACK，
+防止并发文件在控制操作前排队大量消息。
+其他操作不获取此文件发送锁。接收解码使用已有写锁；原有操作准入限制仍适用。
 
-`BoxSpec.artifact_mounts` selects a `BoxArtifactMountSpec` by digest. Runtime
-resolves it inside the authorized Workspace cache into a generic read-only mount
-at `/opt/langbot-artifacts/<digest>`, then uses the existing backend. Core's
-untrusted execution payloads reject this field; Host orchestration composes it only
-from authorized run pins before each execution. A cached digest is not a capability.
+`BoxSpec.artifact_mounts` 按摘要选择 `BoxArtifactMountSpec`。
+Runtime 在已授权 Workspace 缓存中解析为位于 `/opt/langbot-artifacts/<digest>` 的通用只读挂载，
+随后使用已有后端。Core 的不可信执行载荷拒绝此字段；
+Host 编排仅在每次执行之前从已授权运行固定保护组合此字段。
+缓存摘要不代表能力授权。
 
-Native execution sends those references directly. Runtime fully validates the
-scoped cache before session acquisition. Only a typed cache-preflight failure,
-guaranteeing that the user command has not started, permits Core to prepare the
-authorized publications and retry once. Warm execution does not read package
-metadata in Core. Generic backend errors, timeouts, cancellation and session
-errors are never replayed. Network INIT must acknowledge this preflight contract;
-the client recognizes its error only from the transport's exact exception prefix.
+原生执行直接发送这些引用。Runtime 在获取会话前完整验证带作用域缓存。
+只有保证用户命令尚未开始的类型化缓存预检失败，才允许 Core 准备已授权发布并重试一次。
+热执行不在 Core 读取软件包元数据。
+通用后端错误、超时、取消及会话错误绝不重放。
+网络 INIT 必须确认此预检契约；客户端仅根据传输的准确异常前缀识别其错误。
 
-Archive bytes are limited to 64 MiB. This is separate from the attachment upload
-limit. Backend projection limits still apply, including E2B's 10 MiB per-file
-limit. Tree validation also limits file count and total expanded size. Publication
-rejects extra/missing files, unsafe paths, links, special files and byte/digest
-mismatches. Failed preparation leaves no executable partial tree.
+归档字节限制为 64 MiB。此与附件上传限制独立。
+后端投影限制仍适用，包括 E2B 的每文件 10 MiB 限制。
+目录树验证还限制文件数和总展开大小。
+发布拒绝额外/缺失文件、不安全路径、链接、特殊文件以及字节/摘要不匹配。
+准备失败不留下可执行的部分目录树。
 
-Draft registration uses the existing authenticated download action with
-`directory_archive=true`. Runtime reads a stable, link-free tree into a bounded
-in-memory ZIP_STORED archive: 20 MiB, 512 entries, 16 MiB per file, 64 MiB expanded
-and depth 16. Lower file-transfer limits also apply. The session lease, execution
-lock, admission and generation checks cover archive creation and file transfer;
-sources inside or containing an additional mount are rejected. The usual file
-chunks and digest receipt carry the archive to Core, which validates it and
-publishes with revision CAS. For a complete replacement draft, Core checks
-`base_revision` against the current database revision and performs the final CAS
-without fetching or restoring the old package. Historical versions and the original
-`created_at` are retained. No workspace snapshot is created; rejection and
-cancellation retain the original draft. Network INIT acknowledges this capability.
+草稿注册使用已有已认证下载操作，带参数 `directory_archive=true`。
+Runtime 将稳定、无链接的目录树读取为有界内存 ZIP_STORED 归档：
+20 MiB、512 个条目、每文件 16 MiB、展开 64 MiB、深度 16。
+较低文件传输限制也适用。
+会话租约、执行锁、准入及代次检查覆盖归档创建和文件传输；
+拒绝位于附加挂载内部或包含附加挂载的来源。
+普通文件分块及摘要回执将归档送至 Core，Core 验证并通过修订 CAS 发布。
+对于完整替换草稿，Core 对照当前数据库修订检查 `base_revision`，
+执行最终 CAS 时无需获取或恢复旧软件包。
+历史版本及原始 `created_at` 保留。
+不创建 Workspace 快照；拒绝及取消保留原始草稿。
+网络 INIT 确认此能力。
 
-Runtime removes a network workspace only after its backend stops. If Docker left
-foreign-owned private directories, Runtime uses a bounded cleanup container from
-the original immutable image, then confirms that helper has stopped before
-removing the empty, inode-verified root. This path requires Docker 25+, Python 3
-in the image and no declared image volumes. It preserves daemon user namespaces
-and isolation controls. Unmapped ownership or a denied cleanup keeps the session
-fenced for a later retry or operator maintenance.
+Runtime 仅在其后端停止后移除网络 Workspace。
+如果 Docker 遗留他者所有的私有目录，Runtime 使用来自原始不可变镜像的有界清理容器，
+确认该辅助容器已停止后才移除已验证 inode 的空根目录。
+此路径要求 Docker 25+、镜像内 Python 3 且无声明的镜像卷。
+保留守护进程用户命名空间及隔离控制。
+所有权无法映射或清理被拒绝会将会话保持隔离，供稍后重试或运维人员维护。
 
-## Cache ownership and lifecycle
+## 缓存所有权及生命周期
 
-The root belongs to Box's identity data directory, outside the writable sandbox
-workspace and Core cache. Preparation requires the Runtime's exclusive identity
-lock; a second owner cannot initialize or use this cache. Entries are scoped by Runtime instance, Workspace and
-tree digest. Runtime publishes a verified sealed tree atomically. Local cache
-state is disposable; source publications remain in the Core repository.
+根目录属于 Box 的标识数据目录，位于可写沙箱 Workspace 和 Core 缓存之外。
+准备要求 Runtime 的独占标识锁；第二个所有者不能初始化或使用此缓存。
+条目按 Runtime 实例、Workspace 和目录树摘要划分作用域。
+Runtime 原子发布经验证、封存的目录树。
+本地缓存状态可丢弃；源发布保留于 Core 仓库。
 
-Use acquisition and GC share a lock. Acquisition protects queued/new executions
-before session creation; mounted versions remain pinned until backend and managed
-process cleanup completes. Session reuse can therefore retain more than one
-revision without changing an existing mount underneath a process. Cancellation or
-failed cleanup must not release a still-mounted version.
+使用获取与 GC 共享一把锁。
+获取在创建会话前保护已排队/新执行；已挂载版本持续被固定保护，直至后端及托管进程清理完成。
+因此会话复用可保留多于一个修订，而不改变进程下方已有挂载。
+取消或清理失败不得释放仍在挂载的版本。
 
-Each execution fully validates its pending cache lease. Adding that same protected
-lease to the session checks scope, owner and directory identity under the GC lock
-without hashing the tree again. Later executions still perform full validation.
+每次执行完整验证其待处理缓存租约。
+将同一受保护租约添加至会话时，在 GC 锁下检查作用域、所有者及目录标识，
+无须再次计算目录树哈希。后续执行仍进行完整验证。
 
-`box.limits.max_artifact_cache_bytes` bounds reusable trees and metadata to a
-default and maximum of 268435456 bytes. `artifact_cache_ttl_sec` defaults to 300,
-with a maximum of 86400 seconds. A fixed 256-entry limit also bounds metadata and
-filesystem entries. Changing either configured limit after the cache is first
-used requires restarting Box Runtime. Idle entries can expire; capacity pressure evicts
-unused entries. If protected entries consume the budget, preparation fails instead
-of evicting active mounts. Backend projections and writable workspaces retain
-their separate limits and session lifecycle.
+`box.limits.max_artifact_cache_bytes` 将可复用目录树及元数据限制为默认且最大的 268435456 字节。
+`artifact_cache_ttl_sec` 默认 300，最大 86400 秒。
+固定 256 条目限制也约束元数据和文件系统条目。
+首次使用缓存后更改任一配置限额均需重启 Box Runtime。
+空闲条目可过期；容量压力驱逐未使用条目。
+若受保护条目耗尽预算，准备失败而非驱逐活跃挂载。
+后端投影及可写 Workspace 仍各自保有独立限额和会话生命周期。
 
-Runtime removes owned abandoned preparation directories and reclaims unused cache
-entries. It never deletes a published database version or S3 object. An evicted
-version must be authorized, transferred and verified again before execution.
-Do not manually remove cache directories while their Runtime is using them.
+Runtime 移除自己持有的废弃准备目录并回收未使用缓存条目。
+绝不删除已发布数据库版本或 S3 对象。
+被驱逐版本在执行前需再次获授权、传输及验证。
+不要在 Runtime 使用缓存目录期间手动移除它们。
 
-Pins are persisted before a version can be mounted. After an unclean Runtime
-exit, entries with an unfinished protection marker stay protected, even after a
-new session reuses and releases them. They can consume the capacity budget until
-maintenance; an ordinary clean restart does not strand idle entries. To reclaim
-crash-protected entries, stop that Runtime and its callers, confirm that its old
-backend sessions and managed processes have retired, then remove only its cache
-under `LANGBOT_BOX_DATA_DIR/artifacts/<runtime-instance-id>` (colons in the ID are
-encoded as `%3A`; the data root defaults to `data/box` when the environment variable
-is unset). Restart to fetch and verify needed packages again. Other Runtime
-identities, writable Workspace directories and durable publications are outside
-this cleanup scope.
+版本可挂载前先持久化固定保护。
+Runtime 非正常退出后，具有未完成保护标记的条目保持受保护，
+即使新会话复用并释放它们亦然。
+这些条目可能占用容量预算直至维护；普通正常重启不会遗留空闲条目。
+要回收崩溃保护条目，停止该 Runtime 及其调用方，确认旧后端会话及托管进程均已结束，
+然后仅移除其 `LANGBOT_BOX_DATA_DIR/artifacts/<runtime-instance-id>` 下的缓存
+（ID 中的冒号编码为 `%3A`；环境变量未设置时数据根目录默认为 `data/box`）。
+重启以重新获取和验证所需软件包。
+其他 Runtime 标识、可写 Workspace 目录及持久发布不属于此清理范围。
 
-For deployment settings, see the public Runtime development guide. Database
-publication and persistent-content authority are described in
-[Skill persistence](SKILL_PERSISTENCE.md).
+部署设置参见公开 Runtime 开发指南。
+数据库发布及持久内容权威性见 [Skill 持久化](SKILL_PERSISTENCE.md)。

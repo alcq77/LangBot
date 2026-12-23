@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from langbot.pkg.api.http.context import ExecutionContext
+from langbot.pkg.cloud.entitlements import EntitlementSnapshot, EntitlementUnavailableError
 from langbot.pkg.plugin.connector import PluginRuntimeConnector
 from langbot_plugin.entities.io.context import InstallationBinding
 from langbot_plugin.entities.io.context import PluginExecutionMode
@@ -61,6 +62,10 @@ async def test_install_plugin_admits_archive_before_persistence_and_applies_sele
     assert persisted_info['_certification']['runtime_profile'] == expected_profile
     assert persisted_info['_certification']['artifact_digest'] == hashlib.sha256(package).hexdigest()
     assert persisted_info['_certification']['normalized_digest'] == _normalized_digest(package)
+    if deployment == 'cloud':
+        connector.ap.entitlement_resolver.resolve.assert_awaited_once_with('workspace-a', minimum_revision=0)
+        quota = connector._persist_installation_package.await_args.kwargs['quota']
+        assert (quota.bucket, quota.limit) == ('extensions', 3)
     if archive_kind == 'signed_shared':
         assert persisted_info['_certification']['certificate_id'] == 'ephemeral'
     connector.handler.apply_plugin_installation.assert_awaited_once_with(
@@ -231,6 +236,20 @@ def _connector(deployment: str, trusted_public_keys: dict[str, str]):
         deployment=SimpleNamespace(mode=deployment),
         logger=Mock(),
     )
+    if deployment == 'cloud':
+        app.entitlement_resolver = SimpleNamespace(
+            resolve=AsyncMock(
+                return_value=EntitlementSnapshot(
+                    instance_uuid=execution_context.instance_uuid,
+                    workspace_uuid=execution_context.workspace_uuid,
+                    entitlement_revision=1,
+                    status='active',
+                    not_before=1,
+                    expires_at=4_000_000_000,
+                    limits={'bots.max': 3, 'pipelines.max': 3, 'plugins.max': 3, 'knowledge_bases.max': 3},
+                )
+            )
+        )
     connector = PluginRuntimeConnector(app, AsyncMock())
     connector.handler = SimpleNamespace(
         register_installation_binding=Mock(),
@@ -243,6 +262,20 @@ def _connector(deployment: str, trusted_public_keys: dict[str, str]):
     connector._setting_for_plugin = AsyncMock(return_value=(execution_context, SimpleNamespace(enabled=True)))
     connector._wait_for_installed_plugin_ready = AsyncMock()
     return connector, execution_context, binding
+
+
+@pytest.mark.asyncio
+async def test_cloud_valid_archive_fails_closed_when_entitlement_is_unavailable():
+    package, keys = _archive('signed_shared')
+    connector, _, _ = _connector('cloud', keys)
+    connector.ap.entitlement_resolver = None
+
+    with pytest.raises(EntitlementUnavailableError, match='resolver is unavailable'):
+        await connector.install_plugin(PluginInstallSource.LOCAL, {'plugin_file': package})
+
+    connector._store_artifact_package.assert_not_awaited()
+    connector._persist_installation_package.assert_not_awaited()
+    connector.handler.apply_plugin_installation.assert_not_awaited()
 
 
 @pytest.mark.asyncio

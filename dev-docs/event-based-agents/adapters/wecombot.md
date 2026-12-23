@@ -1,8 +1,8 @@
-# WeComBot EBA Adapter
+# 企业微信智能机器人 EBA 适配器
 
-## Status
+## 状态
 
-WeCom AI Bot now has an EBA adapter directory:
+企业微信智能机器人现具有 EBA 适配器目录：
 
 ```text
 src/langbot/pkg/platform/adapters/wecombot/
@@ -15,155 +15,173 @@ src/langbot/pkg/platform/adapters/wecombot/
 └── types.py
 ```
 
-The adapter is registered as `wecombot-omni`.
+适配器注册为 `wecombot-omni`。
 
-This is separate from regular WeCom internal applications (`wecom-omni`). WeComBot supports WebSocket long connection mode, which does not require a webhook URL. Webhook mode remains available when `enable-webhook=true`.
+它与常规企业微信内部应用（`wecom-omni`）独立。
+WeComBot 支持 WebSocket 长连接模式，该模式不需要 Webhook URL。
+当 `enable-webhook=true` 时仍可使用 Webhook 模式。
 
-## AI Interactions
+## AI 交互
 
-In WebSocket mode, `interaction.request` renders actions as a
-`button_interaction` template card. A single `select` field renders as a native
-`multiple_interaction` dropdown with a Submit button (up to 10 options). The
-callback's `selected_items.selected_item[].option_ids.option_id` carries the
-selected option ID, as documented in the WeCom AI Bot event protocol. The Host
-resolves the original option value from its persisted interaction request.
-Webhook mode does not offer this proactive card API.
+WebSocket 模式下，`interaction.request` 将操作渲染为 `button_interaction` 模板卡片。
+单个 `select` 字段渲染为原生 `multiple_interaction` 下拉框，带提交按钮（最多 10 个选项）。
+根据企业微信智能机器人事件协议文档，回调的
+`selected_items.selected_item[].option_ids.option_id` 携带所选选项 ID。
+Host 从持久化交互请求解析原始选项值。
+Webhook 模式不提供此主动卡片 API。
 
-## Configuration
+## 配置
 
-| Field | Required | Default | Description |
+| 字段 | 必填 | 默认值 | 说明 |
 |-------|----------|---------|-------------|
-| `BotId` | Yes for WebSocket mode | `""` | WeCom AI Bot ID. |
-| `robot_name` | Yes | `""` | Bot display name used to strip bot mentions from incoming group text. |
-| `enable-webhook` | Yes | `false` | `false` uses WebSocket long connection mode; `true` uses webhook callback mode. |
-| `webhook_url` | No | `""` | Unified webhook URL, only needed when webhook mode is enabled. |
-| `Secret` | Yes for WebSocket mode | `""` | WeCom AI Bot secret for long connection mode. |
-| `Corpid` | Yes for webhook mode | `""` | WeCom corporate ID for webhook callback mode. |
-| `Token` | Yes for webhook mode | `""` | WeCom callback token. |
-| `EncodingAESKey` | Yes for webhook mode; optional for WebSocket media decrypt | `""` | Message encryption/decryption key. |
-| `enable-stream-reply` | No | `true` | Enables WeComBot streaming replies. |
+| `BotId` | WebSocket 模式为是 | `""` | 企业微信智能机器人 ID。 |
+| `robot_name` | 是 | `""` | 机器人显示名称，用于去除入站群消息文本中的机器人提及。 |
+| `enable-webhook` | 是 | `false` | `false` 使用 WebSocket 长连接模式；`true` 使用 Webhook 回调模式。 |
+| `webhook_url` | 否 | `""` | 统一 Webhook URL，仅在启用 Webhook 模式时需要。 |
+| `Secret` | WebSocket 模式为是 | `""` | 长连接模式的企业微信智能机器人密钥。 |
+| `Corpid` | Webhook 模式为是 | `""` | Webhook 回调模式的企业微信企业 ID。 |
+| `Token` | Webhook 模式为是 | `""` | 企业微信回调令牌。 |
+| `EncodingAESKey` | Webhook 模式为是；WebSocket 媒体解密可选 | `""` | 消息加解密密钥。 |
+| `enable-stream-reply` | 否 | `true` | 启用 WeComBot 流式回复。 |
 
-## Events
+## 事件
 
-WeComBot declares these EBA events:
+WeComBot 声明以下 EBA 事件：
 
 - `message.received`
 - `feedback.received`
 - `platform.specific`
 
-`message.received` covers private and group messages from the WeComBot SDK. `feedback.received` covers WeComBot like/dislike feedback callbacks. Native SDK events without a common EBA equivalent are emitted as `platform.specific`.
+`message.received` 覆盖 WeComBot SDK 的私聊和群聊消息。
+`feedback.received` 覆盖 WeComBot 点赞/点踩反馈回调。
+没有通用 EBA 对应项的原生 SDK 事件作为 `platform.specific` 发出。
 
-## Common APIs
+## 通用 API
 
-| API | Status | Notes |
+| API | 状态 | 备注 |
 |-----|--------|-------|
-| `send_message` | Supported in WebSocket mode | Sends proactive markdown/text to a person or group chat ID. Webhook mode raises `NotSupportedError` because the platform callback flow has no proactive send path here. |
-| `reply_message` | Supported | Replies through native `req_id` in WebSocket mode or stream finalization/cache in webhook mode. |
-| `get_message` | Supported from cache | Returns cached inbound `MessageReceivedEvent` by message ID. |
-| `get_user_info` | Supported from cache | WeComBot events carry user info; no full user lookup endpoint is declared. |
-| `get_friend_list` | Partial | Returns users observed by this adapter instance. |
-| `get_group_info` | Supported from cache | Returns groups observed from inbound group messages. |
-| `get_group_member_info` | Supported from cache | Returns observed sender/group-member pairs. |
-| `get_group_member_list` | Partial | Returns observed members for the cached group only. |
-| `call_platform_api` | Supported | See below. |
-| `edit_message` / `delete_message` / `forward_message` | Not supported | WeComBot does not expose portable common APIs for these operations in the current SDK wrapper. |
-| `upload_file` / `get_file_url` | Not supported as common APIs | Media is represented inside messages; no portable standalone file upload/URL API is declared. |
-| moderation / leave APIs | Not supported | WeComBot does not expose equivalent common moderation operations through this adapter. |
+| `send_message` | WebSocket 模式支持 | 主动向个人或群聊 ID 发送 Markdown/文本。Webhook 模式抛出 `NotSupportedError`，因为此处平台回调流程没有主动发送路径。 |
+| `reply_message` | 支持 | WebSocket 模式通过原生 `req_id` 回复；Webhook 模式通过流终结/缓存回复。 |
+| `get_message` | 支持从缓存获取 | 根据消息 ID 返回缓存的入站 `MessageReceivedEvent`。 |
+| `get_user_info` | 支持从缓存获取 | WeComBot 事件携带用户资料；未声明完整用户查询端点。 |
+| `get_friend_list` | 部分支持 | 返回此适配器实例观测到的用户。 |
+| `get_group_info` | 支持从缓存获取 | 返回从入站群聊消息观测到的群组。 |
+| `get_group_member_info` | 支持从缓存获取 | 返回观测到的发送者/群成员对。 |
+| `get_group_member_list` | 部分支持 | 仅返回缓存群组的已观测成员。 |
+| `call_platform_api` | 支持 | 见下文。 |
+| `edit_message` / `delete_message` / `forward_message` | 不支持 | 当前 SDK 封装中 WeComBot 不提供这些操作的可移植通用 API。 |
+| `upload_file` / `get_file_url` | 不作为通用 API 支持 | 媒体在消息内表示；未声明可移植独立文件上传/URL API。 |
+| 管理 / 退出 API | 不支持 | WeComBot 不通过此适配器提供相应通用管理操作。 |
 
-## Platform-Specific APIs
+## 平台专属 API
 
-`call_platform_api(action, params)` supports:
+`call_platform_api(action, params)` 支持：
 
 - `is_websocket_mode`
 - `get_stream_session_status`
 - `send_markdown`
 
-`send_markdown` is only available in WebSocket mode.
+`send_markdown` 仅在 WebSocket 模式可用。
 
-## Unit Verification
+## 单元验证
 
-Covered by:
+覆盖方式：
 
 ```bash
 PYTHONPATH=/path/to/LangBot/sdk/src uv run pytest tests/unit_tests/platform/test_wecombot_eba_adapter.py
 ```
 
-The unit tests cover:
+单元测试覆盖：
 
-- Manifest events/APIs/platform actions match adapter declarations.
-- Outbound common components flatten to WeComBot markdown/text.
-- Private and group native events become `MessageReceivedEvent`.
-- Inbound image, file, voice, and quote components map to common `MessageChain`.
-- Legacy `FriendMessage`/`GroupMessage` compatibility.
-- EBA listener dispatch, message/user/group/member cache, reply, send, streaming chunk, feedback, and platform API calls.
+- Manifest 事件/API/平台操作与适配器声明匹配。
+- 出站通用组件扁平化为 WeComBot Markdown/文本。
+- 私聊及群聊原生事件转为 `MessageReceivedEvent`。
+- 入站图片、文件、语音和引用组件映射至通用 `MessageChain`。
+- 旧版 `FriendMessage`/`GroupMessage` 兼容性。
+- EBA 监听器分派、消息/用户/群组/成员缓存、回复、发送、流式分块、反馈以及平台 API 调用。
 
-## Live Probe
+## 实时探针
 
-The direct adapter probe is:
+直接适配器探针为：
 
 ```bash
 PYTHONPATH=/absolute/path/to/LangBot/sdk/src uv run python tests/e2e/live_wecombot_eba_probe.py --help
 ```
 
-Default mode is WebSocket long connection and requires:
+默认模式是 WebSocket 长连接，需要：
 
 - `WECOMBOT_BOT_ID`
 - `WECOMBOT_SECRET`
 - `WECOMBOT_ROBOT_NAME`
-- optional `WECOMBOT_ENCODING_AES_KEY`
+- 可选 `WECOMBOT_ENCODING_AES_KEY`
 
-Webhook mode uses `--webhook` and requires:
+Webhook 模式使用 `--webhook`，需要：
 
 - `WECOMBOT_TOKEN`
 - `WECOMBOT_ENCODING_AES_KEY`
 - `WECOMBOT_CORPID`
 
-The probe writes JSONL evidence to `data/temp/wecombot_eba_live_probe.jsonl`, waits for a real WeComBot message, records common EBA event fields and message components, then runs safe cached/common/platform API checks.
+探针将 JSONL 证据写入 `data/temp/wecombot_eba_live_probe.jsonl`，
+等待真实 WeComBot 消息，记录通用 EBA 事件字段和消息组件，
+随后运行安全的缓存/通用/平台 API 检查。
 
-## Standalone Runtime Plugin E2E Record
+## 独立 Runtime 插件端到端测试记录
 
-Verified on May 27, 2026 with `EBAEventProbe`, SDK standalone runtime, LangBot core, and the real WeCom desktop client in a WeCom AI Bot private chat.
+2026 年 5 月 27 日，使用 `EBAEventProbe`、SDK 独立 Runtime、LangBot Core
+以及真实企业微信桌面客户端，在企业微信智能机器人私聊中验证。
 
-Evidence:
+证据：
 
-- JSONL: `data/temp/wecombot_eba_plugin_probe.jsonl`
-- Bot UUID: `9f5d4125-7b6d-4c98-8ca2-111111111111`
-- Adapter: `wecombot-omni`
-- Client: real WeCom desktop client, private `LangBot` BOT chat
-- Mode: WebSocket long connection (`enable-webhook=false`)
+- JSONL：`data/temp/wecombot_eba_plugin_probe.jsonl`
+- Bot UUID：`9f5d4125-7b6d-4c98-8ca2-111111111111`
+- 适配器：`wecombot-omni`
+- 客户端：真实企业微信桌面客户端，私聊 `LangBot` BOT
+- 模式：WebSocket 长连接（`enable-webhook=false`）
 
-Observed and verified:
+观测并验证：
 
-- A real user-side message reached the plugin as `MessageReceived` with `adapter_name=wecombot-omni`, common sender/chat fields, and `Source + Plain`.
-- SDK API calls succeeded through the standalone runtime: `get_langbot_version`, `get_bots`, `get_bot_info`, `send_message`, plugin/workspace storage, manifest/list APIs, and safe cached common platform APIs.
-- Outbound component sweep was visible in the WeCom client and returned `errcode=0`: plain/mention/face fallback, base64 image marker, quote fallback, file marker, and flattened forward fallback.
-- Declared WeComBot platform APIs succeeded through `plugin.call_platform_api`: `is_websocket_mode`, `get_stream_session_status`, and `send_markdown`.
-- The `send_markdown` platform API produced visible bot output in the WeCom client.
+- 真实用户侧消息作为 `MessageReceived` 到达插件，包含 `adapter_name=wecombot-omni`、
+  通用发送者/聊天字段以及 `Source + Plain`。
+- SDK API 经独立 Runtime 调用成功：`get_langbot_version`、`get_bots`、`get_bot_info`、`send_message`、
+  插件/Workspace 存储、Manifest/列表 API 以及安全的缓存通用平台 API。
+- 出站组件遍历在企业微信客户端可见，返回 `errcode=0`：
+  纯文本/提及/表情回退、base64 图片标记、引用回退、文件标记及扁平化转发回退。
+- 声明的 WeComBot 平台 API 通过 `plugin.call_platform_api` 调用成功：
+  `is_websocket_mode`、`get_stream_session_status` 和 `send_markdown`。
+- `send_markdown` 平台 API 在企业微信客户端产生可见机器人输出。
 
-Not completed:
+未完成：
 
-- Clicking the visible WeCom AI feedback button did not produce a `FeedbackReceived` JSONL entry in this run, so `feedback.received` remains unverified at plugin E2E level.
-- Group chat inbound and group cache/member coverage still need a real group-side trigger.
-- Real inbound image/file/voice from the WeCom client was not exercised.
+- 点击可见的企业微信 AI 反馈按钮在此次运行中未产生 `FeedbackReceived` JSONL 条目，
+  因此 `feedback.received` 在插件端到端层面仍未验证。
+- 群聊入站及群组缓存/成员覆盖仍需真实群侧触发。
+- 未覆盖企业微信客户端真实入站图片/文件/语音。
 
-## Current Acceptance
+## 当前验收
 
-Current status is **partial EBA acceptance**.
+当前状态为 **EBA 部分验收**。
 
-Blocked or limited items:
+阻塞或受限项：
 
-- `feedback.received` is implemented and unit-covered, but real plugin E2E feedback evidence was not observed from the desktop client click.
-- Outbound image/voice/file are flattened as textual markers because the WeComBot SDK reply/proactive path used here is markdown/text oriented.
-- Group member APIs are cache-backed and only know members observed in received messages.
-- Destructive or moderation APIs are not declared because the current WeComBot protocol surface does not provide safe common equivalents.
+- `feedback.received` 已实现并由单元测试覆盖，但未从桌面客户端点击观测到真实插件端到端反馈证据。
+- 此处使用的 WeComBot SDK 回复/主动发送路径面向 Markdown/文本，
+  因此出站图片/语音/文件扁平化为文本标记。
+- 群成员 API 由缓存支持，只知晓在收到消息中观测到的成员。
+- 未声明破坏性或管理 API，因为当前 WeComBot 协议接口不提供安全的通用对应操作。
 
-## Chat activity progress
+## 聊天活动进度
 
-`reply_progress` delegates to `reply_message_chunk` with `is_final=False`, preserving the pending stream for subsequent tool, retrieval and answer output. The bot message policy supplies the quote option. Coverage: `tests/unit_tests/test_pipeline_activity.py` exercises this adapter boundary with a mocked chunk sender. Real WeCom UI and standalone Runtime activity-notice acceptance remain unverified for this change.
+`reply_progress` 委托给 `reply_message_chunk`，参数为 `is_final=False`，
+保留待处理流以用于后续工具、检索及答案输出。
+机器人消息策略提供引用选项。覆盖：`tests/unit_tests/test_pipeline_activity.py`
+使用模拟分块发送器测试此适配器边界。
+此变更的真实企业微信界面及独立 Runtime 活动通知验收仍未验证。
 
+## 活动隔离（2026-12-03）
 
-## Activity isolation (2026-12-03)
+已有进度钩子在 WebSocket 和 Webhook 模式下得到验证。
+进度不会终结流或调用最终回复路径。记录的 WebSocket 帧显示由最终答案替换。
 
-The existing progress hook is verified in WebSocket and webhook modes. Progress does not finish the stream or call the final reply path. Recorded WebSocket frames show replacement by the final answer.
-
-Evidence: Linux unit/transport tests in `tests/unit_tests/platform/test_remaining_activity_delivery.py`, including MessagePolicyRuntime delivery. No real platform UI messages were sent for this change; standalone Plugin Runtime acceptance remains unverified.
+证据：`tests/unit_tests/platform/test_remaining_activity_delivery.py` 中的 Linux 单元/传输测试，
+包括 MessagePolicyRuntime 投递。此变更未发送真实平台界面消息；
+独立 Plugin Runtime 验收仍未验证。

@@ -364,7 +364,7 @@ class BotService:
         event_bindings: list[dict[str, typing.Any]] | None = None,
     ) -> dict[str, typing.Any]:
         """Diagnose Bot event routing without dispatching to Agent, Pipeline, or platform actions."""
-        from ....platform.botmgr import RuntimeBot
+        from ....platform.event_routing import EventRoutePolicy
 
         event_type = str(event_type or '').strip()
         if not event_type:
@@ -392,7 +392,7 @@ class BotService:
                 self._normalize_dry_run_bindings(event_bindings)
                 if event_bindings is not None
                 else self._index_event_bindings(
-                    RuntimeBot._get_event_bindings_from_value(bot.get('event_bindings') or [])
+                    EventRoutePolicy._get_event_bindings_from_value(bot.get('event_bindings') or [])
                 )
             )
         except ValueError as exc:
@@ -410,7 +410,7 @@ class BotService:
                 ],
             )
 
-        selected_binding, diagnostic_steps = RuntimeBot._evaluate_eba_event_bindings(
+        selected_binding, diagnostic_steps = EventRoutePolicy._evaluate_eba_event_bindings(
             bindings,
             event,
             event_type,
@@ -500,7 +500,7 @@ class BotService:
             )
 
         if target_type == 'pipeline':
-            if not RuntimeBot._is_message_event_type(event_type):
+            if not EventRoutePolicy._is_message_event_type(event_type):
                 return self._diagnostic_result(
                     matched=False,
                     binding=selected_binding,
@@ -589,7 +589,9 @@ class BotService:
                         }
                     ],
                 )
-            if not RuntimeBot._agent_supports_event_type(getattr(agent, 'supported_event_patterns', None), event_type):
+            if not EventRoutePolicy._agent_supports_event_type(
+                getattr(agent, 'supported_event_patterns', None), event_type
+            ):
                 return self._diagnostic_result(
                     matched=False,
                     binding=selected_binding,
@@ -706,10 +708,10 @@ class BotService:
         explicit ``null`` removes it.
 
         Filters may only name fields the route's events have
-        (``RuntimeBot.route_filter_fields``); a stored route whose filters are
+        (``EventRoutePolicy.route_filter_fields``); a stored route whose filters are
         unchanged is accepted as is.
         """
-        from ....platform.botmgr import RuntimeBot
+        from ....platform.event_routing import EventRoutePolicy
 
         if not bindings:
             return []
@@ -804,13 +806,13 @@ class BotService:
 
             binding_id = raw_binding.get('id') or str(uuid.uuid4())
             filters = raw_binding.get('filters') or []
-            unknown = RuntimeBot.unknown_filter_fields({'event_pattern': event_pattern, 'filters': filters})
+            unknown = EventRoutePolicy.unknown_filter_fields({'event_pattern': event_pattern, 'filters': filters})
             # A stored route saved before filter fields were checked stays
             # writable while its filters are unchanged.
             if unknown and current_filters.get(str(binding_id)) != filters:
                 raise ValueError(
                     f'event_bindings[{index}].filters: '
-                    + RuntimeBot.describe_unknown_filter_fields(unknown, event_pattern)
+                    + EventRoutePolicy.describe_unknown_filter_fields(unknown, event_pattern)
                 )
             item = {
                 'id': binding_id,
@@ -1140,14 +1142,14 @@ class BotService:
         Deleting a bound target used to leave the binding dangling, so every
         matching inbound event was routed to a missing target and dropped.
         """
-        from ....platform.botmgr import RuntimeBot
+        from ....platform.event_routing import EventRoutePolicy
 
         processor_uuid = str(processor_uuid or '').strip()
         if not processor_uuid:
             return
         bot_names: list[str] = []
         for bot in await self.get_bots(context):
-            bindings = RuntimeBot._get_event_bindings_from_value(bot.get('event_bindings') or [])
+            bindings = EventRoutePolicy._get_event_bindings_from_value(bot.get('event_bindings') or [])
             subscriptions = bot.get('plugin_processors') or []
             if any(str(binding.get('target_uuid') or '').strip() == processor_uuid for binding in bindings) or any(
                 isinstance(subscription, dict) and subscription.get('processor_uuid') == processor_uuid
@@ -1327,15 +1329,9 @@ class BotService:
                 raise ValueError(f'bot_data.{field} is required and must be a non-empty string')
         if not isinstance(bot_data.get('adapter_config'), dict):
             raise ValueError('bot_data.adapter_config is required and must be an object')
-        # Check limitation
-        from .workspace_limits import workspace_limits
+        from .workspace_limits import resource_admission, precheck_resource
 
-        limitation = await workspace_limits(self.ap, workspace_uuid)
-        max_bots = limitation.get('max_bots', -1)
-        if max_bots >= 0:
-            existing_bots = await self.get_bots(context)
-            if len(existing_bots) >= max_bots:
-                raise ValueError(f'Maximum number of bots ({max_bots}) reached')
+        await precheck_resource(self.ap, workspace_uuid, 'bots')
 
         bot_data = await self._prepare_bot_data(context, bot_data, include_uuid=True)
         await require_workspace_platform(self.ap, workspace_uuid, bot_data['adapter'])
@@ -1355,7 +1351,8 @@ class BotService:
         # must not get a 500 from the database constraint.
         bot_data.setdefault('description', '')
 
-        await self.ap.persistence_mgr.execute_async(sqlalchemy.insert(persistence_bot.Bot).values(bot_data))
+        async with await resource_admission(self.ap, workspace_uuid, 'bots'):
+            await self.ap.persistence_mgr.execute_async(sqlalchemy.insert(persistence_bot.Bot).values(bot_data))
 
         bot = await self.get_bot(context, bot_data['uuid'], include_secret=True)
         if bot is None:
@@ -1614,7 +1611,7 @@ class BotService:
 
     async def list_event_route_statuses(self, context: TenantContext, bot_uuid: str) -> dict[str, typing.Any]:
         """Return recent runtime status for Bot event routes from in-memory Bot logs."""
-        from ....platform.botmgr import RuntimeBot
+        from ....platform.event_routing import EventRoutePolicy
 
         bot = await self.get_bot(context, bot_uuid, include_secret=False)
         if bot is None:
@@ -1639,7 +1636,7 @@ class BotService:
         raw_bindings = getattr(runtime_entity, 'event_bindings', None) if runtime_entity is not None else None
         if raw_bindings is None:
             raw_bindings = bot.get('event_bindings') or []
-        bindings = RuntimeBot._get_event_bindings_from_value(raw_bindings)
+        bindings = EventRoutePolicy._get_event_bindings_from_value(raw_bindings)
         routes: list[dict[str, typing.Any]] = []
         current_binding_ids: set[str] = set()
         for index, binding in enumerate(bindings):
@@ -1691,13 +1688,13 @@ class BotService:
         filters do not already select group messages by is_at_bot. Returns the
         proposed binding changes plus a per-processor summary. Does not persist.
         """
-        from ....platform.botmgr import RuntimeBot
+        from ....platform.event_routing import EventRoutePolicy
 
         bot = await self.get_bot(context, bot_uuid, include_secret=False)
         if bot is None:
             raise WorkspaceNotFoundError('Bot not found')
 
-        bindings = RuntimeBot._get_event_bindings_from_value(bot.get('event_bindings') or [])
+        bindings = EventRoutePolicy._get_event_bindings_from_value(bot.get('event_bindings') or [])
 
         # The at-bot rule is part of the message policy in effect for each route.
         bot_policy = bot.get('message_policy')
@@ -1806,7 +1803,7 @@ class BotService:
         the at-bot rule off in those routes' policy so it is not checked twice.
         Existing prefix/regexp/random rules remain untouched. Idempotent.
         """
-        from ....platform.botmgr import RuntimeBot
+        from ....platform.event_routing import EventRoutePolicy
 
         preview = await self.preview_group_filter_migration(context, bot_uuid)
         if not preview['needs_migration']:
@@ -1816,7 +1813,7 @@ class BotService:
         if bot is None:
             raise WorkspaceNotFoundError('Bot not found')
 
-        bindings = RuntimeBot._get_event_bindings_from_value(bot.get('event_bindings') or [])
+        bindings = EventRoutePolicy._get_event_bindings_from_value(bot.get('event_bindings') or [])
         bindings_by_id = {b.get('id'): b for b in bindings if b.get('id')}
         updated_pipelines: set[str] = set()
         for item in preview['bindings_to_update']:

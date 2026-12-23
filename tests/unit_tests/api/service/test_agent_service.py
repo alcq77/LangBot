@@ -1119,7 +1119,10 @@ async def test_agent_trace_authorizes_history_across_runner_changes(monkeypatch,
     monkeypatch.setattr('langbot.pkg.agent.runner.run_ledger_store.RunLedgerStore', Mock(return_value=store))
     if allowed:
         await service.get_processor_run_events(WORKSPACE_UUID, 'one', 'run', after_sequence=100)
-        store.page_run_events.assert_awaited_once_with(run_id='run', after_sequence=100, limit=100)
+        store.get_run.assert_awaited_once_with('run', workspace_uuid=WORKSPACE_UUID)
+        store.page_run_events.assert_awaited_once_with(
+            run_id='run', workspace_uuid=WORKSPACE_UUID, after_sequence=100, limit=100
+        )
     else:
         with pytest.raises(ValueError, match='Processor run not found'):
             await service.get_processor_run_events(WORKSPACE_UUID, 'one', 'run')

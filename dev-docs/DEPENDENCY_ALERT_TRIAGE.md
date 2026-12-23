@@ -1,99 +1,71 @@
-# Dependency alert triage procedure
+# 依赖告警分诊流程
 
-How to work the Dependabot queue without reporting counts as exploitable
-vulnerabilities, and how to close an alert with evidence instead of hope. The
-public tracking issue is `langbot-app/LangBot` #2745; this note is the method it
-asks maintainers to follow.
+如何处理 Dependabot 告警队列而不把告警数量当作可利用漏洞数量，以及如何依据证据而非期待关闭告警。
+公开跟踪 Issue 为 `langbot-app/LangBot` #2745；本说明记录其要求维护者遵循的方法。
 
-## The alert count is not a vulnerability count
+## 告警数量不是漏洞数量
 
-A Dependabot alert says a resolved package version falls inside an advisory's
-range. It says nothing about whether a reachable code path in LangBot triggers
-the bug. Do the reachability step before writing either a fix or a "not
-affected" verdict, and record which one you did.
+Dependabot 告警表示解析得到的软件包版本属于安全公告所列区间。
+它并不说明 LangBot 中可达的代码路径是否触发缺陷。实施修复或给出“不受影响”的判定前先进行可达性分析，并记录采用了何种分析。
 
-An alert is closed one of three ways, all with a written reason:
+告警以三种方式之一关闭，均须提供书面理由：
 
-| Verdict | Requires |
+| 判定 | 要求 |
 | --- | --- |
-| Fixed | Lock, product floors and every shipped artifact are at or above the patched version, and the normal plus rejection paths still pass |
-| Not reachable | The entrypoint, the configuration needed, and the code path that bypasses the vulnerable function |
-| Accepted | No patched version exists yet; the exposure window and compensating control are written down |
+| 已修复 | 锁文件、产品最低版本及所有交付制品均达到或超过修补版本，且正常和拒绝路径仍通过 |
+| 不可达 | 记录入口、所需配置以及绕过漏洞函数的代码路径 |
+| 接受 | 尚无修补版本可用；记录暴露窗口及补偿性控制 |
 
-"Upgraded the lock" alone is not a fix. Alerts are also grouped by *where* the
-package is resolved: a stale `plugins/*/uv.lock` is a distinct finding from
-`uv.lock` even when the advisory is the same, because the plugin ships its own
-resolve.
+仅仅“升级锁文件”并非修复。告警也按软件包解析的*位置*分组：即使公告相同，过期的 `plugins/*/uv.lock` 也是不同于 `uv.lock` 的发现，因为插件交付自己的解析结果。
 
-## Fix the floor, not only the resolve
+## 修正版本下限，而非仅修正解析结果
 
-Raising a version only inside a lock makes the next `uv lock` reintroduce the
-advisory. Any dependency that survives a re-resolve needs its constraint raised
-in the owning `pyproject.toml` too. Transitive packages are the common case: the
-alert names the transitive package, the cap comes from a direct one.
+只提高锁文件中的版本会使下一次 `uv lock` 重新引入该公告。
+重新解析后仍存在的任何依赖，也须提高其所属 `pyproject.toml` 中的版本约束。
+传递依赖是常见情况：告警指向传递包，而上限来自直接依赖包。
 
-Resolve caps rather than fighting them. `litellm` pinned
-`filelock>=3.16.1,<4.0`, so `filelock` advisories could not be cleared until
-`litellm` moved to a release with `filelock<5`.
+应解决版本上限，而非强行突破。`litellm` 固定了
+`filelock>=3.16.1,<4.0`，因此 `filelock` 告警必须等到
+`litellm` 移至采用 `filelock<5` 的发行版本后才能清除。
 
-A floor also has to fit the current major. `pypdf` carries
-`>=6.21.4,<7` rather than a bare `>=6.21.4`, because nothing in `src/` or
-`plugins/` imports it: a bare `uv lock --upgrade` would jump to 7.0 and no test
-would notice. Drop the cap in the PR that adds a real importer and validates it.
+版本下限也必须适配当前主版本。`pypdf` 采用
+`>=6.21.4,<7` 而非单独的 `>=6.21.4`，因为 `src/` 或
+`plugins/` 没有任何代码导入它：直接执行 `uv lock --upgrade` 会跳至 7.0，却没有测试察觉。应在添加真实导入方并验证它的 PR 中移除上限。
 
-## Accepting an alert, worked through
+## 接受告警的完整示例
 
-`chromadb` 1.5.9 has two open criticals from the same root and no patched
-version published, so neither "fixed" nor "not reachable" applies. What the
-acceptance has to record, concretely:
+`chromadb` 1.5.9 有两项同根因的未关闭严重级别告警，尚未发布修补版本，因此“已修复”和“不可达”均不适用。接受告警时必须具体记录：
 
-- **What is reachable.** Both are in the *server* path: pre-auth code injection
-  in the collection API, and SimpleRBAC not checking the tenant/database on a
-  permission. Core uses the embedded `PersistentClient`
-  (`src/langbot/pkg/vector/vdbs/chroma.py`), so no collection HTTP surface is
-  exposed by a stock install.
-- **The exposure window.** Anyone running chromadb as a standalone service
-  beside LangBot is exposed today; embedded users are not.
-- **The compensating control.** Embedded-only stays the documented shape, and a
-  standalone deployment note points the operator at the chromadb release that
-  fixes it once one exists.
-- **The recheck.** These stay open with the `dependencies` label; they are not
-  closed by the lock bump, because there is nothing to bump to.
+- **哪些路径可达。** 两项均位于*服务端*路径：collection API 的认证前代码注入，以及 SimpleRBAC 权限检查未检查租户/数据库。Core 使用嵌入式 `PersistentClient`
+  （`src/langbot/pkg/vector/vdbs/chroma.py`），因此默认安装不暴露 collection HTTP 接口。
+- **暴露窗口。** 当前在 LangBot 旁独立部署 chromadb 服务的用户存在暴露风险；嵌入式用户则没有。
+- **补偿性控制。** 文档仍规定仅使用嵌入式形态，独立部署说明在修复版本存在后引导运营人员使用修复该问题的 chromadb 版本。
+- **复查。** 这些告警保持打开状态，标记 `dependencies`；不会因提升锁文件版本关闭，因为不存在可提升至的版本。
 
-"Accepted" with just the word in a PR body is what this section exists to
-replace.
+本章节旨在替代仅在 PR 正文写下“接受”二字的做法。
 
-## Evidence to collect
+## 需收集的证据
 
-1. The current resolved version and the advisory's vulnerable range, from the
-   alert — not from the issue text.
-2. Whether LangBot is on the affected side of the API. `webauthn` pulls
-   `pyasn1`, so its quadratic-time DER decoding is on the auth path;
-   `pypdf` had no importer in `src/` or `plugins/`, which is different evidence.
-3. A measurement or a passing test on both the accept and reject path. Quote the
-   number; "looks fine" is not evidence.
-4. A re-query of the resolved versions in `uv.lock`, `plugins/Runner/uv.lock`,
-   `plugins/Runner/LocalAgent/uv.lock` and the frontend locks after the change.
+1. 从告警而非 Issue 文本获取当前解析版本及公告漏洞范围。
+2. LangBot 是否处于受影响 API 一侧。`webauthn` 引入 `pyasn1`，所以其平方时间复杂度 DER 解码位于认证路径；`pypdf` 在 `src/` 或 `plugins/` 中没有导入方，这是不同类型的证据。
+3. 接受及拒绝路径均有测量值或通过的测试。引用数值；“看起来正常”不是证据。
+4. 变更后再次查询 `uv.lock`、`plugins/Runner/uv.lock`、
+   `plugins/Runner/LocalAgent/uv.lock` 及前端锁文件中的解析版本。
 
-## Frontend locks
+## 前端锁文件
 
-`web/package-lock.json`, `web/pnpm-lock.yaml` and `docs/package-lock.json`
-resolve separately. Classify each hit by whether it runs in browser code, in a
-Node-side adapter, or only in the dev server, and fix the lockfile that actually
-ships. Do not describe a dev-server-only advisory as a browser vulnerability.
+`web/package-lock.json`、`web/pnpm-lock.yaml` 与 `docs/package-lock.json` 各自执行解析。按受影响代码运行于浏览器、Node 侧适配器或仅开发服务器分类每一项命中，并修复实际交付的锁文件。不要将仅影响开发服务器的公告描述为浏览器漏洞。
 
-## Baseline drift
+## 基线漂移
 
-`uv.lock` and the plugin locks drift apart because plugins resolve on their own.
-A run that updates one and not the others leaves advisory counts unchanged in
-GitHub while looking green locally. Re-query all of them, which is what the
-completion evidence in #2745 asks for.
+`uv.lock` 与插件锁文件会发生偏离，因为插件独立解析依赖。
+只更新其中一项、不更新其他项的运行，可能本地显示通过而 GitHub 告警数量不变。
+重新查询所有锁文件，这正是 #2745 要求的完成证据。
 
-## Review checklist
+## 审核清单
 
-- [ ] Verdict recorded per alert, from the three above
-- [ ] Floor raised in the owning `pyproject.toml`, not only in a lock
-- [ ] Every resolved artifact re-queried after the change
-- [ ] Accept path and rejection path both exercised
-- [ ] Unpublished advisories coordinated in Security Advisories, with only the
-      cleared conclusion posted publicly
+- [ ] 每条告警记录以上三种判定之一
+- [ ] 在所属 `pyproject.toml` 中提高下限，而不仅是锁文件
+- [ ] 变更后重新查询每个已解析制品
+- [ ] 接受与拒绝路径均已覆盖
+- [ ] 未公开公告通过 Security Advisories 协调，仅公开已获准发布的结论

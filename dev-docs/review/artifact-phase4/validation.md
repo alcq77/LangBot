@@ -1,35 +1,29 @@
-# Candidate validation record
+# 候选版本验证记录
 
-Production/test candidate: `ae58f17e8a1b215df481d4a84d0ef97b7178b356`.
-This evidence-only follow-up changes no production code or tests.
-Baseline: `83b6b0607b426db3a35f8dbe22e556dfe96d0938`.
-Environment: Linux, Python 3.12.14, root editable in-tree SDK 0.7.25.
+生产/测试候选版本：`ae58f17e8a1b215df481d4a84d0ef97b7178b356`。
+本次仅补充证据，不修改生产代码或测试。
+基线：`83b6b0607b426db3a35f8dbe22e556dfe96d0938`。
+环境：Linux、Python 3.12.14、根目录可编辑安装的仓库内 SDK 0.7.25。
 
-| Run | Result | Evidence |
+| 运行 | 结果 | 证据 |
 | --- | --- | --- |
-| Changed-boundary unit/integration/migration and existing Artifact/Runner regression | 259 passed, 133 skipped, 0 failed; 97.72s | [console](evidence/candidate-regression.log), [JUnit](evidence/candidate-regression.xml) |
-| Required `sdk_core` | 40 passed; 13 unrelated cases deselected by suite selector | [console](evidence/candidate-sdk-core.log), [JUnit](evidence/candidate-sdk-core.xml) |
-| Two-Core / installed Runtime process acceptance | 3 skipped, not verified | [console](evidence/candidate-process.log), [JUnit](evidence/candidate-process.xml) |
-| Clean-candidate SQLite repeat smoke | 60-second target, 7 rounds / 21 cases passed, 0 skipped/failed | [manifest](evidence/rounds.ndjson), round logs/XML in [evidence](evidence/) |
-| LocalAgent `tests/test_agent_core.py`, isolated released SDK 0.7.23 | 36 passed | [console](evidence/localagent-released.log), [JUnit](evidence/localagent-released.xml) |
-| Same LocalAgent suite, candidate SDK 0.7.25 | 36 passed | [console](evidence/localagent-candidate.log), [JUnit](evidence/localagent-candidate.xml) |
-| Ruff check/format; generated Workspace proxy check | Passed | [lint](evidence/ruff-check.log), [format](evidence/ruff-format.log), [proxy](evidence/proxy-check.log) |
+| 变更边界单元/集成/迁移及现有 Artifact/Runner 回归 | 259 项通过、133 项跳过、0 项失败；97.72 秒 | [控制台](evidence/candidate-regression.log)、[JUnit](evidence/candidate-regression.xml) |
+| 必需的 `sdk_core` | 40 项通过；13 个不相关用例由测试集选择器排除 | [控制台](evidence/candidate-sdk-core.log)、[JUnit](evidence/candidate-sdk-core.xml) |
+| 双 Core / 已安装 Runtime 进程验收 | 3 项跳过，未验证 | [控制台](evidence/candidate-process.log)、[JUnit](evidence/candidate-process.xml) |
+| 干净候选版本 SQLite 重复冒烟 | 60 秒目标，7 轮 / 21 个用例通过，0 项跳过或失败 | [清单](evidence/rounds.ndjson)，每轮日志/XML 位于 [证据目录](evidence/) |
+| LocalAgent `tests/test_agent_core.py`，隔离的已发布 SDK 0.7.23 | 36 项通过 | [控制台](evidence/localagent-released.log)、[JUnit](evidence/localagent-released.xml) |
+| 相同 LocalAgent 测试集，候选 SDK 0.7.25 | 36 项通过 | [控制台](evidence/localagent-candidate.log)、[JUnit](evidence/localagent-candidate.xml) |
+| Ruff 检查/格式；生成的 Workspace 代理检查 | 通过 | [lint](evidence/ruff-check.log)、[格式](evidence/ruff-format.log)、[代理](evidence/proxy-check.log) |
 
-LocalAgent checks preceded the source commit; plugin/SDK code did not change
-after those checks. The 259-case pass count does not include 133 skipped cases.
-Those unavailable PostgreSQL/MinIO and migration backend cases remain unverified.
-The 60-second test repetition is not a one-hour or long-lived Core memory/GC soak.
-Raw console/JUnit/NDJSON files are sanitized: only private workspace paths and
-hostnames were replaced, with no credentials/config/env/database files included.
-Initial failing harness results are retained (permission exception class and MCP
-structured-return unpacking), with corrected runs and unchanged denial/content
-predicates. Independent review also found and fixed filesystem text fallback,
-active-run expiry/GC protection, and cross-host MIME lookup assumptions.
+LocalAgent 检查先于源码提交；检查后插件/SDK 代码未变化。
+259 个通过用例不含 133 个跳过用例。那些不可用的 PostgreSQL/MinIO 及迁移后端用例仍未验证。
+60 秒重复测试不等于一小时或长期运行 Core 内存/GC 浸泡测试。
+原始控制台/JUnit/NDJSON 文件已脱敏：仅替换私有工作区路径和主机名，未包含凭据/配置/环境变量/数据库文件。
+初始失败的测试工具结果仍予保留（权限异常类及 MCP 结构化返回值解包），同时保留修正后的运行，拒绝/内容谓词未改变。独立审核还发现并修复了文件系统文本兜底、活跃运行过期/GC 保护及跨主机 MIME 查询假设问题。
 
-## Reproduction
+## 复现
 
-The main regression includes the following selected unit paths plus all changed
-Skill Artifact tests and existing Artifact integration suites:
+主要回归包括以下选定单元测试路径，加上所有变更的 Skill Artifact 测试及现有 Artifact 集成测试集：
 
 ```sh
 uv run --no-sync pytest \
@@ -50,14 +44,11 @@ uv run --no-sync pytest tests/integration/plugin --required-suite sdk_core -q
 uv run --no-sync pytest tests/e2e/test_skill_persistence_replicas.py tests/e2e/test_skill_network_runtime.py -q
 ```
 
-The actual repeat commands are recorded per round in the manifest. Workspace
-path placeholders in sanitized commands refer to the fresh checkout's interpreter.
+实际重复执行命令按轮次记录在清单中。脱敏命令中的工作区路径占位符指全新检出版本的解释器。
 
-## Remaining acceptance / support limits
+## 剩余验收 / 支持限制
 
-See the [handoff matrix](README.md). Missing: PostgreSQL/restricted-role RLS,
-MinIO, real two-Core/Runtime execution, authorized actual-model image/PDF
-understanding, full long-lived load/fault/restart soak, documentation site build.
-New references require database-backed immutable Skill versions and support at
-most 1 MiB per resource. Legacy filesystem and no-run text reads stay compatible.
-Run tool limits remain 256 KiB/file and 1 MiB/run. No merge or SDK release is authorized.
+参见[交接矩阵](README.md)。尚缺：PostgreSQL/受限角色 RLS、MinIO、真实双 Core/Runtime 执行、获授权使用真实模型理解图片/PDF、完整长期负载/故障/重启浸泡测试、文档站点构建。
+新引用要求基于数据库的不可变 Skill 版本，支持每资源最多 1 MiB。
+旧版文件系统及无运行文本读取仍兼容。运行工具限制仍为 256 KiB/文件及 1 MiB/运行。
+未授权进行合并或 SDK 发布。

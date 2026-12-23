@@ -1,16 +1,20 @@
-# Playwright MCP Browser Path
+# Playwright MCP 浏览器控制方式
 
-Use this path when the agent needs browser automation but no Computer Use browser-control path is available.
+Agent 需要浏览器自动化，但没有可用的 Computer Use 浏览器控制方式时，使用此方式。
 
-## Known Paths
+<a id="known-paths"></a>
 
-- Persistent browser profile: `LANGBOT_BROWSER_PROFILE` from `skills/.env.local`
-- Chromium executable: `LANGBOT_CHROMIUM_EXECUTABLE` from `skills/.env.local`
-- Codex MCP config: `$CODEX_HOME/config.toml` or the config path used by the active agent.
+## 已知路径
 
-## MCP Config
+- 持久化浏览器配置文件：`skills/.env.local` 中的 `LANGBOT_BROWSER_PROFILE`
+- Chromium 可执行文件：`skills/.env.local` 中的 `LANGBOT_CHROMIUM_EXECUTABLE`
+- Codex MCP 配置：`$CODEX_HOME/config.toml` 或当前 Agent 使用的配置路径。
 
-Keep the profile path fixed so the agent can reuse authenticated state.
+<a id="mcp-config"></a>
+
+## MCP 配置
+
+固定浏览器配置文件路径，以便 Agent 复用已认证状态。
 
 ```toml
 [mcp_servers.playwright]
@@ -18,13 +22,17 @@ command = "npx"
 args = ["-y", "@playwright/mcp@latest", "--no-sandbox", "--executable-path", "<LANGBOT_CHROMIUM_EXECUTABLE>", "--proxy-server", "<LANGBOT_PROXY_SOCKS>", "--proxy-bypass", "localhost,127.0.0.1", "--user-data-dir", "<LANGBOT_BROWSER_PROFILE>"]
 ```
 
-After changing MCP config, restart Codex so the MCP server is relaunched with the new args.
+修改 MCP 配置后，重启 Codex，使 MCP 服务使用新参数重新启动。
 
-## Visible Login
+<a id="visible-login"></a>
 
-For OAuth login, Playwright MCP's headless browser is not enough. Launch a visible browser with the same profile and let the user complete login. Use `oauth-browser-profile.md`.
+## 可见浏览器登录
 
-## Common Failures
+对于 OAuth 登录，仅使用 Playwright MCP 的无头浏览器不够。使用相同配置文件启动可见浏览器，让用户完成登录。参照 `oauth-browser-profile.md`。
 
-- MCP still uses old args after editing config: restart Codex or kill old `playwright-mcp` processes and restart the session.
-- Browser is headless during OAuth: use the visible login command from `oauth-browser-profile.md`.
+<a id="common-failures"></a>
+
+## 常见故障
+
+- 修改配置后 MCP 仍使用旧参数：重启 Codex，或终止旧的 `playwright-mcp` 进程并重新启动会话。
+- OAuth 登录期间浏览器为无头模式：使用 `oauth-browser-profile.md` 中的可见浏览器登录命令。

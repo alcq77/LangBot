@@ -593,6 +593,14 @@ class TestPostgreSQLMigrationUpgrade:
         index = next(item for item in MonitoringMessage.__table__.indexes if item.name == index_name)
 
         async with postgres_engine.begin() as connection:
+            # Revision 0039 already had the tenancy kernel. Keep its parent
+            # key in this narrow history fixture so later tenant-owned
+            # relations can enforce their real foreign key rather than
+            # suppressing migrations or weakening their constraints.
+            await connection.execute(
+                text('CREATE TABLE workspaces (uuid VARCHAR(36) PRIMARY KEY, instance_uuid VARCHAR(255) NOT NULL)')
+            )
+            await connection.execute(text("INSERT INTO workspaces (uuid, instance_uuid) VALUES ('w', 'instance')"))
             await connection.execute(
                 text(
                     'CREATE TABLE monitoring_messages ('

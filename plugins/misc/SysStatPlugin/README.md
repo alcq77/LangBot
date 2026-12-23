@@ -1,28 +1,34 @@
 # SysStatPlugin
 
-A [LangBot](https://github.com/langbot-app/langbot) plugin for viewing system status including CPU, memory, and disk usage.
+用于查看 CPU、内存和磁盘使用情况等系统状态的 [LangBot](https://github.com/langbot-app/langbot) 插件。
 
-Inspired by [sysstatqcbot](https://github.com/Soulter/sysstatqcbot)
+灵感来自 [sysstatqcbot](https://github.com/Soulter/sysstatqcbot)。
 
-## Features
+<a id="features"></a>
 
-- View current process memory usage
-- View system memory information (total, used, free, usage percentage)
-- View CPU information (user time, system time, idle time, usage percentage)
-- View CPU core count and frequency
-- View disk usage information
+## 功能
 
-## Usage
+- 查看当前进程的内存占用
+- 查看系统内存信息（总量、已用、空闲、使用率）
+- 查看 CPU 信息（用户态时间、系统态时间、空闲时间、使用率）
+- 查看 CPU 核心数和频率
+- 查看磁盘使用信息
 
-Send one of the following commands to the bot:
+<a id="usage"></a>
+
+## 使用方法
+
+向机器人发送以下命令之一：
 
 ```
 !sysstat
 ```
 
-The bot will reply with the current system status information.
+机器人会回复当前系统状态信息。
 
-## Example Output
+<a id="example-output"></a>
+
+## 输出示例
 
 ```
 ====系统状态====

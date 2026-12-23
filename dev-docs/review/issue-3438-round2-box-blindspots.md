@@ -1,22 +1,40 @@
-# Issue #3438 Round 2A — Box lifecycle and Pipeline recovery
+# 问题 #3438 第 2A 轮 — Box 生命周期与流水线恢复
 
-## Raw execution left a Box session behind
+## 原始执行遗留 Box 会话
 
-A workspace handle can execute a command before calling `create_session()`. With the Docker backend selected, a handle named `raw` executed in `raw-backend-docker`. Its subsequent `cleanup()` requested deletion of `raw`, raised `BoxSessionNotFoundError`, and left the actual session, its directory, and its reservation alive. Both the successful-command and backend-exception cases reproduced this failure.
+工作区句柄可在调用 `create_session()` 之前执行命令。选用 Docker 后端时，
+名称为 `raw` 的句柄在 `raw-backend-docker` 中执行。
+随后 `cleanup()` 请求删除 `raw`，抛出 `BoxSessionNotFoundError`，
+导致实际会话、其目录及预留资源均未释放。命令成功和后端异常两个用例均复现此故障。
 
-Core now gives the handle the resolved session ID immediately before dispatching the execution RPC. Cleanup can therefore address the allocated session even when execution raises before returning a result. The regression exercises both outcomes with a one-slot Runtime and checks the reservation table and workspace directory after deletion.
+现在 Core 在分发执行 RPC 前立即向句柄提供解析后的会话 ID。
+因此，即使执行在返回结果前抛出异常，清理也能定位已分配的会话。
+回归在只有一个槽位的 Runtime 中测试这两种结果，并在删除后检查预留表和工作区目录。
 
-## Startup with an unknown outcome
+## 结果不确定的启动
 
-The strict xfail in `test_unconfirmed_start_can_release_workspace_immediately` records a different lifecycle decision. If backend startup raises after the Runtime has allocated a private directory, the missing receipt leaves the Runtime unable to establish whether a backend consumer still uses it. The Runtime retains the directory and reservation as a fence. Immediate reclamation would require evidence that the consumer has stopped. This case remains open.
+`test_unconfirmed_start_can_release_workspace_immediately` 中的严格 xfail 记录了不同的生命周期决策。
+如果 Runtime 已分配私有目录，随后后端启动抛出异常，缺少接收回执使 Runtime 无法确定后端使用者是否仍在使用该目录。
+Runtime 保留目录和预留资源作为隔离屏障。只有证明使用者已经停止，才能立即回收。该用例仍未解决。
 
-## Test boundaries
+## 测试边界
 
-- The state machine uses the in-tree Box Runtime, the existing in-process client and a file-backed test backend. It compares three workspaces against a model with two global slots and one slot per workspace. It checks repeated creation, file contents under shared inbox/outbox names, scoped session listings, deletion, and shutdown.
-- Event-gated tests cancel grant installation, interrupt backend startup, and overlap a competing allocation with execution or retirement. File tests check failed atomic replacement and cleanup after cancellation, a reported execution timeout, or an execution exception.
-- Pipeline tests exercise command detection and dispatch with overlapping prefixes, mixed message components, cached settings, and streamed command results. Recovery tests build the real Pipeline query and binding, check rejection before a child is created, and run a resumed delivery against the stored quoted-message target. They cover the 1,000-event inclusive limit and rejection beyond the count and byte limits.
-- Verification used Linux, Python 3.14.10, and the checkout's SDK 0.7.33 on base `1a35b31`. The sandbox blocks asyncio's socket-pair wakeup, so pytest used a temporary epoll polling limit for executor callbacks. Live Docker, nsjail, E2B, and HTTP-to-Runner delivery were outside this unit run.
+- 状态机使用仓库内 Box Runtime、现有进程内客户端和文件支持的测试后端。
+  将三个工作区与具有两个全局槽位、每工作区一个槽位的模型进行比较。
+  检查重复创建、共享 inbox/outbox 名称下的文件内容、作用域限定的会话列表、删除及关闭。
+- 基于事件的门控测试取消授权安装、中断后端启动，并使竞争分配与执行或退役重叠。
+  文件测试检查原子替换失败，以及取消、报告执行超时或执行异常后的清理。
+- 流水线测试在前缀重叠、混合消息组件、缓存设置及流式命令结果情况下验证命令检测与分发。
+  恢复测试构建真实流水线查询及绑定，在创建子项前检查拒绝行为，
+  并针对已保存的引用消息目标执行恢复投递。
+  覆盖包含边界的 1,000 事件限制，以及超过数量和字节限制时的拒绝。
+- 验证使用 Linux、Python 3.14.10 以及基线 `1a35b31` 检出目录的 SDK 0.7.33。
+  沙箱阻止 asyncio 的 socket-pair 唤醒，所以 pytest 使用临时 epoll 轮询限制执行器回调。
+  真实 Docker、nsjail、E2B 及 HTTP 到 Runner 投递不在本次单元运行范围内。
 
-The requested four-module pytest run finished with **39 passed, 1 xfailed, 98 warnings in 25.56s**. Ruff lint and format checks passed for both production modules and both test modules.
+所要求的四模块 pytest 运行结果为 **39 通过、1 xfail、98 条警告，耗时 25.56 秒**。
+两个生产模块及两个测试模块的 Ruff lint 和格式检查均通过。
 
-The expanded run including Box service, command, and recovery regressions finished with **2 failed, 180 passed, 1 xfailed, 122 warnings in 113.57s**. Both failures were parameterizations of `test_actual_localagent_and_sdk_do_not_replay_processed_followup`. They failed importing `pkg.agent_core.langbot` because this checkout lacks `plugins/Runner/LocalAgent`.
+包含 Box 服务、命令及恢复回归的扩大运行结果为 **2 失败、180 通过、1 xfail、122 条警告，耗时 113.57 秒**。
+两项失败均为 `test_actual_localagent_and_sdk_do_not_replay_processed_followup` 的参数化用例。
+因检出目录缺少 `plugins/Runner/LocalAgent`，导入 `pkg.agent_core.langbot` 失败。

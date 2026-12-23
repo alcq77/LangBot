@@ -4,6 +4,51 @@ name: langbot
 
 services:
 
+  # Single-node durable Kafka for OSS deployments. No host port is published.
+  # For HA deployments use a provisioned cluster with replicated topics.
+  langbot_kafka:
+    image: apache/kafka:4.1.2
+    restart: on-failure
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@langbot_kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://langbot_kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    volumes:
+      - langbot_kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
+      - langbot_network
+
+  langbot_kafka_topics:
+    image: apache/kafka:4.1.2
+    depends_on:
+      langbot_kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server langbot_kafka:9092 --create --if-not-exists --topic langbot.pipeline.v1 --partitions 16 --replication-factor 1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server langbot_kafka:9092 --create --if-not-exists --topic langbot.pipeline.v1.admission --partitions 16 --replication-factor 1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server langbot_kafka:9092 --create --if-not-exists --topic langbot.pipeline.dlq.v1 --partitions 4 --replication-factor 1
+    networks:
+      - langbot_network
+
   langbot_plugin_runtime:
     image: rockchin/langbot:latest
     container_name: langbot_plugin_runtime
@@ -108,6 +153,9 @@ services:
       - langbot_network
 
   langbot:
+    depends_on:
+      langbot_kafka_topics:
+        condition: service_completed_successfully
     image: rockchin/langbot:latest
     container_name: langbot
     volumes:
@@ -115,6 +163,8 @@ services:
     restart: on-failure
     environment:
       - TZ=Asia/Shanghai
+      - LANGBOT_PIPELINE_QUEUE_BACKEND=kafka
+      - LANGBOT_KAFKA_BOOTSTRAP_SERVERS=langbot_kafka:9092
       # Optional. Leave unset on both OSS services, or match plugin Runtime.
       # Without the renderer profile or all, Core treats rendering as unavailable.
       - RENDER__URL=http://langbot_renderer:8080
@@ -150,3 +200,6 @@ services:
 networks:
   langbot_network:
     driver: bridge
+
+volumes:
+  langbot_kafka_data:

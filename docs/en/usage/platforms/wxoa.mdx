@@ -1,137 +1,170 @@
 ---
-title: "WeChat Official Account"
-description: "Build a WeChat Official Account AI bot with LangBot. Connect LLMs to your WeChat public account."
+title: "微信公众号"
+description: "使用 LangBot 搭建微信公众号 AI 机器人，将大语言模型接入您的微信公众号。"
 icon: "/images/platforms/wechat.svg"
 ---
 
-Deploy WeChat Official Account bot to connect with LangBot.
+部署微信公众号机器人并接入 LangBot。
 
-## LangBot WeChat Official Account Integration Modes
+## LangBot 微信公众号接入模式 [#langbot-wechat-official-account-integration-modes]
 
-The current Official Account adapter supports three modes. Save the bot configuration after changing the mode. Existing bots keep their selected mode; the default remains `drop`. The legacy adapter does not offer `auto`.
+当前公众号适配器支持三种模式。更改模式后保存机器人配置。
+已有机器人保留选定模式；默认仍为 `drop`。旧版适配器不提供 `auto`。
 
-| Mode | How replies are delivered |
+| 模式 | 回复投递方式 |
 | --- | --- |
-| `auto` | Returns a loading message, processes the request in the background, then tries the customer service API. If restricted, queues the answer for retrieval with the next message. |
-| `passive` | Returns a loading message and queues the answer. The user sends another message to retrieve it. Does not call the customer service API. |
-| `drop` (default) | Replies within the current callback. Suitable for replies completed within 5 seconds. Does not use the customer service API or fall back to retrieval. |
+| `auto` | 返回加载消息，在后台处理请求，随后尝试客服 API。若受限，将答案排队供下一条消息获取。 |
+| `passive` | 返回加载消息并将答案排队。用户发送另一条消息获取答案。不调用客服 API。 |
+| `drop`（默认） | 在当前回调内回复。适合 5 秒内完成的回复。不使用客服 API 或回退到后续获取。 |
 
-### How auto works
+### auto 如何工作 [#how-auto-works]
 
-`auto` does not query the account's verification status in advance. When the processor sends its reply, LangBot calls the customer service API and uses the actual result:
+`auto` 不会提前查询账户认证状态。处理器发送回复时，LangBot 调用客服 API 并使用实际结果：
 
-- Success: the user receives the answer without sending another message.
-- Permission denied (`48001`), expired reply window (`45015`), exhausted quota (`45047`), or recipient not following the account (`43004`): the answer is queued for retrieval with the next message.
-- Other failures, including credentials, IP whitelist and network errors: an error is recorded instead of treating the failure as a permission restriction.
+- 成功：用户无需发送另一条消息即可收到答案。
+- 权限被拒绝（`48001`）、回复窗口过期（`45015`）、额度耗尽（`45047`）或接收者未关注账户（`43004`）：将答案排队，供下一条消息获取。
+- 其他失败，包括凭据、IP 白名单及网络错误：记录错误，而不是将失败视为权限限制。
 
-This decision is made for each reply. An initial loading message does not mean the answer has been generated; check processor execution logs if no answer arrives.
+每次回复均做此判断。初始加载消息不表示答案已生成；若无答案到达，请检查处理器执行日志。
 
-### Verification and reply windows
+### 认证及回复窗口 [#verification-and-reply-windows]
 
-Callbacks require a response within **5 seconds**, regardless of verification. `drop` uses this callback; WeChat retries do not provide a reliable 15-second generation window. See the [official passive reply documentation](https://developers.weixin.qq.com/doc/service/guide/product/message/Passive_user_reply_message.html).
+无论认证状态如何，回调都需要在 **5 秒内**响应。
+`drop` 使用此回调；微信重试无法提供可靠的 15 秒生成窗口。
+参见[官方被动回复文档](https://developers.weixin.qq.com/doc/service/guide/product/message/Passive_user_reply_message.html)。
 
-Customer service messages can be sent after the callback ends. WeChat currently requires enterprise verification for Official Accounts and Service Accounts to use this API. Identity verification alone does not grant this permission; actual account permissions and API responses determine availability.
+客服消息可在回调结束后发送。
+微信目前要求公众号及服务号通过企业认证，方可使用此 API。
+单独身份认证不授予此权限；实际账户权限及 API 响应决定可用性。
 
-| User action | Customer service message quota | Validity |
+| 用户操作 | 客服消息额度 | 有效期 |
 | --- | --- | --- |
-| Sends a message | 5 messages | 48 hours |
-| Clicks an eligible custom menu, follows the account, or scans a QR code | 3 messages | 1 minute |
+| 发送消息 | 5 条消息 | 48 小时 |
+| 点击符合条件的自定义菜单、关注账户或扫描二维码 | 3 条消息 | 1 分钟 |
 
-These are platform limits, not AI generation timeouts. Consult the [official customer service API documentation](https://developers.weixin.qq.com/doc/service/api/customer/message/api_sendcustommessage) for current rules.
+这些是平台限制，而非 AI 生成超时。
+当前规则请参见[官方客服 API 文档](https://developers.weixin.qq.com/doc/service/api/customer/message/api_sendcustommessage)。
 
-### Retrieving replies
+### 获取回复 [#retrieving-replies]
 
-In `passive`, or after `auto` falls back, the next message retrieves the previous answer and is **not also processed as a new question**. If the answer is still being generated, the loading message is returned again. Retrieve the answer before sending a new question.
+在 `passive` 模式，或 `auto` 回退后，下一条消息获取先前答案，**不会同时作为新问题处理**。
+若答案仍在生成，则再次返回加载消息。发送新问题前先获取答案。
 
-`LoadingMessage` applies to both `auto` and `passive`, not `drop`. For `auto`, use wording such as “Processing your request. If no answer arrives, send any message later to retrieve it.” If empty, LangBot acknowledges the callback without a visible loading message.
+`LoadingMessage` 适用于 `auto` 和 `passive`，而不适用于 `drop`。
+在 `auto` 模式使用类似「正在处理您的请求。如果没有收到答案，请稍后发送任意消息获取」的文案。
+留空时 LangBot 确认回调，但不显示加载消息。
 
-Queued replies are stored in memory and cleared when LangBot restarts or the bot configuration is reloaded. All modes remain subject to WeChat content and message-length limits.
+排队回复存储在内存中，LangBot 重启或重载机器人配置时清除。
+所有模式仍受微信内容和消息长度限制。
 
-Route incoming messages to a processor. Reply modes do not automatically send every Agent text output: approve the reply-to-current-conversation tool and instruct the Agent to use it. Plugin processors must call the reply API.
+将入站消息路由至处理器。回复模式不会自动发送每个 Agent 文本输出：
+批准回复当前会话的工具，并指示 Agent 使用它。插件处理器必须调用回复 API。
 
-## Create Bot
+## 创建机器人 [#create-bot]
 
-Enter the [WeChat Official Account Platform](https://mp.weixin.qq.com/), if you already have an official account, scan the QR code to log in and enter the console.
-If you haven't registered an official account before, click Register Now, select `Official Account`, fill in the information in sequence, and enter the console. The console looks like this:
-![Console Page](/images/zh/deploy/bots/wxoa/wxoa1.png)
+进入[微信公众平台](https://mp.weixin.qq.com/)，如果已有公众号，请扫码登录进入控制台。
+若此前未注册公众号，点击立即注册，选择 `Official Account`（公众号），按顺序填写资料并进入控制台。控制台如下：
+
+![控制台页面](/images/zh/deploy/bots/wxoa/wxoa1.png)
 
 
-## Set Callback Address
+## 设置回调地址 [#set-callback-address]
 
 <Tip>
-**WeChat Official Account requires a public domain and HTTPS.** If you don't have a server, [LangBot Cloud](https://space.langbot.app/cloud) includes built-in domain resolution — sign up and get started immediately.
+**微信公众号需要公网域名和 HTTPS。** 如果没有服务器，[LangBot Cloud](https://space.langbot.app/cloud) 自带域名解析，注册即可开始使用。
 </Tip>
 
-### Get Configuration Items 
+### 获取配置项 [#get-configuration-items]
 
-Click `Settings and Development`, `Development Interface Management`, and you'll see a page like this:
-![Set Development Items](/images/zh/deploy/bots/wxoa/wxoa2.png)
+点击 `Settings and Development`（设置与开发）、`Development Interface Management`（开发接口管理），即可看到如下页面：
 
-Record the `Developer ID (AppID)`, `Developer Password (AppSecret)`, and add the server where LangBot is deployed to the `IP Whitelist`.
+![设置开发项](/images/zh/deploy/bots/wxoa/wxoa2.png)
 
-### Set Up Reverse Proxy for LangBot
+记录 `Developer ID (AppID)`（开发者 ID）、`Developer Password (AppSecret)`（开发者密码），并将部署 LangBot 的服务器添加至 `IP Whitelist`（IP 白名单）。
 
-Since WeChat Official Accounts only support http (port 80) and https (port 443), please follow the documentation [Configure HTTP Reverse Proxy and SSL](/en/workshop/production/proxy-and-ssl) for configuration.
+### 为 LangBot 设置反向代理 [#set-up-reverse-proxy-for-langbot]
 
-### Save Callback Address
+由于微信公众号仅支持 http（80 端口）及 https（443 端口），
+请按照文档[配置 HTTP 反向代理和 SSL](/en/workshop/production/proxy-and-ssl)进行配置。
 
-Click Set Server Configuration, enter `Token`, `EncodingAESKey`, and change the message encryption/decryption method to `Safe Mode`.
+### 保存回调地址 [#save-callback-address]
 
-At this point, open the LangBot Webui page, create a new bot, and fill in the four configuration items obtained (AppID, AppSecret, token, EncodingAESKey)
+点击设置服务器配置，输入 `Token`、`EncodingAESKey`，将消息加解密方式改为 `Safe Mode`（安全模式）。
 
-![Set Development Items](/images/zh/deploy/bots/wxoa/connect_to_langbot.png)
+此时打开 LangBot WebUI 页面，创建新机器人，填写获取的四个配置项（AppID、AppSecret、token、EncodingAESKey）。
 
-Select `auto`, `passive`, or `drop` in `Mode` using the comparison above. The default is `drop`.
+![设置开发项](/images/zh/deploy/bots/wxoa/connect_to_langbot.png)
 
-The `LoadingMessage` option controls the loading message for `auto` and `passive`. Set `enable` to `true`.
+根据上方比较，在 `Mode` 中选择 `auto`、`passive` 或 `drop`。默认 `drop`。
 
-After filling in successfully, on the LangBot homepage, enable and select the corresponding bot, click to enter the configuration page, copy the Webhook callback address, return to the WeChat Official Account bot configuration page, and fill it into `URL`. For example, if the URL is filled as `https://your_domain_name/bots/xxxxx`, where `your_domain_name` is the domain name filled in Caddy. Click Save. If it can be saved successfully, it means the deployment is successful. If you see **System error, please try again later**, please recheck whether the above configuration content is filled in correctly.
+`LoadingMessage` 选项控制 `auto` 和 `passive` 的加载消息。将 `enable` 设为 `true`。
 
-### Custom menu shows "Custom menu not enabled" after enabling the callback
+填写成功后，在 LangBot 首页启用并选择对应机器人，点击进入配置页，复制 Webhook 回调地址，
+返回微信公众号机器人配置页，填入 `URL`。
+例如 URL 填写为 `https://your_domain_name/bots/xxxxx`，其中 `your_domain_name` 为 Caddy 中填写的域名。
+点击保存。能保存成功即部署成功。如果显示 **系统错误，请稍后重试**，请重新检查上述配置内容是否填写正确。
 
-Once the server configuration (message push) is enabled, the Official Account runs in developer mode. WeChat then disables the custom menu edited in the web console and shows "Because the developer modified the menu configuration through the API, the current menu configuration has expired and been disabled" on the Custom Menu page. This is a WeChat platform rule; LangBot does not modify or delete your menu on its own.
+### 启用回调后自定义菜单显示「自定义菜单未启用」 [#custom-menu-shows-custom-menu-not-enabled-after-enabling-the-callback]
 
-To keep using LangBot, publish the menu again from LangBot (see [Custom menu](#custom-menu) below). Disabling message push restores the web-edited menu, but LangBot will no longer receive messages from the account.
+启用服务器配置（消息推送）后，公众号运行在开发者模式。
+微信随后禁用网页控制台中编辑的自定义菜单，并在自定义菜单页提示
+「由于开发者通过 API 修改了菜单配置，当前菜单配置已失效并被禁用」。
+这是微信平台规则；LangBot 本身不会修改或删除您的菜单。
 
-## Custom menu
+若要继续使用 LangBot，请从 LangBot 再次发布菜单（参见下文[自定义菜单](#custom-menu)）。
+禁用消息推送会恢复网页编辑的菜单，但 LangBot 将不再接收该账户的消息。
 
-Bots using the new Official Account adapter have a **Custom Menu** tab on the bot detail page for editing and publishing the menu at the bottom of the Official Account chat:
+## 自定义菜单 [#custom-menu]
 
-1. Make sure the bot is enabled and the LangBot server's outbound IP is in the account's API IP whitelist (shown in the bot's **IP Whitelist** field).
-2. Open the **Custom Menu** tab on the bot detail page. If you had a menu in the WeChat web console, click **Import from WeChat** to read the disabled menu back as it was; the imported menu is saved to LangBot right away.
-3. Click a button in **Menu structure** and change its name and tap action under **Button settings**. Top-level menus and sub-buttons are added, reordered with the arrows, and deleted in **Menu structure**. Click buttons in the phone preview to see what users get.
-4. Click **Save and sync to WeChat**. The menu is saved to LangBot and then replaces the whole menu on the account; users usually see it after a few minutes or after re-entering the account. While the bot is disabled or a button is incomplete, the menu is only saved to LangBot.
+使用新版公众号适配器的机器人，在详情页具有**自定义菜单**标签，
+用于编辑及发布公众号聊天底部菜单：
 
-![Custom menu editor: phone preview, menu structure and button settings](/images/en/deploy/bots/wxoa/custom-menu-editor.png)
+1. 确保机器人已启用，且 LangBot 服务器出站 IP 位于账户 API IP 白名单中（显示在机器人的 **IP 白名单**字段）。
+2. 打开机器人详情页的**自定义菜单**标签。若此前在微信网页控制台有菜单，
+   点击**从微信导入**读取被禁用菜单的原状；导入的菜单立即保存至 LangBot。
+3. 在**菜单结构**中点击按钮，并在**按钮设置**下更改名称及点击动作。
+   在菜单结构中添加一级菜单及子按钮、用箭头调整顺序或删除。
+   点击手机预览中的按钮可查看用户得到的效果。
+4. 点击**保存并同步至微信**。菜单保存到 LangBot，随后替换账户的整个菜单；
+   用户通常在几分钟后或重新进入账户后看到。机器人禁用或按钮不完整时，菜单仅保存到 LangBot。
 
-Up to 3 top-level buttons, each with up to 5 sub-buttons. Top-level names are limited to 16 bytes and sub-button names to 60 bytes (a Chinese character is about 3 bytes). Tap actions:
+![自定义菜单编辑器：手机预览、菜单结构和按钮设置](/images/en/deploy/bots/wxoa/custom-menu-editor.png)
 
-| Action | Effect |
+最多 3 个一级按钮，每个最多 5 个子按钮。
+一级名称限制为 16 字节，子按钮名称限制为 60 字节（一个汉字约 3 字节）。点击动作：
+
+| 动作 | 效果 |
 | --- | --- |
-| Open web page | Goes to a URL. |
-| Open mini program | Opens a page of a linked mini program; older clients without mini program support open the fallback web page. |
-| Reply with fixed text | Replies with preset text right away, without calling the AI. |
-| Let the AI reply | Sends a preset message for the user; the current chat pipeline or Agent answers it. |
-| Trigger event (advanced) | Emits a `platform.specific` event (`officialaccount.CLICK`) whose `data.EventKey` is the button's event key. Add a binding in Event Routing filtered on `data.EventKey` to hand it to an Agent or plugin. |
+| 打开网页 | 跳转至 URL。 |
+| 打开小程序 | 打开关联小程序页面；不支持小程序的旧客户端打开回退网页。 |
+| 回复固定文本 | 立即回复预设文本，不调用 AI。 |
+| 让 AI 回复 | 代用户发送预设消息，由当前聊天 Pipeline 或 Agent 回答。 |
+| 触发事件（高级） | 发出 `platform.specific` 事件（`officialaccount.CLICK`），其 `data.EventKey` 为按钮事件键。在事件路由中添加基于 `data.EventKey` 过滤的绑定，将它交给 Agent 或插件。 |
 
-When you choose **Trigger event (advanced)**, the button settings show an Event Routing filter you can copy:
+选择**触发事件（高级）**后，按钮设置显示可复制的事件路由过滤器：
 
-![Event key and routing filter of a trigger-event button](/images/en/deploy/bots/wxoa/custom-menu-event.png)
+![触发事件按钮的事件键及路由过滤器](/images/en/deploy/bots/wxoa/custom-menu-event.png)
 
-News, image, voice and video material buttons from the WeChat web console cannot be imported through the API. They are marked as an unsupported type after import and must be changed to another action before the menu can be synced to WeChat.
+微信网页控制台的图文、图片、语音和视频素材按钮无法通过 API 导入。
+导入后标记为不支持的类型，必须更改为其他动作才能将菜单同步至微信。
 
-If syncing fails, the page shows the WeChat error code and an explanation. Common causes: the server outbound IP is not in the API IP whitelist (`40164`), the account has no custom menu API permission (`48001`, typical for unverified subscription accounts), or the mini program is not linked to the account (`85005`).
+同步失败时，页面显示微信错误码及说明。常见原因：
+服务器出站 IP 不在 API IP 白名单（`40164`）、账户无自定义菜单 API 权限（`48001`，常见于未认证订阅号），
+或小程序未关联该账户（`85005`）。
 
 <Note>
-Plugins and Agents can also manage the menu through `call_platform_api` with `menu.get`, `menu.import_console`, `menu.publish` and `menu.delete`. The legacy adapter has no menu editor; switch to the new adapter to use it.
+插件及 Agent 也可使用 `call_platform_api` 和 `menu.get`、`menu.import_console`、`menu.publish`、`menu.delete` 管理菜单。
+旧版适配器无菜单编辑器；切换至新版适配器后使用。
 </Note>
 
-## Activity notices
+## 活动通知 [#activity-notices]
 
-Chat activity notices follow the configured Official Account mode:
+聊天活动通知遵循配置的公众号模式：
 
-- `auto`: send progress directly through customer service messaging, without falling back to the answer queue. At most two notices are attempted per inbound message, at least five seconds apart. An unavailable or failed send stops further notices for that message; final replies retain their normal delivery and queue fallback.
-- `passive`: retain the existing loading message. Tool/search notices never enter the next-message answer queue.
-- `drop`: reserve the callback response for the answer. Activity notices do not replace the answer or write to the callback response cache.
+- `auto`：直接通过客服消息发送进度，不回退至答案队列。
+  每条入站消息最多尝试两次通知，间隔至少五秒。
+  发送不可用或失败即停止该消息的后续通知；最终回复保留正常投递和队列回退。
+- `passive`：保留已有加载消息。工具/搜索通知绝不进入下一条消息的答案队列。
+- `drop`：为答案保留回调响应。活动通知不会替换答案或写入回调响应缓存。
 
-Turning on activity notices does not grant customer service messaging permissions.
+开启活动通知不会授予客服消息权限。

@@ -1,61 +1,58 @@
 ---
-title: "Manual Deployment"
-description: "Manually deploy LangBot from source. Step-by-step setup for the open-source AI bot platform on Linux, Windows and macOS."
+title: "手动部署"
+description: "从源码手动部署 LangBot：在 Linux、Windows、macOS 上搭建开源 AI 机器人平台的详细步骤。"
 ---
 
-## Installing the Main Program
+## 安装主程序 [#installing-the-main-program]
 
-1. Go to the [Release](https://github.com/langbot-app/LangBot/releases) page to download the latest version of the zip package (recommended) `langbot-xxx-all.zip` (do not download Source Code as it does not include WebUI). Extract it and open a command line (terminal) in the extracted directory.
+1. 前往[Release](https://github.com/langbot-app/LangBot/releases)页面下载最新版本的压缩包（推荐）`langbot-xxx-all.zip`（请勿下载 Source Code，因为其中不包含 WebUI）。解压，在解压目录打开命令行（终端）
 
-![Download Release](/images/zh/deploy/langbot/manual/dl_release.png)
+![下载Release](/images/zh/deploy/langbot/manual/dl_release.png)
 
-2. Install dependencies
+2. 安装依赖
 
-We use [uv](https://docs.astral.sh/uv/) to manage dependencies.
+我们使用 [uv](https://docs.astral.sh/uv/) 管理依赖。
 
 ```bash
 pip install uv
 uv sync
 ```
 
-The default installation does not include the optional vector stores. To use one
-of these backends, add its extra to `uv sync` (extras can be combined):
+默认安装不包含可选的向量数据库支持。如需使用以下后端，在 `uv sync` 时加上对应的 extra（可组合）：
 
-| Backend | extra |
+| 后端 | extra |
 | --- | --- |
-| SeekDB vector store / built-in embedding model | `seekdb` |
+| SeekDB 向量数据库 / 内置嵌入模型 | `seekdb` |
 | Milvus | `milvus` |
-| Valkey Search (not on Windows) | `valkey` |
+| Valkey Search（不支持 Windows） | `valkey` |
 
 ```bash
 uv sync --extra seekdb
 ```
 
-Embedded-mode platform support depends on the available `pylibseekdb` wheels;
-Apple Silicon currently requires macOS 15 or later. All other LangBot features
-can use the default `uv sync` installation.
+SeekDB 嵌入式模式的平台支持取决于 `pylibseekdb` wheel；Apple Silicon 当前要求 macOS 15 或更高版本。其他功能仍可使用默认的 `uv sync` 安装。
 
-### Optional Voice Transcoding Support (SILK / WeChat Native Voice)
+### 可选的语音转码支持（SILK / 微信原生语音） [#optional-voice-transcoding-support-silk--wechat-native-voice]
 
-If you need native voice bubbles on platforms like WeChat (SILK encoding) or audio transcoding support, install system `ffmpeg` and the `audio` extra:
+如果需要在微信等平台发送原生语音条（SILK 编码）或进行音频转码，需要系统安装 `ffmpeg` 并安装 `audio` 扩展依赖：
 
-- **System Dependency**: `ffmpeg` (macOS: `brew install ffmpeg`, Ubuntu/Debian: `sudo apt-get install -y ffmpeg`, Windows: `winget install Gyan.FFmpeg`)
-- **Python Extra**:
+- **系统依赖**：`ffmpeg`（macOS 可用 `brew install ffmpeg`，Ubuntu/Debian 可用 `sudo apt-get install -y ffmpeg`，Windows 可用 `winget install Gyan.FFmpeg`）
+- **Python 扩展**：
   ```bash
   uv sync --extra audio
   # or combine with seekdb
   uv sync --extra seekdb --extra audio
   ```
 
-If transcoding dependencies are not installed, LangBot performs **graceful degradation** by delivering the audio as a playable audio file attachment rather than dropping the message.
+若未安装转码依赖，LangBot 会进行**优雅降级**，将语音以音频文件的形式发送，而不是丢弃该消息。
 
-3. Run the main program once to generate configuration files
+3. 运行一次主程序，生成配置文件
 
 ```bash
 uv run main.py
 ```
 
-You will see the following message:
+提示如下信息
 
 ```
  _                   ___      _   
@@ -72,4 +69,4 @@ The following files do not exist and have been automatically generated. Please m
 ...
 ```
 
-You can now use Ctrl+C to exit the program and continue to the [Configure Bots](/en/usage/platforms/readme) page.
+接下来可以使用 Ctrl+C 退出程序，继续查看[配置机器人](/en/usage/platforms/readme)页。

@@ -1,59 +1,157 @@
-# Agent Team coordination and boundaries
+# Agent Team 协调与边界
 
-## Workspace tasks
+## Workspace 任务
 
-A dedicated plugin worker serializes changes to one installation board. The revision is checked on writes. A project can be empty and a card can remain unassigned. The card may target an existing Agent, a team or an enabled message workflow. The service checks the workflow UUID and update time before dispatch and again when matching its receipt. A linked child inherits the project. The parent and child have independent statuses.
+一个独占插件 worker 串行化单个安装看板的变更。写入时检查修订。
+项目可以为空，卡片可以保持未分配状态。
+卡片可以指向已有 Agent、团队或已启用消息工作流。
+服务在分派前及匹配回执时再次检查工作流 UUID 和更新时间。
+关联子卡片继承项目。父子卡片状态彼此独立。
 
-The Page lists resources using granted Workspace operations. A member with resource management permission can view the board. Page requests do not provide a trusted author identity. Do not present this installation-wide view as a personal data boundary. The iframe receives no conversation digests, notification addresses or pending dispatch payloads. The WebUI accepts a short list of resource types and IDs from its active frame during a user gesture. Navigation neither runs a task nor edits settings.
+Page 使用已授权 Workspace 操作列出资源。具有资源管理权限的成员可查看看板。
+Page 请求不提供可信作者标识。不要将这一安装范围的视图呈现为个人数据边界。
+iframe 不接收会话摘要、通知地址或待处理分派载荷。
+WebUI 在用户手势期间接受来自其活动 iframe 的简短资源类型及 ID 列表。
+导航不会运行任务或编辑设置。
 
-## How assignments progress
+## 分配如何推进
 
-The [Multica squad guide](https://github.com/multica-ai/multica/blob/1f2345461c319549e8cd9b8671c808f15b557a91/apps/docs/content/docs/squads.mdx) informed the distinction between leader decisions and member handoffs. LangBot retains dependency-aware parallel work and a final review by the leader. The worker snapshots the approved roster, roles, rules and collaboration mode when coordination begins. The team page only changes the mode for new assignments. A queued assignment keeps the mode selected at submission. The worker validates the roster at dispatch and again at dequeue. Removing a saved Agent leaves team and card history intact. A plan uses up to four initial steps, numbered roster slots and backward-only dependencies. Two independent members can run at once. One member cannot run concurrent steps within a card.
+[Multica squad 指南](https://github.com/multica-ai/multica/blob/1f2345461c319549e8cd9b8671c808f15b557a91/apps/docs/content/docs/squads.mdx)
+为组长决策与成员交接的区分提供参考。
+LangBot 保留依赖感知的并行工作及组长最终审查。
+协调开始时，worker 快照已批准的成员名单、角色、规则及协作模式。
+团队页面仅改变新分配的模式。排队分配保持提交时选定的模式。
+worker 在分派时及出队时再次验证名单。
+移除已保存 Agent 不影响团队和卡片历史。
+一个计划最多使用四个初始步骤、编号成员槽位及仅向前序步骤的依赖。
+两个独立成员可同时运行。一个成员不能在同一卡片内并发运行步骤。
 
-- **Leader assigns.** The leader reviews the result of a wave before the next wave. It can continue the plan, reassign a pending step, append a step, request revision, or ask a human for help. A revision reopens affected downstream dependencies. A successful final review completes the task automatically.
-- **Member handoff.** A structured result can hand the deliverable to another roster slot. Text mentions never authorize execution. Self-delegation, invalid destinations, missing or incomplete results, and excessive back-and-forth go back to the leader. A pair can make at most three direct handoffs and a plan can grow to eight steps. The leader reviews the final result.
-- **Budgets.** Installation concurrency covers submissions awaiting acknowledgement and running receipts. Full capacity queues new work in installation storage before submission. The worker first reads existing receipts, then considers queued cards in arrival order before advancing active plans. A stopped queue entry cannot dispatch. Each saved submission, including uncertain ones, counts against the per-card dispatch limit. Checkpoints do not consume the separate automatic revision allowance. These limits do not cap tokens or charges.
+- **组长分配。** 组长在下一批步骤前审查当前批次结果。
+  可继续计划、重新分配待处理步骤、追加步骤、请求修订或向真人求助。
+  修订重新打开受影响的下游依赖。最终审查成功会自动完成任务。
+- **成员交接。** 结构化结果可将交付物交给另一成员槽位。
+  文本提及从不授权执行。自我委派、非法目标、缺失或不完整结果及过多往返均返回组长处理。
+  一对成员最多三次直接交接，计划最多扩展至八步。组长审查最终结果。
+- **预算。** 安装并发限制覆盖等待确认的提交及运行中回执。
+  满容量时，新工作在提交前排队到安装存储。
+  worker 先读取已有回执，再按到达顺序考虑排队卡片，之后推进活跃计划。
+  已停止的排队条目不能分派。每个已保存提交（含不确定提交）均计入每卡片分派限额。
+  检查点不占用独立自动修订额度。这些限额不限制 token 或费用。
 
-A submission persists the reference before the outbound call. An uncertain receipt requires reconciliation with a matching Core schedule. Never blindly replay it. Stop prevents future assignments and lets accepted work drain. The runtime needs a single active worker per installation. This design does not guarantee exactly-once external effects after a storage outage.
+提交在出站调用前持久化引用。不确定回执需要与匹配 Core 调度对账。
+绝不盲目重放。停止阻止未来分配并允许已接受工作排空。
+Runtime 需要每安装仅一个活跃 worker。
+设计不保证存储故障后外部副作用恰好一次。
 
-The separate Core concurrency setting is shared across entry points for one Workspace and Agent on a single Core process. Admission is FIFO at Runner entry. A queued run stays owned by its Core while waiting. Its time counts toward existing deadlines. It is projected as queued to the UI. Multiple Core processes do not share this queue.
+独立 Core 并发设置在单个 Core 进程上，为一个 Workspace 和 Agent 的各入口共享。
+在 Runner 入口按 FIFO 准入。排队运行等待期间仍由其 Core 持有。
+等待时间计入已有截止时间。它被投影为 UI 上的排队状态。
+多个 Core 进程不共享该队列。
 
-## Identity and origin
+## 标识与来源
 
-Core sends `AgentContextRequested` to enabled installations with `agent.context`. Role providers see the Agent, trigger and their own callable tool names. Retrieval requires a separate `agent.context.query` grant and the provider's declared `agent_context.required_tool` in the current run. The declared scope must match. A `managed_knowledge` provider requires an authorized KB of its own. Core omits that KB from automatic RAG to avoid duplicate retrieval.
+Core 向具有 `agent.context` 的启用安装发送 `AgentContextRequested`。
+角色 Provider 看到 Agent、触发器及自身可调用工具名称。
+检索需要独立 `agent.context.query` 授权及 Provider 声明的
+`agent_context.required_tool` 存在于当前运行。声明的作用域必须匹配。
+`managed_knowledge` Provider 需要自身已授权知识库。
+Core 将该知识库排除于自动 RAG，以避免重复检索。
 
-The board stores a stable opaque ID for each project that opts into memory sharing. Assignments pass a card ID by default or the stored project ID when the board member opts in. Core binds this ID to the Workspace and scheduling installation. Only delegated providers see their scoped identifier. The sandbox setting is independent. Older tasks without this field stay isolated. Model arguments cannot select a project.
+看板为选择记忆共享的每个项目存储稳定、不透明的 ID。
+默认分配传递卡片 ID；看板成员选择共享时传递存储的项目 ID。
+Core 将该 ID 绑定至 Workspace 及调度安装。
+只有被委派的 Provider 看到其带作用域标识符。
+沙箱设置独立。缺少此字段的旧任务保持隔离。模型参数无法选择项目。
 
-Team assignments send the goal and applicable step as `retrieval_query`. The formatted task, participant list and previous outputs stay out of that lookup. Reference blocks last one turn. Text Runners use `ctx.get_turn_input()`. Structured Runners consume `ctx.get_scheduled_task()` and `GET_PROMPT` without appending the text rendition. Ordinary conversations receive compact membership information without unrelated team rules. A follow-up keeps the original team rules.
+团队分配以 `retrieval_query` 发送目标和适用步骤。
+格式化任务、参与者列表及此前输出不参与该检索。
+参考块持续一轮。文本 Runner 使用 `ctx.get_turn_input()`。
+结构化 Runner 消费 `ctx.get_scheduled_task()` 和 `GET_PROMPT`，不追加文本表现形式。
+普通会话获得紧凑的成员身份信息，不含无关团队规则。
+后续消息保持原团队规则。
 
-Native LangBot schedules handle recurring requests. For an isolated Agent schedule created by an authenticated member, Core stamps the creator independently of the action payload. The Agent can use explicitly selected tools under the Runner's grants. Only teams containing the selected Agent are discoverable in that turn. A digest of the task, occurrence and Agent scopes retries and isolates later occurrences. The caller dispatches and returns, freeing its Runner slot. The team collects the deliverables asynchronously on the board.
+原生 LangBot 调度处理重复请求。
+对于由经过认证成员创建的隔离 Agent 调度，Core 独立于操作载荷标记创建者。
+Agent 可在 Runner 授权范围内使用显式选定工具。
+该轮次仅可发现包含所选 Agent 的团队。
+任务、发生次数和 Agent 的摘要限制重试作用域并隔离后续发生项。
+调用方分派后返回，释放 Runner 槽位。
+团队在看板上异步收集交付物。
 
-Internal plugin schedules are one-shot assignments. Team callbacks remain limited to commenting on the current worker's active step. Assignments separately request the six built-in sandbox tools. The scheduling plugin has no direct Box access. LocalAgent treats the internal task as user-level data and returns the deliverable to the Host. Unmarked, API-key and unrelated schedules do not inherit member grants.
+内部插件调度为一次性分配。
+团队回调仍限于评论当前 worker 的活跃步骤。
+分配单独请求六种内置沙箱工具。调度插件没有直接 Box 访问权。
+LocalAgent 将内部任务视为用户级数据，将交付物返回 Host。
+未标记的、API 密钥及无关调度不继承成员授权。
 
-## Temporary sandbox sharing
+## 临时沙箱共享
 
-The board uses the top-level card UUID for every coordinated step and retry. A standalone subtask has its own UUID. A member can explicitly select project sharing on a new top-level board card before dispatch. Only opted-in cards use a hash of the project label, and their project is fixed once work starts. Chat-created tasks cannot select a project scope. Schedule receipts must match the original scope. Files in the live sandbox are separate from the board's stored results.
+看板对每个协调步骤及重试均使用顶层卡片 UUID。
+独立子任务有自己的 UUID。
+成员可在新顶层看板卡片分派前显式选择项目共享。
+仅选择加入的卡片使用项目标签哈希值，且开始工作后项目固定。
+聊天创建的任务不能选择项目作用域。
+调度回执必须匹配原始作用域。
+实时沙箱中的文件与看板存储的结果独立。
 
-The Host enforces the [scheduled sandbox contract](../architecture/scheduled-conversations.md#isolated-sandbox-scope) for direct assignments and Agent nodes of isolated workflows. The required capability is `schedule.sandbox`. Confirm it after upgrading the coordinated SDK and plugin. Revoke it to prevent the next scoped invocation.
+Host 对直接分配及隔离工作流的 Agent 节点实施[调度沙箱契约](../architecture/scheduled-conversations.md#isolated-sandbox-scope)。
+所需能力为 `schedule.sandbox`。升级协调一致的 SDK 和插件后确认它。
+撤销该能力可阻止下一次带作用域调用。
 
-## Optional delegated tools
+## 可选委派工具
 
-Team cards read the installation's `delegated_plugin_tools` list at submission. It defaults to empty. Standalone Agent cards and workflows keep their own selections. Team overrides and task payloads cannot add delegates. The plugin records the requested names and their owners in `requested_tool_sources`. The Host applies the [delegation checks](../architecture/scheduled-conversations.md#delegated-plugin-tools) when executing the schedule.
+团队卡片提交时读取安装的 `delegated_plugin_tools` 列表。
+默认空列表。独立 Agent 卡片和工作流保留自己的选择。
+团队覆盖配置及任务载荷不能添加委派。
+插件在 `requested_tool_sources` 中记录请求名称及其所有者。
+Host 在执行调度时应用[委派检查](../architecture/scheduled-conversations.md#delegated-plugin-tools)。
 
-For an isolated test, grant one member a write tool and another a read tool. Verify a unique test fact through the actual call and result. Exclude it from task prompts, prior outputs and shared files. Check the provider's data scope separately from the sandbox label. Board status and automatic context alone cannot prove a tool ran.
+隔离测试中，授予一位成员写工具并授予另一位读工具。
+通过真实调用及结果验证唯一测试事实。
+将其排除在任务提示词、此前输出及共享文件之外。
+独立于沙箱标签检查 Provider 的数据作用域。
+仅看板状态及自动上下文不能证明工具已运行。
 
-LongTermMemory and PowerContext use the same Host-provided `project_scope_id` for explicit calls and automatic recall. Each limits its `AgentContextRequested` result to 1,200 UTF-8 bytes, including its own wrapper. The Host’s separate 1,200-character provider limit still applies. LongTermMemory requires a bound memory KB. PowerContext provisions a dedicated Scope on the first authorized write and never falls back to a chat binding. Its optional `capture_project_writes` submits an additional Source on confirmed changes. Record this setting separately when comparing calls.
+LongTermMemory 和 PowerContext 对显式调用与自动回忆使用相同 Host 提供的 `project_scope_id`。
+各自将其 `AgentContextRequested` 结果限制为 1,200 UTF-8 字节，包括自身封装。
+Host 独立的 1,200 字符 Provider 限额仍适用。
+LongTermMemory 需要已绑定记忆知识库。
+PowerContext 在首次授权写入时配置专用 Scope，绝不会回退至聊天绑定。
+其可选 `capture_project_writes` 在确认变更时提交额外 Source。
+比较调用时单独记录此设置。
 
-## Conversation and status changes
+## 会话及状态变更
 
-The intake Agent discovers teams by name, responsibilities and roles and sends an exact team ID. The plugin never scans task text for routing keywords. Discovery does not expose private rules. Sender, bot and conversation limit access to tool-originated tasks. Creation and dispatch are separate operations. A user can supplement unstarted work without dispatching it.
+接收任务的 Agent 按名称、职责和角色发现团队，并发送确切团队 ID。
+插件从不扫描任务文本以寻找路由关键词。发现不暴露私有规则。
+发送者、机器人及会话限制对工具来源任务的访问。
+创建和分派是独立操作。用户可补充未启动的工作而不分派它。
 
-Successful standalone Agent, team and workflow runs set the task to `done`. Existing delivered cards use the same state. The internal review of team steps remains part of the plan. The board accepts `todo`, `in_progress` and `done` through a revision-checked status update. Pending follow-ups, submissions, queued tasks and active executions lock the status. A manual change never starts work, sends a notification, fabricates a receipt or restores the dispatch budget. To restart a completed task, reopen it and dispatch separately. Each new plan retains the previous plan and its receipts for inspection.
+独立 Agent、团队及工作流运行成功将任务设置为 `done`。
+已有交付卡片使用相同状态。团队步骤的内部审查仍是计划的一部分。
+看板通过修订检查状态更新接受 `todo`、`in_progress` 和 `done`。
+待处理后续、提交、排队任务及活跃执行锁定状态。
+手动变更从不启动工作、发送通知、伪造回执或恢复分派预算。
+要重启已完成任务，重新打开后单独分派。
+每个新计划保留此前计划及回执供检查。
 
-Board-only output is withheld from the originating chat. Notifications are opt-in status-only replies to a live bot conversation. Consume the return route before an outbound call and never replay an uncertain send automatically.
+仅看板输出不返回来源聊天。
+通知是选择加入的、仅状态的实时机器人会话回复。
+在出站调用前消费返回路由，且从不自动重放不确定发送。
 
-## Execution visibility and verification
+## 执行可见性及验证
 
-Receipt references resolve the exact scheduled Agent and event. A missing Agent run link can be matched across up to three recent pages of the same Agent using the exact schedule event ID. The projection contains event types, times, sequence numbers, stage codes, progress, tool names, opaque pairing, failure states and reported usage. The Page shows the reported stages without estimating overall completion or displaying percentages. It excludes raw tool inputs and outputs. No model usage is inferred from elapsed time. The active-time timeline combines overlapping intervals. Workflow receipts retain node summaries and the pinned execution ID.
+回执引用解析至确切调度 Agent 及事件。
+缺失的 Agent 运行链接可在同一 Agent 最近最多三页中按准确调度事件 ID 匹配。
+投影包含事件类型、时间、序列号、阶段代码、进度、工具名称、
+不透明配对、失败状态及报告用量。
+Page 显示报告阶段，不估计总体完成度或显示百分比。
+排除原始工具输入和输出。不根据经过时间推断模型用量。
+活跃时间轴合并重叠区间。工作流回执保留节点摘要及固定执行 ID。
 
-Run plugin unit tests in both the released SDK environment and the in-tree SDK environment. Run the [installed test](../../tests/manual/agent_team_board.py) with LANGBOT_PERMISSION_E2E=1 on an isolated Linux host. The test uses SQLite, a real Plugin Runtime, an offline Runner and local WebSocket queues. It covers independent tasks, native member scheduling, tool scope, duplicate calls, status routing, manual status changes, intermediate decisions, feedback, workflow execution, roster repair after Agent deletion and switching handoff modes. Provider quality, charges, third-party platform delivery and distributed admission require separate validation.
+在已发布 SDK 环境及源码树内 SDK 环境中运行插件单元测试。
+在隔离 Linux 主机上以 LANGBOT_PERMISSION_E2E=1 运行[已安装测试](../../tests/manual/agent_team_board.py)。
+测试使用 SQLite、真实 Plugin Runtime、离线 Runner 及本地 WebSocket 队列。
+覆盖独立任务、原生成员调度、工具作用域、重复调用、状态路由、手动状态变更、
+中间决策、反馈、工作流执行、Agent 删除后名单修复及交接模式切换。
+Provider 质量、费用、第三方平台投递及分布式准入需要独立验证。

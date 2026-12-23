@@ -452,3 +452,31 @@ async def test_cloud_cleanup_uses_plan_retention_and_isolates_workspaces(service
     assert deleted['monitoring_messages'] == 1
     rows = await service.ap.persistence_mgr.execute_async(sqlalchemy.select(MonitoringMessage.workspace_uuid))
     assert rows.scalars().all() == [WORKSPACE_B]
+
+
+async def test_retention_does_not_delete_durable_queue_receipts(service):
+    from langbot.pkg.entity.persistence.pipeline_delivery import PipelineDelivery
+    from langbot.pkg.entity.persistence.pipeline_route import PipelineRouteReceipt
+
+    old = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - datetime.timedelta(days=400)
+    expected = {}
+    for model, statuses in (
+        (PipelineDelivery, ('running', 'unknown', 'succeeded', 'failed', 'cancelled')),
+        (PipelineRouteReceipt, ('routing', 'unknown', 'forward', 'steered')),
+    ):
+        records = [
+            dict(
+                workspace_uuid=scope, instance_uuid='instance', placement_generation=3,
+                query_uuid=f'receipt-{status}', payload_digest='a' * 64, owner='owner',
+                status=status, created_at=old, updated_at=old,
+            )
+            for scope in (WORKSPACE_A, WORKSPACE_B) for status in statuses
+        ]
+        expected[model] = {(row['workspace_uuid'], row['query_uuid'], row['status']) for row in records}
+        await service.ap.persistence_mgr.execute_async(sqlalchemy.insert(model).values(records))
+    await service.cleanup_expired_records(_context(WORKSPACE_A), retention_days=1)
+    for model, records in expected.items():
+        result = await service.ap.persistence_mgr.execute_async(
+            sqlalchemy.select(model.workspace_uuid, model.query_uuid, model.status)
+        )
+        assert {tuple(row) for row in result.all()} == records

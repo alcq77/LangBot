@@ -1,140 +1,167 @@
-# Human Handoff Bridge
+# 人工客服转接桥接器
 
-Let your AI customer service hand users to real people when needed. When a user sends a keyword such as "转人工" (talk to a human), the conversation is posted to where your staff work, for example a Slack channel, a Lark group or a QQ group. Staff reply there and the replies reach the user. The AI stays quiet during the takeover and resumes when staff close it.
+让 AI 客服在需要时将用户转接给真人。用户发送「转人工」等关键词时，
+会话将发布到员工工作的地方，例如 Slack 频道、飞书群组或 QQ 群。
+员工在那里回复，回复会送达用户。人工接管期间 AI 保持静默，员工结束接管后恢复。
 
-The **customer side** can be any platform LangBot supports (WeChat Official Account, WeCom customer service, Telegram, QQ, …). The **staff side** currently supports **Slack, Lark and QQ (OneBot v11)**.
+**客户侧**可以是 LangBot 支持的任何平台（微信公众号、企业微信客服、Telegram、QQ 等）。
+**员工侧**目前支持 **Slack、飞书和 QQ（OneBot v11）**。
 
-## What it looks like
+## 使用效果
 
-1. A user sends a message containing a keyword. The AI stops replying.
-2. The user gets a notice: "已为您转接人工客服，请稍候，客服会在这里回复您。" (You are being connected to a human agent.)
-3. The staff group/channel receives a "📩 Human handoff request" with the source bot, the (masked) user, the keyword and the original text.
-4. Right after it comes a "👤 User details" reply: full user ID, message count, first contact time and the most recent conversation.
-5. Further user messages during the takeover are forwarded as replies to the request.
-6. Staff **reply to (quote)** any forwarded message and the user receives it; ✅ confirms delivery.
-7. Staff reply `!close` to end the takeover. The user gets "人工客服已结束本次服务，后续将由 AI 助手继续为您解答。" (The human session has ended; the AI assistant will continue.) and the AI takes over again.
+1. 用户发送包含关键词的消息。AI 停止回复。
+2. 用户收到通知：「已为您转接人工客服，请稍候，客服会在这里回复您。」
+3. 员工群组/频道收到「📩 人工转接请求」，包含来源机器人、脱敏后的用户、关键词及原始文本。
+4. 随后收到「👤 用户详情」回复：完整用户 ID、消息数量、首次联系时间及最近会话。
+5. 接管期间用户后续消息作为该请求的回复转发。
+6. 员工**回复（引用）**任意转发消息，用户即可收到；✅ 确认送达。
+7. 员工回复 `!close` 结束接管。用户收到「人工客服已结束本次服务，后续将由 AI 助手继续为您解答。」，
+   AI 重新接管。
 
-> In Slack, "reply" means posting in the message's thread; in Lark or QQ, use the message's Reply (quote) action.
+> 在 Slack 中，「回复」指在消息的线程中发布；在飞书或 QQ 中，使用消息的回复（引用）操作。
 
-## Before you start
+## 开始之前
 
-| You need | Notes |
+| 所需条件 | 备注 |
 | --- | --- |
-| **A customer-side bot that can send proactively** | Staff replies are pushed to the user by the bot. For a WeChat Official Account use **auto mode** (normally a verified service account); other platforms usually support it by default. |
-| **A staff-side bot** | A Slack, Lark or QQ (OneBot v11) bot connected to LangBot and added to the staff group/channel. |
-| **LangBot admin access** | To install the plugin, confirm permissions and configure bots. |
+| **能够主动发送的客户侧机器人** | 员工回复由机器人推送给用户。微信公众号应使用 **auto 模式**（通常为已认证服务号）；其他平台通常默认支持。 |
+| **员工侧机器人** | 已连接 LangBot 并加入员工群组/频道的 Slack、飞书或 QQ（OneBot v11）机器人。 |
+| **LangBot 管理员访问权限** | 用于安装插件、确认权限和配置机器人。 |
 
-## Setup
+## 设置
 
-### Step 1: Configure the customer-side bot
+### 第 1 步：配置客户侧机器人
 
-1. Make sure the customer-facing bot routes messages to a **Pipeline** (not an Agent) that can use this plugin. The plugin's event listener runs inside the Pipeline to hold back AI replies during a takeover.
-2. WeChat Official Account: set **Mode** to **auto** and we recommend **clearing the LoadingMessage**. Otherwise, during a takeover the user sees "AI is thinking…" after every message.
+1. 确保面向客户的机器人将消息路由到能够使用此插件的 **Pipeline（流水线）**（非 Agent）。
+   插件的事件监听器在 Pipeline 内运行，在接管期间阻止 AI 回复。
+2. 微信公众号：将 **Mode** 设为 **auto**，并建议**清空 LoadingMessage**。
+   否则在接管期间用户每次发送消息后都会看到「AI 正在思考……」。
 
-### Step 2: Prepare the staff-side bot and group
+### 第 2 步：准备员工侧机器人和群组
 
-- **Slack**: create a Slack app and connect it to LangBot (Quick Slack setup works). It needs at least `chat:write`, `app_mentions:read` and `channels:history` (plus `groups:history` for private channels), and the `app_mention` and `message.channels` events (plus `message.groups`). Reinstall the app after changing scopes. Run `/invite @YourApp` in the channel.
-- **Lark**: create a custom app on the Lark developer platform, connect it to LangBot, enable the bot capability, subscribe to the message-received event, and add the bot to the staff group.
-- **QQ (OneBot v11)**: connect a OneBot implementation as described in the LangBot docs and add the bot account to the staff group.
+- **Slack**：创建 Slack 应用并连接至 LangBot（快速 Slack 设置可用）。
+  至少需要 `chat:write`、`app_mentions:read` 及 `channels:history`（私有频道另需 `groups:history`），
+  以及 `app_mention` 和 `message.channels` 事件（另加 `message.groups`）。
+  更改作用域后重新安装应用。在频道中运行 `/invite @YourApp`。
+- **飞书**：在飞书开发者平台创建自建应用，连接 LangBot，启用机器人能力，
+  订阅消息接收事件，并将机器人加入员工群组。
+- **QQ（OneBot v11）**：按照 LangBot 文档连接 OneBot 实现，将机器人账户加入员工群。
 
-### Step 3: Find the staff group/channel ID
+### 第 3 步：查找员工群组/频道 ID
 
-The plugin needs the **ID**, not the group name.
+插件需要的是 **ID**，不是群组名称。
 
-- **Works everywhere**: @mention the bot in the staff group with any message, then open the staff-side bot in LangBot and check its recent **event log**. The conversation ID of the message-received event (`chat_id`, or the part after `group_` in `group_xxx`) is the group ID.
-- **Slack shortcut**: click the channel name; the **Channel ID** (like `C0123ABCD45`) is at the bottom of the dialog. Or right-click the channel → Copy link and take the part after `…/archives/`.
-- **Lark**: group IDs look like `oc_xxxxxxxx`; the general method above is easiest.
-- **QQ**: the QQ group number.
+- **通用方法**：在员工群中 @机器人并发送任意消息，随后在 LangBot 打开员工侧机器人并查看近期**事件日志**。
+  消息接收事件的会话 ID（`chat_id`，或 `group_xxx` 中 `group_` 后的部分）即群组 ID。
+- **Slack 快捷方式**：点击频道名称；对话框底部有 **Channel ID**（如 `C0123ABCD45`）。
+  或右键频道 → 复制链接，取 `…/archives/` 后的部分。
+- **飞书**：群组 ID 形如 `oc_xxxxxxxx`；使用上述通用方法最简便。
+- **QQ**：QQ群号。
 
-To send requests to **one staff member privately** instead, choose "Private chat" as the staff chat type and enter that person's user ID (found the same way).
+若要将请求**私下发送给一位员工**，请选择「私聊」作为员工聊天类型，并输入其用户 ID（同样方法可查）。
 
-### Step 4: Install the plugin and confirm permissions
+### 第 4 步：安装插件并确认权限
 
-After installing, **confirm the permissions** on the plugin detail page:
+安装后，在插件详情页**确认权限**：
 
-| Permission | Used for |
+| 权限 | 用途 |
 | --- | --- |
-| `bot.message.send` | Sending messages to the user and to staff |
-| `storage.plugin` | Storing takeover sessions |
-| `bot.read` | Reading bot names and platforms (source label, Slack formatting) |
-| `monitoring.messages` (read-only message history) | Message count, first contact time and recent conversation in user details |
+| `bot.message.send` | 向用户及员工发送消息 |
+| `storage.plugin` | 存储接管会话 |
+| `bot.read` | 读取机器人名称及平台（来源标签、Slack 格式化） |
+| `monitoring.messages`（只读消息历史） | 用户详情中的消息数量、首次联系时间及最近会话 |
 
-The plugin does nothing without the first two; without the last two it still works, with less information.
+缺少前两项权限时插件不执行任何操作；缺少后两项时仍可运行，但信息较少。
 
-### Step 5: Fill in the plugin configuration
+### 第 5 步：填写插件配置
 
-| Setting | What to enter |
+| 设置 | 填写内容 |
 | --- | --- |
-| Customer-facing bot | The bot from step 1 |
-| Staff bot | The bot from step 2 |
-| Staff chat type | Group/channel (default) or private chat |
-| Staff group / channel / user ID | The ID from step 3 |
-| Takeover keywords | Words that start a takeover, e.g. `转人工`. A message that **contains** any of them triggers it |
-| Case-sensitive matching | Off by default |
-| Takeover duration (minutes) | How long after the user's latest message the takeover ends; default 60, restarted by every user message |
-| Platform reply window (hours) | Staff replies are refused this long after the user's last message. Default 0 (no limit). **Use 48 for WeChat Official Accounts and WeCom customer service** |
-| Forward follow-up messages | On by default |
-| Post user details for staff | On by default |
-| Recent messages in user details | Default 10, max 50; 0 posts only the basic info |
-| Notice to the user when takeover starts / ends | Default texts shown above; leave empty to disable |
+| 面向客户的机器人 | 第 1 步的机器人 |
+| 员工机器人 | 第 2 步的机器人 |
+| 员工聊天类型 | 群组/频道（默认）或私聊 |
+| 员工群组 / 频道 / 用户 ID | 第 3 步的 ID |
+| 接管关键词 | 开始接管的词，例如 `转人工`。消息**包含**任意一个即触发 |
+| 区分大小写匹配 | 默认关闭 |
+| 接管时长（分钟） | 用户最近一条消息后多久结束接管；默认 60，每条用户消息重置计时 |
+| 平台回复窗口（小时） | 距上次用户消息超过此时长后拒绝员工回复。默认 0（无限制）。**微信公众号和企业微信客服使用 48** |
+| 转发后续消息 | 默认开启 |
+| 为员工发布用户详情 | 默认开启 |
+| 用户详情中的近期消息 | 默认 10，最多 50；0 仅发布基本资料 |
+| 接管开始/结束时发给用户的通知 | 默认文案如上；留空禁用 |
 
-### Step 6: Attach the "Staff reply processor" to the staff-side bot
+### 第 6 步：将「员工回复处理器」附加至员工侧机器人
 
-Staff replies are sent back by the plugin's **Staff reply processor**, which **must be attached to the staff-side bot separately**:
+员工回复由插件的**员工回复处理器**发回，**必须单独附加至员工侧机器人**：
 
-1. In LangBot, create a plugin processor configuration with **Staff reply processor** (no settings) and save it.
-2. Open the staff-side bot, go to **Plugin processors**, click **Add plugin processor** and pick that configuration.
+1. 在 LangBot 创建使用**员工回复处理器**的插件处理器配置（无需设置）并保存。
+2. 打开员工侧机器人，进入**插件处理器**，点击**添加插件处理器**并选择该配置。
 
-> If you skip this, handoff requests arrive but staff replies and `!close` do nothing.
+> 若跳过此步骤，转接请求会到达，但员工回复及 `!close` 不起作用。
 
-### Step 7: Test it
+### 第 7 步：测试
 
-1. Send the keyword on the customer side → you get the start notice; staff get the request and user details.
-2. Send another message → it is forwarded to staff.
-3. Reply to (quote) any forwarded message (in Slack, reply in the thread **without @mentioning the bot**) → the user receives it and ✅ appears.
-4. Reply `!close` → the user gets the end notice; the next message gets a normal AI reply.
+1. 在客户侧发送关键词 → 收到开始通知；员工收到请求及用户详情。
+2. 再发送一条消息 → 转发给员工。
+3. 回复（引用）任一转发消息（Slack 中在消息线程内回复，**不要 @机器人**）→ 用户收到消息并出现 ✅。
+4. 回复 `!close` → 用户收到结束通知；下一条消息获得正常 AI 回复。
 
-## Day-to-day use for staff
+## 员工日常使用
 
-- **Always reply to (quote) a forwarded message.** Plain messages in the group are not forwarded.
-- **Do not @mention the bot.** If the staff-side bot also routes @mentions to the AI, a mention triggers an extra AI reply. You can turn that route off if the group is only for support.
-- Only **text** is forwarded; images and files are not.
-- Send `!close` to end the takeover; otherwise it ends after the takeover duration.
-- Every reply gets a receipt: ✅ delivered, ❌ with the reason.
+- **始终回复（引用）转发消息。** 群组中的普通消息不转发。
+- **不要 @机器人。** 若员工侧机器人还将 @提及路由至 AI，提及会触发额外 AI 回复。
+  如果群组仅用于客服，可以关闭该路由。
+- 仅转发**文本**；不转发图片及文件。
+- 发送 `!close` 结束接管；否则接管时长到期后结束。
+- 每条回复均有回执：✅ 已投递，❌ 附原因。
 
-## Troubleshooting
+## 故障排查
 
-**The user only sees "AI正在思考中，请发送任意内容获取回复。"**: that is the WeChat Official Account LoadingMessage; clear it as in step 1.
+**用户只看到「AI正在思考中，请发送任意内容获取回复。」**：
+这是微信公众号的 LoadingMessage；按第 1 步清空。
 
-**Staff replied, the user got nothing and there is no ✅/❌**: the Staff reply processor is not attached (step 6), staff did not reply/quote, or the staff-side bot does not receive group messages (for Slack, check the events and that the app is in the channel).
+**员工已回复，但用户未收到且没有 ✅/❌**：
+未附加员工回复处理器（第 6 步）、员工没有回复/引用，或员工侧机器人未接收群消息
+（对 Slack 检查事件配置及应用是否在频道中）。
 
-**No request arrives in the staff group**: check that permissions are confirmed, the ID is right and the bot is in the group. Platforms outside the supported list cannot return message IDs, so handoff cannot start (the AI keeps replying).
+**员工群没有收到请求**：检查权限是否确认、ID 是否正确以及机器人是否在群组中。
+不受支持的平台不能返回消息 ID，因此无法开始接管（AI 继续回复）。
 
-**❌ with an errcode (WeChat Official Account)**: `45015` 48-hour window expired (wait for the user to write again); `45047` message limit reached; `43004` user does not follow the account; `48001` no customer-service API permission (check verification).
+**❌ 带 errcode（微信公众号）**：
+`45015` 48 小时窗口已过期（等待用户再次发送）；`45047` 达到消息限制；
+`43004` 用户未关注公众号；`48001` 没有客服 API 权限（检查认证）。
 
-**After changing the staff bot or ID**: an ongoing takeover ends when the user next writes; the user must send a keyword again.
+**更改员工机器人或 ID 后**：正在进行的接管将在用户下一次发消息时结束；用户需再次发送关键词。
 
-## Limits
+## 限制
 
-- Staff side: Slack, Lark and QQ (OneBot v11). Other platforms first need message IDs from `send_message` and quoted replies.
-- Only the customers' **private** messages are handled.
-- No queueing or automatic retries; a ❌ receipt is the source of truth.
-- The conversation in user details comes from LangBot's message records and is posted to the staff platform; make sure that fits your data policy, or turn it off / set the count to 0.
-- The plugin stores only user ↔ staff message mappings, not chat history.
+- 员工侧：Slack、飞书及 QQ（OneBot v11）。
+  其他平台首先需要 `send_message` 返回消息 ID 并支持引用回复。
+- 只处理客户的**私聊**消息。
+- 不排队或自动重试；❌ 回执是权威结果。
+- 用户详情中的会话来自 LangBot 消息记录，并发布至员工平台；
+  确保符合数据政策，否则关闭或将数量设为 0。
+- 插件仅保存用户 ↔ 员工消息映射，不保存聊天历史。
 
-## Migrating from OASlackBridge
+## 从 OASlackBridge 迁移
 
-This plugin is the generic successor of OASlackBridge and has a different plugin ID, so install and configure it fresh:
-- the Official Account bot becomes the customer-facing bot;
-- the Slack bot becomes the staff bot;
-- the channel ID becomes the staff group / channel ID;
-- set the platform reply window to 48.
+此插件是 OASlackBridge 的通用后继，使用不同插件 ID，因此须全新安装与配置：
 
-Then attach the Staff reply processor to the Slack bot in place of the old Slack reply processor. Ongoing takeovers of the old plugin are not migrated.
+- 公众号机器人作为面向客户的机器人；
+- Slack 机器人作为员工机器人；
+- 频道 ID 作为员工群组/频道 ID；
+- 平台回复窗口设为 48。
 
-## For developers
+随后向 Slack 机器人附加员工回复处理器，替换旧 Slack 回复处理器。
+旧插件正在进行的接管不迁移。
 
-The customer side is an EventListener (`components/event_listener/handoff.py`), which runs in the Pipeline. The staff side is a Runner declaring `usages: [event]` (`components/runner/staff_reply.py`), subscribed to the staff bot's `message.received` as a plugin processor. Routing uses only the standard `send_message` (returning `message_id`) and inbound `Quote`. Slack escaping is applied only when the staff bot is Slack.
+## 面向开发者
+
+客户侧为 EventListener（`components/event_listener/handoff.py`），在 Pipeline 内运行。
+员工侧为声明 `usages: [event]` 的 Runner（`components/runner/staff_reply.py`），
+作为插件处理器订阅员工机器人的 `message.received`。
+路由仅使用标准 `send_message`（返回 `message_id`）及入站 `Quote`。
+只有员工机器人为 Slack 时才应用 Slack 转义。
 
 ```bash
 uv venv

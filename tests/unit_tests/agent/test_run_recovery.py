@@ -234,8 +234,10 @@ async def test_late_cancel_ack_replay_preserves_authorization_and_audit(clean_ag
         event_id=None,
         binding_id=None,
         runner_id='runner',
+        workspace_id='ws',
         authorization={
             'plugin_identity': 'test/runner',
+            'workspace_id': 'ws',
             'available_apis': {'run_cancel_ack': True, 'run_retry': True, 'run_cancel': True},
         },
     )

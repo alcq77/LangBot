@@ -1,38 +1,30 @@
-# Disposable PostgreSQL contract tests
+# 一次性 PostgreSQL 契约测试
 
-The fast integration suite deliberately runs without an external database. At
-the current baseline, 83 cases in three persistence modules require PostgreSQL:
+快速集成测试集有意不使用外部数据库。当前基线中，三个持久化模块共 83 个用例需要 PostgreSQL：
 
-| Module | PostgreSQL cases | Contract |
+| 模块 | PostgreSQL 用例数 | 契约 |
 | --- | ---: | --- |
-| `test_pipeline_admission_postgres.py` | 27 | Real row-lock admission, tenant isolation, rollback, cancellation and commit reconciliation |
-| `test_rag_document_identity.py` | 34 | Persisted engine document identity, scoped deletion and migration convergence |
-| `test_rag_interrupted_ingestion.py` | 22 | Interrupted/cancelled ingestion, delayed SDK writes, recovery and retained uploads |
+| `test_pipeline_admission_postgres.py` | 27 | 真实行锁准入、租户隔离、回滚、取消及提交协调 |
+| `test_rag_document_identity.py` | 34 | 持久化引擎文档标识、限定范围删除及迁移收敛 |
+| `test_rag_interrupted_ingestion.py` | 22 | 摄取中断/取消、SDK 延迟写入、恢复及保留上传文件 |
 
-Another 39 PostgreSQL cases are marked slow and deselected by Fast Integration
-Tests rather than reported as skipped:
+另有 39 个 PostgreSQL 用例被标为慢速，由 Fast Integration Tests 排除而不是报告为跳过：
 
-| Module | PostgreSQL cases | Contract |
+| 模块 | PostgreSQL 用例数 | 契约 |
 | --- | ---: | --- |
-| `test_migration_branch_convergence.py` | 7 | Real historical/populated upgrade branches, certification backfill and merge-only downgrade |
-| `test_runner_timestamps_postgres.py` | 32 | Non-superuser timestamp/lease/retention contracts against both metadata and published-migration schemas |
+| `test_migration_branch_convergence.py` | 7 | 真实历史/已填充数据的升级分支、认证回填及仅合并降级 |
+| `test_runner_timestamps_postgres.py` | 32 | 针对元数据及已发布迁移模式的非超级用户时间戳/租约/保留契约 |
 
-The PostgreSQL Contract Tests job in `.github/workflows/run-tests.yml` provisions
-a dedicated `pgvector/pgvector:pg16` service, sets both required URL variables,
-and runs all 122 PostgreSQL cases. Admission uses a separate database from RAG,
-convergence and timestamp tests: its populated `public` schema must not affect
-other fixtures' schema discovery through their `schema,public` search path.
-Its JUnit check requires each module's baseline
-case count and rejects skips, failures and errors. Results are uploaded even when
-the job fails. SQLite variants continue running in Fast Integration Tests.
+`.github/workflows/run-tests.yml` 中的 PostgreSQL Contract Tests 作业预置专用的 `pgvector/pgvector:pg16` 服务，设置两个必需的 URL 变量，并运行全部 122 个 PostgreSQL 用例。
+准入测试使用独立于 RAG、收敛及时间戳测试的数据库：其已填充的 `public` 模式不得通过其他测试数据的 `schema,public` 搜索路径影响模式发现。
+JUnit 检查要求每个模块达到基线用例数，并拒绝跳过、失败及错误。作业失败时仍会上传结果。SQLite 变体继续在 Fast Integration Tests 运行。
 
-## Run locally
+## 本地运行
 
-Use a new disposable database. The admission fixture drops and recreates the
-entire `public` schema and creates a test runtime role. Never use a development,
-staging or production database, or a shared database containing useful data.
+使用全新的一次性数据库。准入测试数据会删除并重新创建整个 `public` 模式及创建测试运行时角色。
+绝不要使用开发、预发布或生产数据库，也不要使用含有有用数据的共享数据库。
 
-For example, start an isolated container bound only to the local loopback address:
+例如启动只绑定本地回环地址的隔离容器：
 
 ```bash
 docker run --rm -d --name langbot-contract-pg \
@@ -42,7 +34,7 @@ docker run --rm -d --name langbot-contract-pg \
 docker exec langbot-contract-pg pg_isready -U postgres -d langbot_test
 ```
 
-Wait until `pg_isready` reports that the server is accepting connections, then:
+等待 `pg_isready` 报告服务器接受连接后，执行：
 
 ```bash
 docker exec langbot-contract-pg psql -U postgres -d postgres \
@@ -61,21 +53,16 @@ uv run pytest \
 docker stop langbot-contract-pg
 ```
 
-Trust authentication is limited to this throwaway, loopback-bound service. The
-admission fixture needs the literal `postgres@` URL to derive a separate
-unprivileged runtime-role connection. RAG fixtures create and clean up their own
-unique schemas, as do convergence fixtures. Timestamp fixtures create a unique
-non-superuser, non-RLS-bypass role and owned schema for each case and remove both
-afterward. The admin connection therefore needs role/schema creation privileges.
-These settings do not belong in an application configuration.
+信任认证仅限这个一次性的回环绑定服务。
+准入测试数据需要包含字面量 `postgres@` 的 URL 来派生独立的非特权运行时角色连接。
+RAG 测试数据创建并清理自己的唯一模式，收敛测试数据也是如此。
+时间戳测试数据为每个用例创建唯一的非超级用户、不可绕过 RLS 的角色及其拥有的模式，测试结束后删除两者。
+因此管理连接需要角色/模式创建权限。这些设置不应出现在应用配置中。
 
-## Other skip categories
+## 其他跳过类别
 
-- The monitoring PostgreSQL unit regression is separately selected by the
-  Migrations (PostgreSQL) job in `.github/workflows/test-migrations.yml`
-- For plugin identity, compiled CLI and embedded SeekDB prerequisites, see
-  [the dependency contract setup in PR #2636](https://github.com/langbot-app/LangBot/pull/2636).
+- 监控 PostgreSQL 单元回归由 `.github/workflows/test-migrations.yml` 中的 Migrations (PostgreSQL) 作业单独选择。
+- 插件标识、编译后的 CLI 及嵌入式 SeekDB 的先决条件，请参见
+  [PR #2636 的依赖契约设置](https://github.com/langbot-app/LangBot/pull/2636)。
 
-These remaining prerequisites should be reported explicitly rather than treated
-as passing tests. The four chat-handler logging tests now initialize the normal
-application import graph before importing the handler and no longer skip.
+这些剩余先决条件应明确报告，而不能视为测试通过。四项聊天处理器日志测试现在会在导入处理器之前初始化正常的应用导入依赖图，不再跳过。

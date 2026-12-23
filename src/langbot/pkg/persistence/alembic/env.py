@@ -30,6 +30,9 @@ from langbot.pkg.entity.persistence import (
     monitoring,  # noqa: F401
     operation_log,  # noqa: F401
     pipeline,  # noqa: F401
+    pipeline_delivery,  # noqa: F401
+    pipeline_route,  # noqa: F401
+    resource_admission,  # noqa: F401
     plugin,  # noqa: F401
     rag,  # noqa: F401
     transcript,  # noqa: F401

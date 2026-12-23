@@ -1,26 +1,26 @@
-# Plugin E2E Smoke
+# 插件端到端冒烟测试
 
-Use this reference to validate LangBot plugin behavior with a browser-first flow and API/log diagnostics.
+通过浏览器优先流程与 API/日志诊断验证 LangBot 插件行为时，参考本文档。
 
-## Fixture
+## 测试数据
 
-Use the bundled local plugin source:
+使用自带的本地插件源码：
 
 ```text
 fixtures/plugins/qa-plugin-smoke
 ```
 
-It registers:
+它注册：
 
-- Plugin id: `qa/plugin-smoke`
-- Tool: `qa_echo(text: string)` returning `qa-plugin-smoke:<text>`
-- Tool: `qa_plugin_echo(text: string)` returning `qa-plugin-smoke:<text>`
-- Tool: `qa_plugin_sleep(seconds: number, text: string)` returning `qa-plugin-smoke:sleep:<seconds>:<text>` after a bounded delay
-- Page: `smoke`, with an HTML asset and a backend page API sentinel `qa-plugin-smoke-page`
+- 插件 ID：`qa/plugin-smoke`
+- 工具：`qa_echo(text: string)`，返回 `qa-plugin-smoke:<text>`
+- 工具：`qa_plugin_echo(text: string)`，返回 `qa-plugin-smoke:<text>`
+- 工具：`qa_plugin_sleep(seconds: number, text: string)`，在有上限的延迟后返回 `qa-plugin-smoke:sleep:<seconds>:<text>`
+- 页面：`smoke`，带 HTML 资源及后端页面 API 哨兵标记 `qa-plugin-smoke-page`
 
-## SDK Under Test
+## 被测 SDK
 
-When validating a local SDK build, install it into the LangBot worktree virtualenv:
+验证本地 SDK 构建时，将其安装至 LangBot 工作树的虚拟环境：
 
 ```bash
 cd "$LANGBOT_REPO"
@@ -28,39 +28,42 @@ uv pip install -e ./sdk          # or another SDK build under test
 uv run --no-sync python -c "import langbot_plugin, pathlib; print(pathlib.Path(langbot_plugin.__file__).resolve())"
 ```
 
-The printed path must point into the local SDK source tree. Use `uv run --no-sync` for LangBot startup and tests; plain `uv run` may sync the lockfile and restore the PyPI package.
+输出路径必须指向本地 SDK 源码树。启动及测试 LangBot 使用 `uv run --no-sync`；
+直接运行 `uv run` 可能同步锁文件并恢复 PyPI 软件包。
 
-## Build The Fixture
+## 构建测试插件
 
-From the fixture directory, build with the same SDK that LangBot will run:
+从测试插件目录中使用 LangBot 实际运行的同一 SDK 构建：
 
 ```bash
 cd skills/langbot-testing/fixtures/plugins/qa-plugin-smoke
 "$LANGBOT_REPO/.venv/bin/lbp" build
 ```
 
-The generated zip under `dist/` is the file to upload from the WebUI.
+`dist/` 中生成的 zip 即为从 WebUI 上传的文件。
 
-## Browser Flow
+## 浏览器流程
 
-1. Start or verify backend and frontend.
-2. Open `LANGBOT_FRONTEND_URL`.
-3. Initialize or log in to the test instance.
-4. Navigate to `Plugins`.
-5. Choose local plugin install and upload the generated `qa-plugin-smoke` zip.
-6. Wait for the install task to finish.
-7. Confirm the plugin list/detail shows `QA Plugin Smoke`, `qa_echo`, and `Smoke Page`.
-8. Open the plugin extension page if it appears in the sidebar and verify it renders the sentinel text.
+1. 启动或验证后端及前端。
+2. 打开 `LANGBOT_FRONTEND_URL`。
+3. 初始化测试实例或登录。
+4. 进入 `Plugins`（插件）。
+5. 选择本地插件安装，并上传生成的 `qa-plugin-smoke` zip。
+6. 等待安装任务完成。
+7. 确认插件列表/详情显示 `QA Plugin Smoke`、`qa_echo` 和 `Smoke Page`。
+8. 如果侧边栏中出现插件扩展页面，打开它，验证是否渲染哨兵文本。
 
-## Diagnostic Checks
+## 诊断检查
 
-Use API checks only to confirm what the UI exercised:
+仅使用 API 检查确认界面所触发的实际行为：
 
-- `GET /api/v1/plugins` contains `qa/plugin-smoke` with initialized status.
-- `GET /api/v1/tools` contains `qa_echo`, `qa_plugin_echo`, and `qa_plugin_sleep`.
-- `POST /api/v1/plugins/qa/plugin-smoke/page-api` with `page_id=smoke`, `endpoint=/ping`, `method=GET` returns `qa-plugin-smoke-page`.
-- Backend logs include `Connected to plugin runtime` and no `Action ... call timed out` entries.
+- `GET /api/v1/plugins` 中包含状态已初始化的 `qa/plugin-smoke`。
+- `GET /api/v1/tools` 包含 `qa_echo`、`qa_plugin_echo`、`qa_plugin_sleep`。
+- `POST /api/v1/plugins/qa/plugin-smoke/page-api` 带 `page_id=smoke`、`endpoint=/ping`、
+  `method=GET` 时返回 `qa-plugin-smoke-page`。
+- 后端日志包含 `Connected to plugin runtime`，且没有 `Action ... call timed out` 条目。
 
-## Cleanup
+## 清理
 
-Delete `qa/plugin-smoke` through the WebUI or `DELETE /api/v1/plugins/qa/plugin-smoke?delete_data=true` after recording results.
+记录测试结果后，通过 WebUI 或 `DELETE /api/v1/plugins/qa/plugin-smoke?delete_data=true`
+删除 `qa/plugin-smoke`。

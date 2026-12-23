@@ -197,8 +197,10 @@ class EventLogStore:
     async def get_event(
         self,
         event_id: str,
+        *,
+        workspace_id: str | None = None,
     ) -> dict[str, typing.Any] | None:
-        """Get a single event by ID.
+        """Get one event; tenant-facing callers must supply trusted workspace.
 
         Args:
             event_id: Event ID
@@ -206,8 +208,13 @@ class EventLogStore:
         Returns:
             Event record as dict, or None if not found
         """
+        query = sqlalchemy.select(EventLog).where(EventLog.event_id == event_id)
+        if workspace_id is not None:
+            if not isinstance(workspace_id, str) or not workspace_id.strip():
+                raise ValueError('Workspace ID is required for scoped event retrieval')
+            query = query.where(EventLog.workspace_id == workspace_id)
         async with self._session_factory() as session:
-            result = await session.execute(sqlalchemy.select(EventLog).where(EventLog.event_id == event_id))
+            result = await session.execute(query)
             row = result.scalars().first()
             if row is None:
                 return None

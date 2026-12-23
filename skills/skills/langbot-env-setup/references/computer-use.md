@@ -1,20 +1,26 @@
-# Computer Use Browser Path
+# Computer Use 浏览器控制方式
 
-Use this path when Codex Computer Use, Claude Computer Use, or another agent-visible browser-control capability is available.
+当 Codex Computer Use、Claude Computer Use 或其他 Agent 可见的浏览器控制能力可用时，采用此方式。
 
-## Why This Path Is Simpler
+<a id="why-this-path-is-simpler"></a>
 
-Computer Use can interact with a visible browser directly, so it usually does not need Playwright MCP configuration or a separate MCP browser bridge.
+## 此方式为何更简单
 
-## Workflow
+Computer Use 可以直接与可见浏览器交互，因此通常无需配置 Playwright MCP 或独立的 MCP 浏览器桥接服务。
 
-1. Verify LangBot backend/frontend with `service-startup.md`.
-2. Open the WebUI in the controlled browser.
-3. If login is needed, let the user complete GitHub OAuth. Never handle credentials or 2FA.
-4. Keep the browser/profile available for later testing.
-5. Hand off to `langbot-testing` after the page shows the logged-in WebUI.
+<a id="workflow"></a>
 
-## Still Required
+## 工作流程
 
-- Proxy may still be needed for GitHub OAuth or model provider tests. Use `proxy.md`.
-- Persisted profile details may still matter if the computer-control browser is restarted. Use `oauth-browser-profile.md` if login state must survive.
+1. 参照 `service-startup.md` 检查 LangBot 后端与前端。
+2. 在受控浏览器中打开 WebUI。
+3. 如需登录，让用户完成 GitHub OAuth。切勿代为处理凭据或双因素验证。
+4. 保留浏览器和配置文件供后续测试使用。
+5. 页面显示已登录的 WebUI 后，交由 `langbot-testing` 处理。
+
+<a id="still-required"></a>
+
+## 仍需注意
+
+- GitHub OAuth 或模型提供方测试可能仍需代理。参照 `proxy.md`。
+- 如果计算机控制工具中的浏览器重启，持久化配置文件的设置仍可能很重要。如果登录状态必须在重启后保留，参照 `oauth-browser-profile.md`。

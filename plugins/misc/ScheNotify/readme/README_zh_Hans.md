@@ -129,6 +129,6 @@ LLM 会自动：
 - 版本：0.2.0
 - 插件类型：LangBot Plugin v1
 
-## License
+## 许可证
 
-Part of the LangBot plugin ecosystem.
+属于 LangBot 插件生态。

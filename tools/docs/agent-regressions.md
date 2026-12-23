@@ -1,43 +1,63 @@
-# Agent regression checks
+# Agent 回归检查
 
-Use these checks before changing the runner, dispatch, permissions or event storage. The test suites use synthetic inputs and local services. They leave model-provider accounts out of the comparison.
+在更改 runner、分派、权限或事件存储之前使用这些检查。
+测试套件使用合成输入和本地服务，不将模型 Provider 账户纳入比较。
 
-## Replay a fixed conversation
+## 重放固定会话
 
-Run the same [behavior test](../../plugins/Runner/LocalAgent/tests/test_behavior_replay.py) and its host fixture in both LocalAgent directories with the same Python and SDK. Use two separate checkouts. Copy the test module into an older disposable checkout if it predates this test. Check that both versions support the fixture before interpreting a difference.
+在两个 LocalAgent 目录中使用相同 Python 和 SDK 运行同一个
+[行为测试](../../plugins/Runner/LocalAgent/tests/test_behavior_replay.py)及其 Host 夹具。
+使用两个独立检出版本。若较早的可丢弃检出版本早于此测试，则将测试模块复制至该版本。
+解读差异之前，检查两个版本均支持夹具。
 
 ```sh
 (cd "$BASE/plugins/Runner/LocalAgent" && "$PYTHON" -m tests.test_behavior_replay --record "$RESULTS/base.json")
 (cd "$CANDIDATE/plugins/Runner/LocalAgent" && "$PYTHON" -m tests.test_behavior_replay --record "$RESULTS/new.json" --compare "$RESULTS/base.json")
 ```
 
-Each run checks independent expectations for streaming and non-streaming history compaction, ordered tool calls, follow-up acknowledgement, an empty follow-up and cancellation before delivery. The record captures model inputs, tool arguments, output events and usage. A historical expectation failure remains a failure even when comparing two identical recordings. This fixture exercises the plugin interface. An in-process runner from before the plugin migration needs a separate adapter and does not support every scenario.
+每次运行独立检查流式和非流式历史压缩、有序工具调用、后续消息确认、
+空后续消息以及投递前取消的预期行为。
+记录捕获模型输入、工具参数、输出事件及用量。
+历史预期失败即使比较两个完全相同的记录也仍然是失败。
+此夹具覆盖插件接口。插件迁移前的进程内 runner 需要独立适配器且不支持所有场景。
 
-## Check delivery and revocation
+## 检查投递与撤销
 
-Run from the repository root in the indicated environment.
+在指定环境中从仓库根目录运行。
 
 ```sh
 (cd sdk && uv run python -m pytest tests/runtime/io/test_rpc_delivery.py)
 uv run python -m pytest tests/integration/plugin/test_artifact_live_bridge.py -k concurrent_revocation
 ```
 
-The SDK tests inject faults between two real handlers on an in-memory link. An outstanding request loses its connection both when a write was dropped and when only the reply was dropped. The caller cannot infer the outcome from the disconnect. An independent ledger read after reconnect distinguishes the two cases and checks that reconnect did not repeat the write. The test covers in-flight deduplication. An application retry with a new request ID has separate semantics.
+SDK 测试在内存链路上的两个真实处理函数之间注入故障。
+无论是写入丢弃还是仅回复丢弃，未完成的请求都会失去连接。
+调用方无法根据断开连接推断结果。
+重连后独立读取账本可区分两种情况并检查重连未重复写入。
+测试覆盖进行中的去重。使用新请求 ID 的应用重试具有独立语义。
 
-The Core test pauses four admitted writes at the artifact service, revokes the installation grant on a second replica sharing SQLite and checks records, bytes and cleanup. It also exercises another installation and the same plugin in another Workspace. The gate precedes the service's final permission check. It cannot roll back a write already committed.
+Core 测试在制品服务处暂停四个已准入的写入，在共享 SQLite 的第二个副本上撤销安装授权，
+并检查记录、字节和清理。还覆盖其他安装及另一 Workspace 中的相同插件。
+关卡位于服务的最终权限检查之前。不能回滚已提交的写入。
 
-Runner and SDK CI also run three fixed mutations, each in a temporary copy. Run them manually with the corresponding project's test interpreter.
+Runner 和 SDK CI 也运行三种固定变异，各自在临时副本中执行。
+手动运行时使用相应项目的测试解释器。
 
 ```sh
 (cd plugins/Runner/LocalAgent && uv run --extra dev python ../../../scripts/gates/check_agent_mutations.py delivery steering)
 (cd sdk && uv run python ../scripts/gates/check_agent_mutations.py duplicate)
 ```
 
-Both selected modes must pass, fail by assertion when the fault is present, and pass after restoration. A missing anchor, skip, timeout, import error or surviving mutant fails the check. Update the anchor and demonstrate the same failure when refactoring the guarded condition. Use [mutation audit](mutation-pilot-gate.md) for broader exploratory runs.
+两种选定模式都必须通过，在故障存在时因断言而失败，且恢复后再次通过。
+锚点缺失、跳过、超时、导入错误或存活变异体均使检查失败。
+重构受保护条件时更新锚点并证明相同的失败。
+更广泛的探索性运行请使用[变异审计](mutation-pilot-gate.md)。
 
-## Cancel an active tool
+## 取消活动工具
 
-The standard `isolation` suite cancels one debug stream while another conversation is active. For a local Docker daemon and PostgreSQL test database, use this additional load profile in a private QA environment.
+标准 `isolation` 套件在另一会话活跃时取消一个调试流。
+对于本地 Docker 守护进程及 PostgreSQL 测试数据库，
+在私有 QA 环境中使用此额外负载配置。
 
 ```sh
 LANGBOT_QA_CANCEL_PRESSURE=1 python -m tools.runners.regression_ci \
@@ -45,45 +65,85 @@ LANGBOT_QA_CANCEL_PRESSURE=1 python -m tools.runners.regression_ci \
   --lbctl "$LBCTL_BIN" --plugins plugins --output .qa/isolation-pressure
 ```
 
-Before closing the stream, the test observes a running tool and 19 active neighboring Runs. It checks their persisted time intervals again at the close timestamp and verifies each reply, model request and terminal state. The original container ID and exec ID must show an unsuccessful exit before the delayed marker command could finish. The ordinary suite also checks the replacement and the marker after the deadline. A missing Docker event or insufficient overlap fails the experiment. This test assumes the harness and Docker daemon share a clock. It cannot detect arbitrary external side effects.
+关闭流之前，测试观测到一个运行中的工具及 19 个活跃邻近 Run。
+它在关闭时间戳再次检查其持久化时间区间，并验证每个回复、模型请求及终态。
+原始容器 ID 和 exec ID 必须显示在延迟标记命令能够完成之前已非成功退出。
+普通套件还检查替换及截止时间后的标记。
+缺少 Docker 事件或重叠不足使实验失败。
+此测试假定测试工具和 Docker 守护进程共享时钟。无法检测任意外部副作用。
 
-In `gate/suite/cases.json`, `close_to_terminal_ms` measures the stored terminal timestamp. `cancel_observed_ms` includes polling and independent verification. `old_box.close_to_box_stop_ms` measures the original container's lifetime after close. This is one real cancellation. Cancellation poll counts in mixed load do not measure time to stop an active tool.
+在 `gate/suite/cases.json` 中，`close_to_terminal_ms` 测量存储的终态时间戳。
+`cancel_observed_ms` 包含轮询和独立验证。
+`old_box.close_to_box_stop_ms` 测量关闭后原始容器的存活时长。
+这是一次真实取消。混合负载中的取消轮询次数不衡量停止活动工具的时间。
 
-## Compare Daily Endurance runs
+## 比较每日耐久运行
 
-Each mixed request must reconcile across HTTP, the mock model, the owning Run and its ordered event stream. The successful turn has exactly one completed message and one terminal event. The scripted Box turn also requires two ordered, paired commands. Post-terminal host audit records are allowed. A disconnected debug stream can instead be finalized by the host with a cancelled status.
+每个混合请求必须在 HTTP、模拟模型、所属 Run 及其有序事件流之间对账一致。
+成功轮次恰有一条已完成消息和一个终态事件。
+脚本化 Box 轮次还要求两个有序、配对的命令。
+允许终态后的 Host 审计记录。断开的调试流也可由 Host 以已取消状态终结。
 
 ```sh
 python -m tools.runners.endurance_baseline "$BASE_RUN" "$NEW_RUN" \
   --backend postgresql --profile tools/profiles/nightly-pressure.json --output comparison.json
 ```
 
-Specify `sqlite` for the SQLite lane. Each input is a run root containing `gate/` and `plugins/` or a downloaded lane artifact. Compare identical untraced profiles. For a short local run, supply the actual profile JSON to both the load generator and the comparator.
+对于 SQLite 通道指定 `sqlite`。
+每个输入是包含 `gate/` 和 `plugins/` 的运行根目录，或下载的通道制品。
+比较相同且未启用跟踪的配置。
+对短本地运行，将实际配置 JSON 同时提供给负载生成器及比较器。
 
-Scheduled and extended untraced Daily jobs compare each phase to the latest eligible earlier scheduled Daily on the default branch. A successful run qualifies. If the run failed elsewhere, both mixed jobs and the combined coverage and performance job must have succeeded. Runs predating that gate require the original coverage dashboard job instead. A failed or incomplete comparison cannot advance the rolling reference.
+定时及扩展的未启用跟踪的 Daily 任务将每个阶段与默认分支上最近一个有资格的较早定时 Daily 比较。
+成功运行具有资格。如果运行在其他位置失败，则两项混合任务及合并覆盖率和性能任务必须成功。
+早于该关卡的运行改为需要原始覆盖率仪表板任务。
+失败或不完整的比较不能推进滚动参考。
 
-The workflow selects artifacts per database, including partial reruns. Hosted comparisons ignore ephemeral host names and require the same architecture and CPU count. Missing evidence, a failed business gate, a changed workload, or fewer than 30 successes per scenario and phase makes the verdict `INCOMPLETE` and fails the job.
+工作流按数据库选择制品，包括部分重跑。
+托管比较忽略临时主机名，要求相同架构及 CPU 数量。
+缺少证据、业务关卡失败、工作负载改变，或每个场景和阶段成功数少于 30，
+均使判定为 `INCOMPLETE` 并导致任务失败。
 
-| Metric | Regression threshold |
+| 指标 | 回归阈值 |
 | --- | --- |
-| Sent / planned, successful RPS including drain | More than 10% lower |
-| Dispatch rate in the second half of a sustained phase of at least 900 seconds | More than 10% lower |
-| Per-scenario HTTP P95 | More than 20% higher |
-| Core, Runtime and Box peak RSS and cooldown tail median RSS | More than 10% higher |
-| Core GC milliseconds per successful request in a sustained phase | More than 15% higher |
+| 已发送/计划量、包含排空的成功 RPS | 降低超过 10% |
+| 至少 900 秒持续阶段后半段的分派速率 | 降低超过 10% |
+| 每场景 HTTP P95 | 增加超过 20% |
+| Core、Runtime 和 Box 峰值 RSS 及冷却末尾 RSS 中位数 | 增加超过 10% |
+| 持续阶段每成功请求的 Core GC 毫秒数 | 增加超过 15% |
 
-The report warns about unmet target RPS even when the relative comparison passes. It reports short-phase GC changes separately because one collection can cross a phase boundary. A legacy baseline without any process GC counters produces a warning. A missing candidate counter or a counter reset invalidates the comparison.
+即使相对比较通过，未达到目标 RPS 时报告也会警告。
+短阶段 GC 变化单独报告，因为一次回收可能跨越阶段边界。
+无任何进程 GC 计数器的旧基线产生警告。
+候选计数器缺失或重置使比较失效。
 
-A rolling comparison can miss gradual degradation. To freeze a reference or change the workload, set the repository variable `DAILY_PERFORMANCE_BASELINE_RUN_ID` to an earlier completed scheduled Daily from the default branch with passing mixed evidence on both databases. This overrides rolling selection. The run must remain in the latest 50 completed scheduled runs with unexpired artifacts. Clear the pin after a successful comparison to return to the rolling baseline.
+滚动比较可能遗漏逐步退化。
+如需冻结参考或改变工作负载，将仓库变量 `DAILY_PERFORMANCE_BASELINE_RUN_ID`
+设为默认分支上较早完成且两个数据库混合证据均通过的定时 Daily。
+这会覆盖滚动选择。该运行必须仍位于最近 50 次已完成定时运行之中，
+且制品未到期。成功比较后清除固定设置，恢复滚动基线。
 
-### Docker Box RSS comparison during the observation period
+### 观察期 Docker Box RSS 比较
 
-Scheduled and extended untraced mixed runs on SQLite and PostgreSQL record two measurements in parallel. The existing three-second process-tree peak and cooldown checks still decide the job and baseline eligibility. A failed peak check still blocks promotion. Core, Runtime, container checks and load generation are unchanged.
+SQLite 和 PostgreSQL 上的定时及扩展未启用跟踪的混合运行并行记录两项测量。
+已有三秒进程树峰值及冷却检查仍决定任务和基线资格。
+峰值检查失败仍阻止提升。Core、Runtime、容器检查及负载生成保持不变。
 
-The second measurement reads only the Box process tree from Linux procfs once per second. Each phase stores `box-rss.jsonl` beside `resources.jsonl`. To collect it locally, set `LANGBOT_QA_BOX_RSS_SHADOW=true` on the Docker Endurance run. Compare the two artifacts with the same command above. The job summary and the `box_rss_shadow` section of each database report show what the proposed rule would have decided.
+第二项测量每秒仅从 Linux procfs 读取一次 Box 进程树。
+每个阶段在 `resources.jsonl` 旁存储 `box-rss.jsonl`。
+若要本地采集，在 Docker Endurance 运行中设置 `LANGBOT_QA_BOX_RSS_SHADOW=true`。
+使用上述同一命令比较两份制品。
+任务摘要及各数据库报告的 `box_rss_shadow` 部分显示拟议规则会如何判定。
 
-- During load, including drain, compare the largest mean of 30 consecutive one-second samples. Move the window forward one sample at a time. Reuse the existing median over the final 30 seconds of cooldown.
-- A rise above 10% in either sustained or cooldown RSS gives `REGRESSION`. If only a raw peak rises above 10% at either cadence, the result is `WARN`. Inspect the recorded peak time, process count and root RSS to distinguish a larger Box process from overlapping CLI children.
-- `NO_BASELINE` means the reference lacks one-second evidence. Keep the candidate measurements for the next comparison. Missing candidate data, gaps, invalid timestamps, a changed process identity or an incompatible primary comparison give `INCOMPLETE`. Never substitute the old three-second samples.
+- 负载期间（包括排空）比较连续 30 个每秒样本的最大均值。
+  每次向前移动一个样本的窗口。复用已有冷却最后 30 秒中位数。
+- 持续 RSS 或冷却 RSS 任意一项上升超过 10% 判为 `REGRESSION`。
+  若仅任一采样频率的原始峰值上升超过 10%，结果为 `WARN`。
+  检查记录的峰值时间、进程数和根 RSS，以区分更大的 Box 进程与重叠 CLI 子进程。
+- `NO_BASELINE` 表示参考缺少一秒采样证据。
+  保留候选测量供下一次比较。候选数据缺失、间隙、非法时间戳、进程标识改变
+  或不兼容的主比较均判为 `INCOMPLETE`。绝不以旧三秒样本替代。
 
-The mixed job's observation table shows current peaks and the highest 30 s mean even when a plugin or workload change prevents comparison. The additional verdict is advisory. Review disagreements on both databases before switching gates. Use the explicit pin to hold a known reference while investigating a shadow-only change.
+即使插件或工作负载变更阻止比较，混合任务的观察表仍显示当前峰值和最高 30 秒均值。
+额外判定为建议性质。切换关卡前审查两个数据库的判定分歧。
+调查仅影子测量的变化期间，使用显式固定设置保持已知参考。

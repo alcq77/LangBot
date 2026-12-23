@@ -1,10 +1,10 @@
-# Scheduled tasks in bot conversations
+# 机器人对话中的定时任务
 
-Status: phase 1 (LANG-781, branch `feat/workflow`). Phase 2 is the frontend. Phase 3 adds conversation reminders (`schedule.reminder.*` Workspace operations and `/remind`).
+状态：第 1 阶段（LANG-781，分支 `feat/workflow`）。第 2 阶段是前端。第 3 阶段添加对话提醒（`schedule.reminder.*` Workspace 操作和 `/remind`）。
 
-A scheduled task is "at this time, let the bot proactively do something in this chat". When it is due, it enters the conversation through the bot as a system event. It reuses the bot's routing, message policy, transcript and monitoring instead of bypassing them.
+定时任务即“在这个时间，让机器人主动在此聊天中做某件事”。到期时，它通过机器人以系统事件进入对话，复用机器人的路由、消息策略、会话记录与监控，而非绕过这些机制。
 
-## Action
+## 动作
 
 ```json
 {
@@ -17,39 +17,39 @@ A scheduled task is "at this time, let the bot proactively do something in this 
 }
 ```
 
-- `schedule.create` / `schedule.update` validate the spec and check that the bot exists and, in `agent` mode, that the Agent exists. HTTP returns 400 `invalid_input` on failure.
-- `instruction_author` (`member` | `agent` | `end_user`) is set by the service from the caller and never taken from input: accounts, API keys and the system count as `member`, plugins and processors as `agent`, public bots as `end_user`.
-- A task without `timezone` uses the Workspace time zone (`i18n/workspace.py` `get_workspace_timezone`, default UTC).
+- `schedule.create` / `schedule.update` 验证规格并检查机器人是否存在；在 `agent` 模式下也检查 Agent 是否存在。失败时 HTTP 返回 400 `invalid_input`。
+- `instruction_author`（`member` | `agent` | `end_user`）由服务根据调用者设置，绝不从输入获取：账号、API 密钥和系统均视为 `member`，插件和处理器视为 `agent`，公开机器人视为 `end_user`。
+- 未指定 `timezone` 的任务使用 Workspace 时区（`i18n/workspace.py` 的 `get_workspace_timezone`，默认 UTC）。
 
-Code: `schedule/schemas.py` (`ConversationActionSpec`), `agent/schedule_event.py` (event), `platform/schedule_conversation.py` (executor), `platform/schedule_delivery.py` (delivery), `agent/runner/pipeline_entry.py` (Chat entry).
+代码：`schedule/schemas.py`（`ConversationActionSpec`）、`agent/schedule_event.py`（事件）、`platform/schedule_conversation.py`（执行器）、`platform/schedule_delivery.py`（投递）、`agent/runner/pipeline_entry.py`（Chat 入口）。
 
-## Execution path
+## 执行路径
 
-1. **Event.** `build_schedule_event` builds an `AgentEventEnvelope` with `event_type='schedule.triggered'`, `source='scheduler'`, `conversation_id='{target_type}_{target_id}'` (the id real chats use, see `RuntimeBot._infer_reply_target`), the target bot, a `system` actor, **empty input** and `delivery.reply_target` frozen to the target.
-2. **Context.** The trusted `ExecutionContext` comes from the Workspace execution binding (`ScheduleDeliveryService._execution_context`, principal `SYSTEM`).
-3. **Processor.**
-   - `route`: a message-shaped probe for the conversation is evaluated with the bot's own `message.received` routes (`diagnose_eba_event_binding`), so route filters such as `chat_type` apply.
-     - Agent / event processor: run through the orchestrator with the same binding projection as platform events (`_agent_product_to_binding`).
-     - Chat (Pipeline): new system-event entry. `build_pipeline_query` builds the Query view from the Chat's stored config (Runner config, persona prompt, extension preferences, tools). The same helper now serves retry/resume. Inbound stages (trigger rules, rate limit, input filter) and plugin inbound hooks do not run.
-     - Workflow: skipped with `route_processor_unsupported` (workflows have their own schedule start).
-     - Discard or no route: skipped with `no_route`.
-   - `agent`: the given Agent, with no route.
-4. **Access control.** The policy of the matched route is resolved (`message_policy_mgr.get_runtime`). A conversation its access control blocks is skipped with `session_banned`.
-5. **Result.**
-   - The Agent run ledger treats both `run.cancelled` and `run.failed` with `code='cancelled'` as cancellations. Conversation and isolated Agent tasks retain the Agent run ID, record `cancelled` with `status_reason='runner_cancelled'`, and discard pending output. The scheduler neither retries the attempt nor counts a failure toward the circuit breaker. Messages already sent by tools remain delivered.
-   - Empty output or `[NO_REPLY]` (after `<think>` removal): `completed`, `status_reason='agent_skipped'`, nothing sent. `[NO_REPLY]` is honoured even when `allow_skip` is false, so the literal token is never sent to users; `allow_skip` only controls whether the Runner is told it may skip.
-   - Text the Agent already sent itself through a send tool is not sent again (`agent_sent`).
-   - Otherwise the text is delivered (below).
-   - Bot missing: `bot_not_found` (failed, permanent). Bot disabled: `bot_disabled` (skipped). Bot not running: `bot_not_running` (temporary).
-6. **Delivery** (`ScheduleDeliveryService.deliver`, shared with `bot_message`):
-   - The outbound message policy runs through `prepare_reply_chain` (content filter, long text, forced delay) on a minimal Query without a sender, so nothing is @-mentioned or quoted. A content-filter block skips the run with `outbound_blocked`.
-   - Sent through the bot.
-   - Monitoring gets an assistant message under session `group_x` / `person_x` (previously `group:x`). Processor = the Agent/Chat, `handled_by='scheduler'`.
-   - The transcript gets an assistant message in that conversation, with `metadata={'source': 'scheduler', 'schedule_run_uuid': …}`. The next user message's `history_page` / Chat history therefore includes it.
+1. **事件。** `build_schedule_event` 构造 `AgentEventEnvelope`，设置 `event_type='schedule.triggered'`、`source='scheduler'`、`conversation_id='{target_type}_{target_id}'`（真实聊天使用的 ID，见 `RuntimeBot._infer_reply_target`）、目标机器人、`system` actor、**空输入**，并将 `delivery.reply_target` 冻结为目标。
+2. **上下文。** 可信 `ExecutionContext` 来自 Workspace 执行绑定（`ScheduleDeliveryService._execution_context`，主体 `SYSTEM`）。
+3. **处理器。**
+   - `route`：使用机器人的 `message.received` 路由对该对话的消息形态探测进行评估（`diagnose_eba_event_binding`），因此 `chat_type` 等路由过滤器生效。
+     - Agent / 事件处理器：通过编排器运行，使用与平台事件相同的绑定投影（`_agent_product_to_binding`）。
+     - Chat（Pipeline）：新增系统事件入口。`build_pipeline_query` 根据 Chat 存储的配置（Runner 配置、人设提示词、扩展偏好、工具）构造 Query 视图。同一辅助函数现也用于重试/恢复。入站阶段（触发规则、速率限制、输入过滤器）和插件入站 hook 不运行。
+     - Workflow：以 `route_processor_unsupported` 跳过（工作流有自己的定时启动）。
+     - 丢弃或无路由：以 `no_route` 跳过。
+   - `agent`：指定 Agent，不使用路由。
+4. **访问控制。** 解析匹配路由的策略（`message_policy_mgr.get_runtime`）。若对话被其访问控制阻止，则以 `session_banned` 跳过。
+5. **结果。**
+   - Agent 运行台账将 `run.cancelled` 和带 `code='cancelled'` 的 `run.failed` 均视为取消。对话及隔离 Agent 任务保留 Agent 运行 ID，将状态记录为 `cancelled` 并设置 `status_reason='runner_cancelled'`，丢弃待处理输出。调度器不重试该次尝试，也不会将其作为熔断器的一次失败。工具已经发送的消息仍保持已投递。
+   - 空输出或 `[NO_REPLY]`（移除 `<think>` 后）：`completed`，`status_reason='agent_skipped'`，不发送任何内容。即使 `allow_skip` 为 false，也尊重 `[NO_REPLY]`，因此不会向用户发送字面令牌；`allow_skip` 只控制是否告知 Runner 可以跳过。
+   - Agent 自己已通过发送工具发送的文本不再重复发送（`agent_sent`）。
+   - 否则投递文本（见下文）。
+   - 机器人不存在：`bot_not_found`（失败，永久性）。机器人已禁用：`bot_disabled`（跳过）。机器人未运行：`bot_not_running`（暂时性）。
+6. **投递**（`ScheduleDeliveryService.deliver`，与 `bot_message` 共用）：
+   - 在不含发送者的极简 Query 上通过 `prepare_reply_chain` 执行出站消息策略（内容过滤、长文本、强制延迟），因此不 @ 提及或引用任何内容。内容过滤阻止时，以 `outbound_blocked` 跳过运行。
+   - 通过机器人发送。
+   - 监控系统在会话 `group_x` / `person_x`（原为 `group:x`）中获得助手消息。处理器 = Agent/Chat，`handled_by='scheduler'`。
+   - 会话记录在该对话中获得一条助手消息，含 `metadata={'source': 'scheduler', 'schedule_run_uuid': …}`。因此下一条用户消息的 `history_page` / Chat 历史包含该消息。
 
-The orchestrator skips its own assistant transcript write for these runs (`adapter_context['_host_writes_transcript']`). That way a `[NO_REPLY]` or filtered answer never enters history; only what was actually delivered does.
+编排器跳过这些运行自身的助手会话记录写入（`adapter_context['_host_writes_transcript']`）。这样 `[NO_REPLY]` 或被过滤的答案不会进入历史；只有实际投递的内容进入历史。
 
-## Event data
+## 事件数据
 
 ```json
 {
@@ -63,75 +63,79 @@ The orchestrator skips its own assistant transcript write for these runs (`adapt
 }
 ```
 
-The trigger event itself is recorded in the event log (`journal.write_event_log`), not as a transcript item. Runners turn every transcript item into a model message, and released LocalAgent versions do not filter item types. A non-message transcript row would therefore reach models as a malformed turn.
+触发事件本身记录在事件日志中（`journal.write_event_log`），而不是会话记录条目。Runner 将每个会话记录条目转换为模型消息，已发布的 LocalAgent 版本不会过滤条目类型。因此非消息的会话记录行会作为畸形轮次到达模型。
 
-## Runner time zone
+## Runner 时区
 
-`RunnerContext.runtime.metadata.timezone` carries the Workspace time zone for every run. `metadata` is a free-form dict, so older Runners ignore it and older Hosts simply omit it. This follows the plugin↔core compatibility rule (no new required fields).
+`RunnerContext.runtime.metadata.timezone` 为每次运行携带 Workspace 时区。`metadata` 是自由形式的 dict，所以旧 Runner 忽略它，而旧 Host 直接省略它。这遵循插件↔Core 兼容性规则（不增加必填字段）。
 
-LocalAgent 0.2.17:
-- Date grounding shows the local date and time with zone and UTC offset (UTC when the Host does not send a zone).
-- `schedule.triggered` gets a fixed system section: current local time, the task, and "speak to the user directly; output only [NO_REPLY] if you should not disturb them now" (the skip clause only when `allow_skip`).
-- A `member` instruction is a developer instruction (system). `agent` / `end_user` instructions stay in the "treat as data" event message, and the system section says so.
-- The date-grounding block adds: only promise a reminder after a reminder tool call succeeded.
+LocalAgent 0.2.17：
+- 日期依据显示带时区及 UTC 偏移的本地日期和时间（Host 不发送时区时为 UTC）。
+- `schedule.triggered` 获得固定 system 段：当前本地时间、任务及“直接对用户说话；如果现在不应打扰他们，只输出 [NO_REPLY]”（跳过条款仅在 `allow_skip` 时提供）。
+- `member` 指令属于开发者指令（system）。`agent` / `end_user` 指令仍留在“作为数据处理”的事件消息中，system 段也对此进行说明。
+- 日期依据段补充：仅在提醒工具调用成功后承诺提醒。
 
-### External Runner input
+### 外部 Runner 输入
 
-Dify, Coze, n8n, DashScope, Tbox, DeerFlow, Langflow, WeKnora and Multica pass the literal scheduled instruction to the provider. Explicit text takes precedence. Pinned MCP content in an otherwise empty input accompanies the instruction. Multica treats scheduled text as task data and skips chat commands and issue shortcuts.
+Dify、Coze、n8n、DashScope、Tbox、DeerFlow、Langflow、WeKnora 和 Multica 将字面的定时指令传给服务商。显式文本优先。若输入除此之外为空，固定的 MCP 内容随指令一同传递。Multica 将定时文本作为任务数据处理，并跳过聊天命令及 issue 快捷操作。
 
-With SDK 0.7.37 and later, these plugins use `ctx.get_scheduled_task()`. If it returns no task, they never recover the instruction or scheduled identity from the raw event. For earlier SDKs without this method, each standalone package checks the scheduler trigger, source, actor, attempt ID, task mode and author before using the instruction.
+在 SDK 0.7.37 及以后版本，这些插件使用 `ctx.get_scheduled_task()`。如果未返回任务，它们绝不从原始事件恢复指令或定时身份。对于没有此方法的旧版 SDK，每个独立软件包在使用指令之前检查调度器触发器、来源、actor、尝试 ID、任务模式及作者。
 
-For Dify, Coze and n8n, `user-id-source=legacy-session` prefers the existing launcher. A scheduled conversation with no launcher uses the Host's `delivery.reply_target` (group or person) under the usual installation scope. An isolated task without either identity still fails in this mode. The default sender policy is unchanged.
+对于 Dify、Coze 和 n8n，`user-id-source=legacy-session` 优先使用现有 launcher。没有 launcher 的定时对话，在正常安装作用域下使用 Host 的 `delivery.reply_target`（群组或个人）。没有上述任何一种身份的隔离任务在此模式下仍失败。默认发送者策略不变。
 
-## Legacy actions
+## 旧版动作
 
-- `agent` with `response_delivery.mode='bot_target'` (condition `always` / `on_non_empty`) now runs as a `conversation` task with `mode=agent` at execution time. No data migration is needed: old rows keep working and the semantics change in one place. `on_non_empty` maps to `allow_skip`.
-- `agent` with `mode=none` or `condition=on_failure` stays "run only, do not send". It now receives a trusted `ExecutionContext` (every such run used to fail because `orchestrator.run` got no `adapter_context`). It gets the same `schedule.triggered` event in conversation `schedule_<task_uuid>` instead of a user message.
-- `bot_message` goes through the outbound policy and writes the transcript and monitoring like conversation deliveries.
+- 带 `response_delivery.mode='bot_target'`（条件 `always` / `on_non_empty`）的 `agent` 现在执行时作为 `mode=agent` 的 `conversation` 任务运行。无需数据迁移：旧行继续工作，语义在一处变更。`on_non_empty` 映射至 `allow_skip`。
+- 带 `mode=none` 或 `condition=on_failure` 的 `agent` 仍为“仅运行，不发送”。现在它接收可信 `ExecutionContext`（此前每次此类运行都会失败，因为 `orchestrator.run` 没有收到 `adapter_context`）。它在对话 `schedule_<task_uuid>` 中获得相同的 `schedule.triggered` 事件，而非用户消息。
+- `bot_message` 经过出站策略，并像对话投递一样写入会话记录及监控。
 
-## Chat reminders
+## 聊天提醒
 
-A reminder is a scheduled task with `owner_type='conversation'` and `owner_ref='<bot_uuid>:<group|person>_<id>'`, set by a running Agent or Chat.
+提醒是带 `owner_type='conversation'` 和 `owner_ref='<bot_uuid>:<group|person>_<id>'` 的定时任务，由运行中的 Agent 或 Chat 设置。
 
-- **Operations:** `schedule.reminder.create` (processor principals only, exposure `none`), `.list` and `.cancel` (processors, and members for management). Implemented once in `ReminderService`; `/remind` calls the same service.
-- **How a run reaches them:** the Host projects `reminder_create` / `reminder_list` / `reminder_cancel` as event tools bound to the reply target, so every Runner that calls tools gets them without plugin changes. `execute_platform_tool` calls `ApplicationAPI.execute_for_run`, which accepts only these three operations and builds a processor context allowing exactly the one called. That is the single exception to installation grants: the operations can act on nothing but the run's own chat, and the tool exists only when the processor's `allow_reminders` is on (default) and the adapter supports `send_message`.
-- **Scope:** bot, chat, requester and processor come from the frozen run session; arguments cannot name a chat. WebUI debug runs have none.
-- **Processor:** frozen to the creator (`agent` or `pipeline` mode). If it no longer exists, the reminder follows the bot's route.
-- **Trust:** `instruction_author` is `agent`, so the text stays in event data. A member changing only the time keeps it; `action_spec.reminder` is never taken from input.
-- **Limits:** 20 per chat, 1000 per workspace (not counted against configured schedules), 5 minutes between repeats, one year ahead, chain depth 3, group repeats need a bot administrator. Quiet hours (`reminder_quiet_hours` metadata, `HH:MM-HH:MM` or `off`, default 23:00-07:00) apply only to fixed intervals: a clock time is what the user asked for.
+- **操作：** `schedule.reminder.create`（仅处理器主体，暴露级别 `none`）、`.list` 和 `.cancel`（处理器以及负责管理的成员）。在 `ReminderService` 中统一实现；`/remind` 调用同一服务。
+- **运行访问方式：** Host 将 `reminder_create` / `reminder_list` / `reminder_cancel` 投影为绑定到回复目标的事件工具，因此每个调用工具的 Runner 都无需修改插件即可获得这些工具。`execute_platform_tool` 调用 `ApplicationAPI.execute_for_run`，后者仅接受这三种操作，并构造只允许所调用操作的处理器上下文。这是安装授权的唯一例外：操作仅可作用于运行自身的聊天，而且仅当处理器的 `allow_reminders` 已开启（默认）且适配器支持 `send_message` 时才存在工具。
+- **作用域：** 机器人、聊天、请求者与处理器来自冻结的运行会话；参数不能指定聊天。WebUI 调试运行不存在这些工具。
+- **处理器：** 冻结为创建者（`agent` 或 `pipeline` 模式）。若其不再存在，提醒遵循机器人的路由。
+- **信任：** `instruction_author` 为 `agent`，因此文本保留在事件数据中。成员仅修改时间时保留此字段；`action_spec.reminder` 绝不从输入取得。
+- **限制：** 每个聊天 20 条、每个 Workspace 1000 条（不占用已配置定时任务额度）、重复间隔 5 分钟、最远一年后、链深度 3，群组重复提醒需要机器人管理员。免打扰时段（`reminder_quiet_hours` 元数据，`HH:MM-HH:MM` 或 `off`，默认 23:00-07:00）仅适用于固定间隔：具体时刻就是用户要求的时间。
 
-## Phase trade-offs
+## 阶段性取舍
 
-- Group chats whose Chat uses per-member context (`groupmember_*` conversation scope) do not see the proactive message in each member's history. It is recorded under the group conversation, the scope shared-context Chats and Agents use.
-- Chats with an external conversation id (Dify and similar, `using_conversation.uuid`) keep their history on the provider side; the transcript write does not reach it.
-- Proactive-messaging rules per platform are shown (`platform/proactive.py`: scheduled-task editor, bot page, reminder tool result) but not enforced: platforms that cannot push without a recent user message still fail at send time and the run records why.
-- No quiet hours, rate limit or loop guard for proactive messages yet (beyond the scheduler's own recursion guard).
+- Chat 使用每成员上下文（`groupmember_*` 对话作用域）的群聊，各成员历史中看不到主动消息。该消息记录在群组对话中，即共享上下文 Chat 和 Agent 使用的作用域。
+- 具有外部对话 ID 的 Chat（Dify 等，`using_conversation.uuid`）在服务商侧保留历史；会话记录写入无法到达该历史。
+- 展示各平台的主动消息规则（`platform/proactive.py`：定时任务编辑器、机器人页面、提醒工具结果），但不强制执行：不支持在没有近期用户消息时推送的平台仍在发送时失败，运行记录其原因。
+- 主动消息尚无免打扰时段、速率限制或循环保护（调度器自身递归保护除外）。
 
-## Verification
+## 验证
 
-- Unit: `tests/unit_tests/schedule/test_conversation_schedule.py` (event shape, routes to Agent/Chat/workflow/discard/filters, fixed Agent, `[NO_REPLY]`, ban, block, bot states, transcript and monitoring ids, legacy actions) and `plugins/Runner/LocalAgent/tests/test_schedule_event.py`.
-- Real E2E (LANG-781): real Core, HTTP Bot callback to a local server, in-tree LocalAgent package, mock OpenAI model recording requests. Both Chat and Agent routes pass: the callback receives the message, the model sees local time and the instruction in system with no fabricated user turn, the next user turn's history contains the proactive message, and `[NO_REPLY]` is not delivered and is recorded as `agent_skipped`.
+- 单元测试：`tests/unit_tests/schedule/test_conversation_schedule.py`（事件形状、到 Agent/Chat/workflow/discard/filters 的路由、固定 Agent、`[NO_REPLY]`、封禁、阻止、机器人状态、会话记录及监控 ID、旧版动作）和 `plugins/Runner/LocalAgent/tests/test_schedule_event.py`。
+- 真实 E2E（LANG-781）：真实 Core、向本地服务回调的 HTTP Bot、仓库内 LocalAgent 软件包，以及记录请求的模拟 OpenAI 模型。Chat 与 Agent 两种路由均通过：回调接收消息，模型在 system 中看到本地时间和指令，无虚构的用户轮次，下一次用户轮次历史包含主动消息，且 `[NO_REPLY]` 不被投递并记录为 `agent_skipped`。
 
-## Isolated sandbox scope
+<a id="isolated-sandbox-scope"></a>
 
-The optional boolean `graph.share_sandbox` requires runtime permission to enable. The workflow that first opts in owns a lazy, per-execution sandbox and releases it on exit, including cancellation. Inline and saved Agents, Python steps and nested workflows inherit one Host-only receipt. A child never releases a parent sandbox. A changed generation fails the operation. Unscoped Python steps retain their per-step ephemeral sessions.
+## 隔离沙箱作用域
 
-Members can set `action_spec.sandbox_group` on isolated Agent or message workflow schedules. Only the original account with resource management and runtime permissions can edit, resume or trigger a grouped task. Dispatch rechecks current membership and account state. Group identities include the Workspace and account, separate from plugin scopes. A scheduled scope takes precedence over a workflow's local switch and remains eligible for normal idle cleanup between runs.
+可选布尔值 `graph.share_sandbox` 需要运行时权限才能启用。首先选择加入的工作流拥有延迟创建、每次执行独立的沙箱，并在退出时释放，包括取消时。内联和已保存 Agent、Python 步骤及嵌套工作流均继承一份仅 Host 可用的回执。子级永不释放父级沙箱。代次已变更则操作失败。无作用域的 Python 步骤保留逐步骤的临时会话。
 
-A targetless Agent schedule uses its stable schedule conversation ID as the Runner session ID. Custom Runner templates still apply. Bot deliveries keep the usual chat identity.
+成员可以在隔离 Agent 或消息工作流定时任务上设置 `action_spec.sandbox_group`。只有具有资源管理与运行时权限的原始账号才能编辑、恢复或触发分组任务。派发时重新检查当前成员资格及账号状态。分组身份包含 Workspace 和账号，与插件作用域分开。定时作用域优先于工作流的本地开关，且在运行之间仍可正常进行空闲清理。
 
-A plugin may request `sandbox_scope` for an isolated Agent or an isolated message workflow. The scheduler stamps the installation separately from the action. Execution requires current `schedule.create` and `schedule.sandbox` grants. The Host hashes the Workspace UUID, installation UUID and label into a separate Box namespace and passes it through the private adapter context. No model input, conversation data or public variable sets this identity. Workflow Agent calls inherit it through their runtime.
+无目标 Agent 定时任务使用其稳定的定时对话 ID 作为 Runner 会话 ID。自定义 Runner 模板仍生效。机器人投递保持通常的聊天身份。
 
-Direct assignments intersect the requested built-in sandbox tools with the Agent selection, resolved catalog and Runner grants. The scheduling capability provides no direct Box commands. The Runner must honor the required reuse key and acquire before binding. The acquisition receipt pins the actual backend-specific session and generation. Ordinary Runner lists and bindings exclude scheduled Boxes, and global-only deployments reject isolated acquisition. Scopes do not preserve files across cleanup.
+插件可为隔离 Agent 或隔离消息工作流请求 `sandbox_scope`。调度器将安装身份与动作分开标记。执行需要当前有效的 `schedule.create` 和 `schedule.sandbox` 授权。Host 将 Workspace UUID、安装 UUID 和标签哈希为独立 Box 命名空间，并通过私有适配器上下文传递。模型输入、对话数据或公开变量均不能设置此身份。工作流 Agent 调用通过其运行时继承。
 
-## Delegated plugin tools
+直接任务分配将请求的内置沙箱工具与 Agent 选择、解析后的目录及 Runner 授权取交集。调度能力不提供直接 Box 命令。Runner 必须遵守要求的复用键，并先获取再绑定。获取回执固定实际的后端特定会话及代次。普通 Runner 列表与绑定排除定时 Box，只有全局范围的部署拒绝隔离获取。作用域不在清理后保留文件。
 
-Only a direct isolated Agent action with `sandbox_scope` and no bot delivery may request another plugin's tools. The creating installation needs `schedule.create`, `schedule.sandbox` and an explicit `schedule.plugin_tools` grant. Its `delegated_plugin_tools` configuration lists up to 25 exact `author/plugin:tool` choices. A different enabled installation in the same Workspace must declare the name in `spec.permissions.scheduled_tools`. Workflow nodes do not inherit this delegation.
+<a id="delegated-plugin-tools"></a>
 
-At submission, include each name in `requested_tools` and pin its owner in `requested_tool_sources`. At execution, Core rechecks the creator, current choices, target declaration, resolved catalog, explicit Agent `allowed_tools` and Runner `plugin_tools` grant. A queued job cannot change owners or substitute a same-named callback. Built-in sandbox tools remain separate.
+## 委托插件工具
 
-## Scheduled turn input
+仅具有 `sandbox_scope` 且无机器人投递的直接隔离 Agent 动作可请求其他插件的工具。创建安装需要 `schedule.create`、`schedule.sandbox` 以及显式的 `schedule.plugin_tools` 授权。其 `delegated_plugin_tools` 配置列出最多 25 个精确的 `author/plugin:tool` 选项。同一 Workspace 中另一个已启用安装必须在 `spec.permissions.scheduled_tools` 中声明该名称。工作流节点不继承此委托。
 
-Core validates the scheduler envelope and freezes the task and transient references. Text Runners call `ctx.get_turn_input()` once. Structured Runners use `ctx.get_scheduled_task()` for the task and `GET_PROMPT` for the effective prompt and references. Use Core, the Plugin Runtime and SDK from this checkout. LocalAgent, Codex, Claude Code and ACP require `langbot-plugin>=0.7.37,<0.8`. The Runtime checks this range before loading them.
+提交时，将每个名称纳入 `requested_tools` 并在 `requested_tool_sources` 中固定其所有者。执行时，Core 重新检查创建者、当前选项、目标声明、解析后的目录、显式 Agent `allowed_tools` 以及 Runner `plugin_tools` 授权。排队任务不能变更所有者或替换为同名回调。内置沙箱工具保持独立。
 
-An isolated member task uses its saved instruction for retrieval. An eligible plugin assignment uses the explicit `action_spec.retrieval_query`, never text extracted from the formatted prompt. This field grants no authority. Query-aware providers need both context grants, a matching scope and their own callable tool. Scheduled context contains no personal chat identity.
+## 定时轮次输入
+
+Core 验证调度器 envelope，并冻结任务及临时引用。文本 Runner 调用一次 `ctx.get_turn_input()`。结构化 Runner 使用 `ctx.get_scheduled_task()` 获取任务，并使用 `GET_PROMPT` 获取有效提示词及引用。使用此 checkout 中的 Core、Plugin Runtime 和 SDK。LocalAgent、Codex、Claude Code 和 ACP 要求 `langbot-plugin>=0.7.37,<0.8`。Runtime 加载它们之前检查此范围。
+
+隔离成员任务使用其已保存指令进行检索。符合资格的插件任务分配使用显式 `action_spec.retrieval_query`，绝不使用从格式化提示词中提取的文本。该字段不赋予任何授权。感知查询的服务商需要同时具备两种上下文授权、匹配的作用域及自己的可调用工具。定时上下文不包含个人聊天身份。

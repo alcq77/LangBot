@@ -1,51 +1,50 @@
-# Daily Limit Plugin
+# 每日对话限制插件
 
-Limit the number of conversations **per session per day** for LangBot, with a built-in management **Page** to view, configure and reset limits — production ready.
+按**会话**限制 LangBot 每天的对话次数，并内置可视化**管理页面**，可查看、配置和重置各会话的限制——可用于生产环境。
 
-## Features
+## 功能
 
-- **Per-session daily limit** — each private chat / group is counted independently
-- **Management Page** (in the LangBot admin panel) to:
-  - View every tracked session with today's usage and a progress bar
-  - Set the **default limit for new sessions**
-  - **Override the limit for individual sessions**
-  - **Manually reset** a single session's counter, or reset all at once
-  - Stop tracking (remove) a session
-  - Edit the limit-reached message, silent mode, reset timezone and reset hour — no restart needed
-- **Silent mode** — drop over-limit messages with no reply
-- **Timezone-aware reset** — configure the UTC offset and hour for the daily rollover
-- **Persistent** — all state is stored in plugin storage and survives restarts
+- **按会话的每日限制**——每个私聊 / 群聊独立计数
+- **管理页面**（位于 LangBot 后台），可以：
+  - 查看所有被追踪的会话，含今日用量与进度条
+  - 设置**新会话的默认上限**
+  - 为**单个会话单独设置上限**
+  - **手动重置**单个会话计数，或一键全部重置
+  - 停止追踪（移除）某个会话
+  - 修改超限提示语、静默模式、重置时区与重置时间点——无需重启
+- **静默模式**——超限消息直接丢弃，不回复
+- **时区感知重置**——可配置每日重置的 UTC 偏移与时间点
+- **持久化**——所有状态存储在插件存储中，重启后依然保留
 
-## Components
+## 组件
 
-| Path | Type | Purpose |
-|------|------|---------|
-| `main.py` | Plugin | Shared state, counting/limit/reset logic, persistence |
-| `components/event_listener/` | EventListener | Counts each conversation, blocks when the limit is reached |
-| `components/pages/manage/` | Page | Management UI (sessions, defaults, manual reset) |
+| 路径 | 类型 | 作用 |
+|------|------|------|
+| `main.py` | Plugin | 共享状态、计数/限制/重置逻辑、持久化 |
+| `components/event_listener/` | EventListener | 对每次对话计数，达到上限时拦截 |
+| `components/pages/manage/` | Page | 管理界面（会话、默认值、手动重置） |
 
-## Configuration
+## 配置项
 
-These are the **initial defaults**; everything is also editable live from the management Page.
+以下为**初始默认值**；所有项均可在管理页面中实时修改。
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `daily_limit` | integer | `50` | Default max conversations per session per day. `0` = unlimited. |
-| `limit_message` | string | `您今天的对话次数已达上限，请明天再来吧~` | Message shown when the limit is exceeded. |
-| `reset_timezone_offset` | integer | `8` | UTC offset in hours for daily reset (e.g. `8` for UTC+8, `9` for UTC+9). |
-| `reset_hour` | integer | `0` | Hour of the day (in configured timezone) when the counter resets. |
-| `silent_mode` | boolean | `false` | When enabled, excess messages are silently dropped. |
+| 选项 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `daily_limit` | integer | `50` | 每个会话每天的默认对话次数上限。`0` 表示不限制。 |
+| `limit_message` | string | `您今天的对话次数已达上限，请明天再来吧~` | 超出限制时显示的提示语。 |
+| `reset_timezone_offset` | integer | `8` | 每日重置的 UTC 偏移小时数（如东八区为 `8`，东九区为 `9`）。 |
+| `reset_hour` | integer | `0` | 每天重置计数器的时间点（按配置的时区）。 |
+| `silent_mode` | boolean | `false` | 开启后超限消息将被静默丢弃。 |
 
-## How It Works
+## 工作原理
 
-A **session** is `{type}:{id}` — a specific private chat or group. The EventListener hooks
-`PersonNormalMessageReceived` and `GroupNormalMessageReceived`; for every message it checks the
-session's counter against its effective limit (per-session override, or the global default).
-When the limit is reached it either replies with the limit message or silently drops the message
-(silent mode), and blocks the default LLM pipeline.
+一个**会话**即 `{type}:{id}`——某个具体的私聊或群聊。监听器挂接
+`PersonNormalMessageReceived` 与 `GroupNormalMessageReceived`，对每条消息检查该会话计数是否
+达到其有效上限（会话单独设置的值，或全局默认值）。达到上限时，根据配置回复提示语或静默丢弃
+（静默模式），并阻止默认的 LLM 流程。
 
-Counters roll over at the configured hour in the configured timezone. The management Page reads and
-mutates the same state via the plugin's `handle_api`, so changes take effect immediately.
+计数器在配置时区的配置时间点滚动重置。管理页面通过插件的 `handle_api` 读取并修改同一份
+状态，因此修改会立即生效。
 
-State is kept per installation, so the plugin can be placed on a shared worker: see
-[SHARED_RUNTIME.md](SHARED_RUNTIME.md).
+状态按安装保存，因此插件可以部署于共享工作进程；详见
+[SHARED_RUNTIME.md](SHARED_RUNTIME.md)。

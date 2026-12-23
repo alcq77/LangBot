@@ -1,72 +1,78 @@
-# Telegram 4.11 adapter acceptance
+# Telegram 4.11 适配器验收
 
-Validated on 2026-10-11 using the Telegram Web client and LangBot WebUI through computer use. Bot registration, bot configuration, processor bindings, group membership changes, and test messages were performed through the UI. No direct Bot API calls or database mutations were used to simulate acceptance traffic.
+2026-10-11 使用计算机操作，通过 Telegram Web 客户端及 LangBot WebUI 进行验证。
+机器人注册、机器人配置、处理器绑定、群成员变更与测试消息均通过 UI 执行。
+未通过直接 Bot API 调用或数据库变更模拟验收流量。
 
-## Environment
+## 环境
 
-- Core 4.11.0rc2, SDK 0.7.11rc2 on their main branches.
-- OSS development mode, standalone Plugin Runtime and standalone Docker-backed Box Runtime.
-- Dedicated new Telegram bot and dedicated test group; no unrelated conversations used.
-- Pipeline and Agent: LocalAgent with gemini-3-flash-preview. Plugin processors: RunnerDemo community and observer.
+- Core 4.11.0rc2、SDK 0.7.11rc2，均位于各自主分支。
+- OSS 开发模式，独立 Plugin Runtime 及独立 Docker 支持的 Box Runtime。
+- 专用新 Telegram 机器人及专用测试群；未使用无关会话。
+- 流水线与 Agent：LocalAgent 使用 gemini-3-flash-preview。插件处理器：RunnerDemo community 与 observer。
 
-## Real message coverage
+## 真实消息覆盖
 
-| Path | Verification |
+| 路径 | 验证 |
 | --- | --- |
-| Pipeline private text | TG-P01 received an actual reply. |
-| Pipeline group text and streaming | TG-G04 and TG-STREAM05; observed partial output growing from 12 to 22 to 60 lines, ending with STREAM-END. |
-| Pipeline private streaming | TG-PRIVATE-STREAM10; observed 8 partial lines progressing to 80 complete lines and STREAM-DONE. |
-| Pipeline incoming image | TG-IMG01 correctly identified the red left half and blue right half of a synthetic image. |
-| Pipeline incoming file | TG-FILE01 read marker TG-FILE-7319 and calculated 17 + 25 + 38 = 80. |
-| Pipeline outgoing media | TG-FILE07 delivered a real green PNG and verified.txt as Telegram attachments. |
-| Invalid image fallback | TG-FALLBACK08 delivered a-check.txt once and an intentionally invalid nine-byte PNG as a document once, without replaying the preceding file. |
-| Agent private and group | TG-A01/A02/A03 and TG-COEXIST01 exercised event_reply and real delivery. Historical conversation wording influenced early replies; explicit current instructions were used for subsequent media tests. |
-| Agent group image input | TG-AGENT-GIMG02 correctly identified left red/right blue. |
-| Agent group file input/output | TG-AGENT-GFILE01 read the marker and sum and delivered result.txt (27 bytes); run completed in 10.72 seconds. Downloaded the Telegram attachment and verified its contents: Code: TG-FILE-7319 and Sum: 80. |
-| Agent group image output | TG-AGENT-GOUT01 generated a real 64x64 PNG using Box, delivered it as a photo, and completed in 12.96 seconds. |
-| Plugin private/group text | TG-PLUGIN-P02 and TG-REACTION-02 echo replies were delivered with completed runs after fixing MessageResult. |
-| Plugin attachment events | Community processor independently recorded Image and File components, with completed runs. It intentionally sends no reply without its command prefix. |
-| Independent subscriptions | TG-COEXIST01 produced both the plugin reply and Agent reply. |
+| 流水线私聊文本 | TG-P01 收到真实回复。 |
+| 流水线群聊文本与流式 | TG-G04 与 TG-STREAM05；观察到部分输出从 12 行增长至 22 行再至 60 行，以 STREAM-END 结束。 |
+| 流水线私聊流式 | TG-PRIVATE-STREAM10；观察到 8 行部分输出发展为 80 行完整输出及 STREAM-DONE。 |
+| 流水线入站图片 | TG-IMG01 正确识别合成图片左半红色、右半蓝色。 |
+| 流水线入站文件 | TG-FILE01 读取标记 TG-FILE-7319，并计算 17 + 25 + 38 = 80。 |
+| 流水线出站媒体 | TG-FILE07 将真实绿色 PNG 及 verified.txt 作为 Telegram 附件发送。 |
+| 无效图片兜底 | TG-FALLBACK08 各交付一次 a-check.txt 及刻意构造的 9 字节无效 PNG（以文档方式发送），未重发前一个文件。 |
+| Agent 私聊及群聊 | TG-A01/A02/A03 与 TG-COEXIST01 验证 event_reply 及真实交付。历史会话措辞影响早期回复；后续媒体测试使用明确的当前指令。 |
+| Agent 群聊图片输入 | TG-AGENT-GIMG02 正确识别左红/右蓝。 |
+| Agent 群聊文件输入/输出 | TG-AGENT-GFILE01 读取标记及总和，并交付 result.txt（27 字节）；运行耗时 10.72 秒。下载 Telegram 附件并验证内容：Code: TG-FILE-7319 和 Sum: 80。 |
+| Agent 群聊图片输出 | TG-AGENT-GOUT01 使用 Box 生成真实 64x64 PNG，以照片形式交付，耗时 12.96 秒完成。 |
+| 插件私聊/群聊文本 | 修复 MessageResult 后，TG-PLUGIN-P02 与 TG-REACTION-02 的回显回复成功交付且运行完成。 |
+| 插件附件事件 | community 处理器独立记录 Image 与 File 组件，运行完成。没有其命令前缀时有意不回复。 |
+| 独立订阅 | TG-COEXIST01 同时产生插件回复与 Agent 回复。 |
 
-Agent event_reply is a complete send, not token streaming. RunnerDemo community provides progress logs but no streaming or generated-media command; those outputs were tested through Pipeline and Agent instead. This is not a claim that every processor implements every output mode.
+Agent event_reply 是完整发送，而非 token 流式。
+RunnerDemo community 提供进度日志，但没有流式或生成媒体命令；这些输出改由流水线及 Agent 测试。
+这并不表示每个处理器均实现所有输出模式。
 
-## Real event coverage
+## 真实事件覆盖
 
-| Event | UI action and observed result |
+| 事件 | UI 操作及观察结果 |
 | --- | --- |
-| message.received | Sent private/group text and attachments. |
-| message.edited | Edited TG-EDIT01; Agent reported the actual edited event. |
-| message.reaction | Added then removed thumbs-up; observer payloads retained the emoji with is_add true/false. |
-| group.member_joined | Added a dedicated existing test bot; observer recorded the event and community sent a welcome. |
-| group.member_left | Removed that test bot; event had is_kicked true and community sent a departure notice. |
-| group.member_banned | Restricted that test bot's sending permission; observer recorded the restriction event. |
-| bot.invited_to_group | Re-added the QA bot; observer completed at 10:04:12. |
-| bot.removed_from_group | Removed the QA bot while restricted; observer completed at 10:03:55. |
-| bot.muted | Disabled sending permission; indefinite duration was null after the fix. |
-| bot.unmuted | Restored sending while another restriction remained; observer completed at 10:02:29. |
-| platform.specific | Changed administrator status; observer recorded my_chat_member_updated. |
+| message.received | 发送私聊/群聊文本及附件。 |
+| message.edited | 编辑 TG-EDIT01；Agent 报告真实编辑事件。 |
+| message.reaction | 添加再移除点赞；observer 载荷保留表情，is_add 为 true/false。 |
+| group.member_joined | 加入现有专用测试机器人；observer 记录事件，community 发送欢迎消息。 |
+| group.member_left | 移除该测试机器人；事件 is_kicked 为 true，community 发送离开通知。 |
+| group.member_banned | 限制该测试机器人的发送权限；observer 记录限制事件。 |
+| bot.invited_to_group | 重新加入 QA 机器人；observer 在 10:04:12 完成。 |
+| bot.removed_from_group | 在限制状态下移除 QA 机器人；observer 在 10:03:55 完成。 |
+| bot.muted | 禁用发送权限；修复后无限期时长为 null。 |
+| bot.unmuted | 恢复发送但保留另一限制；observer 在 10:02:29 完成。 |
+| platform.specific | 改变管理员状态；observer 记录 my_chat_member_updated。 |
 
-This covers each declared event type, not every possible Telegram platform-specific subtype. Administrator-only updates were tested with a minimal administrator role in the dedicated group. Replying while muted/removed was not treated as an expected successful action.
+覆盖每个声明的事件类型，但非所有可能的 Telegram 平台专属子类型。仅管理员可用的更新在专用群组中使用最小管理员角色测试。
+被禁言/移除时回复，不视为预期成功操作。
 
-## Fixes driven by acceptance
+## 验收驱动的修复
 
-1. Normalize numeric conversation IDs before building the Agent protocol context.
-2. Return MessageResult from Telegram send/reply so successful delivery does not subsequently fail plugin action decoding.
-3. Deliver terminal stream attachments and remove an empty Thinking placeholder for attachment-only completions.
-4. Fall back to document delivery for known Telegram photo encoding/dimension rejections, preserving earlier deliveries.
-5. Register MessageReactionHandler with the correct keyword argument instead of accidentally filtering by chat ID.
-6. Preserve the removed emoji and distinguish additions from removals.
-7. Interpret Telegram's Unix-epoch restriction expiry as indefinite; calculate finite duration from event time.
-8. Recognize partial unmute and removal from a restricted state.
+1. 构建 Agent 协议上下文前规范化数字会话 ID。
+2. Telegram 发送/回复返回 MessageResult，避免成功交付后插件操作解码失败。
+3. 交付终态流式附件，并在仅附件完成时移除空 Thinking 占位符。
+4. 对已知 Telegram 图片编码/尺寸拒绝回退至文档交付，保留已完成的交付。
+5. 使用正确关键字参数注册 MessageReactionHandler，避免意外按会话 ID 过滤。
+6. 保留被移除的表情并区分添加与移除。
+7. 将 Telegram 以 Unix epoch 表示的限制到期视为无限期；有限时长从事件时间计算。
+8. 识别部分解除禁言及从限制状态移除。
 
-## Automated and documentation validation
+## 自动化及文档验证
 
-- 134 focused tests passed across Telegram legacy/new adapters, native stream completion, Omni parity, and Agent event-first protocol.
-- Ruff and git diff whitespace checks passed.
-- Chinese, English, and Japanese Telegram guides updated with processor selection, privacy mode, permissions, streaming/media boundaries, event semantics, and troubleshooting.
-- Sanitized real group screenshot included in all three guides; rendered image verified in the local built documentation.
-- Documentation tests and production static build passed (38 Node tests; 19 Python tests with one skip; 31 static-build tests).
+- Telegram 旧版/新版适配器、原生流式完成、Omni 一致性及 Agent 事件优先协议的 134 项针对性测试通过。
+- Ruff 与 git diff 空白检查通过。
+- 中文、英文及日文 Telegram 指南更新处理器选择、隐私模式、权限、流式/媒体边界、事件语义及故障排查。
+- 三份指南均包含脱敏真实群组截图；在本地构建文档中验证渲染图片。
+- 文档测试与生产静态构建通过（38 项 Node 测试；19 项 Python 测试，含一次跳过；31 项静态构建测试）。
 
-After synchronizing the documentation main branch, a stale DingTalk screenshot assertion in the migration test was updated to match the current guide; the full documentation suite passed again.
+同步文档主分支后，迁移测试中的过期钉钉截图断言更新以匹配当前指南；完整文档测试集再次通过。
 
-Provider-specific errors observed with an earlier model were separated from adapter failures; successful acceptance uses the model stated above. This validation does not assert compatibility with every model provider, Telegram update subtype, or plugin implementation.
+较早模型观察到的服务商专属错误与适配器故障区分；成功验收使用上述模型。
+此验证不声称兼容每种模型服务商、Telegram 更新子类型或插件实现。

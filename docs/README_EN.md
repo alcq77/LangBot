@@ -1,66 +1,75 @@
-> Edit documentation in [LangBot/docs](https://github.com/langbot-app/LangBot/tree/master/docs). The [langbot-docs repository](https://github.com/langbot-app/langbot-docs) is retained as a historical archive. Run the commands below from `LangBot/docs/`.
+> 请在 [LangBot/docs](https://github.com/langbot-app/LangBot/tree/master/docs) 编辑文档。[langbot-docs 仓库](https://github.com/langbot-app/langbot-docs) 作为历史归档保留。请在 `LangBot/docs/` 下运行以下命令。
 
-# [LangBot](https://github.com/langbot-app/LangBot) Official Documentation
+<a id="langbothttpsgithubcomlangbot-applangbot-official-documentation"></a>
 
-> This repository is the documentation repository for LangBot. Code repository:  
-> [LangBot Code Repository](https://github.com/langbot-app/LangBot)  
-> This is the documentation for LangBot 4.0. For 3.0 documentation, please see the [langbot-docs v3 branch](https://github.com/langbot-app/langbot-docs/tree/v3)
+# [LangBot](https://github.com/langbot-app/LangBot) 官方文档
 
-## Contributing to Documentation
+> 本仓库为 LangBot 的文档仓库，代码仓库：
+> [LangBot 代码仓库](https://github.com/langbot-app/LangBot)\
+> 这是 LangBot 4.0 的文档，3.0 文档请见 [langbot-docs 的 v3 分支](https://github.com/langbot-app/langbot-docs/tree/v3)
 
-The documentation is built with [Fumapress](https://press.fumadocs.dev/) and [Fumadocs](https://fumadocs.dev/). Local development requires Node.js 24 or later.
+<a id="contributing-to-documentation"></a>
 
-Clone LangBot, enter its `docs/` directory, and install dependencies:
+## 参与编写
+
+文档使用 [Fumapress](https://press.fumadocs.dev/) 和 [Fumadocs](https://fumadocs.dev/) 生成，本地开发需要 Node.js 24 或更高版本。
+
+Clone LangBot 主仓后进入 `docs/` 目录，执行以下命令安装依赖：
 
 ```bash
 npm ci
 ```
 
-After completion, you can modify the documentation. After modifications, use the following command to start locally:
+完成后即可修改文档，修改完后使用以下命令本地启动预览：
 
 ```bash
 npm run dev
 ```
 
-### Using Images
+<a id="using-images"></a>
 
-Place images in the `images` directory, then reference them using the absolute path (relative to the project root), such as:
+### 使用图片
+
+把图片放到 `images` 目录下，然后在文档中使用绝对路径引用（相对于项目根目录），如：
 
 ```markdown
 ![image](/images/xxx.png)
 ```
 
-### Deployment Details
+<a id="deployment-details"></a>
 
-The documentation is built as a static site in `dist/public` and hosted on Cloudflare Pages. Type checking, documentation contract tests, and a full static build run before deployment.
+### 部署细节
 
-### Agent-readable exports
+文档构建为 `dist/public` 下的静态站点，并托管在 Cloudflare Pages。部署前会运行类型检查、文档契约测试及完整静态构建。
 
-`npm run build` generates agent text after finalizing the `/docs` base path and
-sitemaps. Every published page has a canonical `.md` companion, advertised by an
-HTML `rel="alternate" type="text/markdown"` link without changing the visible UI.
+<a id="agent-readable-exports"></a>
 
-- `/docs/llms.txt` and `/docs/llms-full.txt`: all-language index and complete text.
-- `/docs/{en,zh,ja}/llms.txt` and `llms-full.txt`: language-specific exports.
-- `llm.txt` is an identical compatibility alias for each `llms.txt` index.
-- `/docs/openapi/service-api-{en,zh,ja}.json`: complete API specifications.
+### Agent 可读导出
 
-The generator reads canonical MDX with a Markdown AST (not compiled image
-variables), preserves callout titles and literal image URLs, and exports every
-API operation with its request/response contract, security and transitive schema
-references. Unknown semantic JSX or executable expressions fail the build rather
-than silently losing content. Generated files stay in `dist/public`; edit source
-MDX/OpenAPI, not generated Markdown. `npm test` covers conversion, and
-`npm run test:static` verifies sitemap coverage, discovery, links and API contracts
-after a build. Run `npm run generate:agent-docs` to regenerate text in an existing
-finalized build.
+`npm run build` 会在 `/docs` 基路径和站点地图处理完成后生成 Agent 文本。
+每个已发布页面都有规范的 `.md` 副本，HTML 使用 `rel="alternate" type="text/markdown"`
+声明该地址，不改变可视界面。
 
-### Some Standardization Guidelines
+- `/docs/llms.txt`、`/docs/llms-full.txt`：全部语言的索引与完整正文。
+- `/docs/{en,zh,ja}/llms.txt`、`llms-full.txt`：对应语言的索引与正文。
+- 各目录的 `llm.txt` 是 `llms.txt` 内容完全相同的兼容别名。
+- `/docs/openapi/service-api-{en,zh,ja}.json`：完整 API 规范。
 
-- Folder and file naming: **Use all lowercase, separate words with `-`, such as** `plugin-intro.mdx`
-- Sub-file (folder) naming: **No prefix** (i.e., the folder name), such as: in the `deploy` folder, the folder `langbot`, the `manual` file in the `langbot` folder is called `manual.mdx`
-- Documentation files should use `.mdx`; the build adapter converts existing Mintlify-compatible components into Fumadocs-renderable markup.
-- Configure sidebar navigation structure in `docs.json`.
+生成器使用 Markdown AST 解析规范 MDX（而非编译后的图片变量），保留提示框标题及原始图片 URL；每个 API
+操作包含请求、响应、鉴权及递归引用的 schema。遇到未支持的语义 JSX 或可执行
+表达式会中止构建，避免静默丢失正文。请修改 MDX/OpenAPI 源文件，不要编辑
+`dist/public` 中的生成结果。`npm test` 检查转换逻辑，构建后的
+`npm run test:static` 检查站点地图覆盖、HTML 发现链接、内部链接与 API 契约。
+已有完成最终构建的站点可使用 `npm run generate:agent-docs` 单独更新文本。
+
+<a id="some-standardization-guidelines"></a>
+
+### 一些规范化标准
+
+- 文件夹和文件的命名：**一律使用全小写，单词直接`-`隔开，如**`plugin-intro.mdx`
+- 子文件（夹）的命名，**不加前缀**（即文件夹的名称），如：`deploy`文件夹下的，文件夹`langbot`，`langbot`文件夹下的`manual`文件称之为`manual.mdx`
+- 文档文件格式统一使用 `.mdx`；构建脚本会把现有 Mintlify 兼容组件转换为 Fumadocs 可渲染格式。
+- 在 `docs.json` 中配置侧边栏导航结构。
 
 ---
 

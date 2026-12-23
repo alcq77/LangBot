@@ -1,15 +1,13 @@
-# LangBot QA Skills User Guide
+# LangBot QA 技能用户指南
 
-Use this guide as the first operational path after reading `README.md` and
-`AGENTS.md`.
+阅读 `README.md` 与 `AGENTS.md` 后，将本指南作为首选操作流程。
 
-## 1. Configure Local Inputs
+## 1. 配置本地输入
 
-Read `skills/.env`, then create `skills/.env.local` for machine-local values.
-Do not commit `.env.local`, browser profiles, reports, tokens, API keys, OAuth
-state, or provider credentials.
+阅读 `skills/.env`，然后创建 `skills/.env.local` 存放本机值。
+不要提交 `.env.local`、浏览器配置文件、报告、令牌、API 密钥、OAuth 状态或服务商凭据。
 
-Minimum local fields for live browser QA:
+真实浏览器 QA 的最少本地字段：
 
 ```bash
 LANGBOT_REPO=/path/to/LangBot
@@ -22,14 +20,13 @@ LANGBOT_CHROMIUM_EXECUTABLE=/path/to/chromium-or-playwright-chrome
 LANGBOT_E2E_LOGIN_USER=qa-local@example.com
 ```
 
-`LANGBOT_E2E_LOGIN_USER` is a local QA account. The setup automation uses the
-LangBot recovery key from the active checkout to initialize or refresh that
-local account and write a browser `localStorage` token. It does not need the
-user's GitHub or Space credentials.
+`LANGBOT_E2E_LOGIN_USER` 为本地 QA 账户。
+设置自动化使用当前检出版本的 LangBot 恢复密钥初始化或刷新该本地账户，并写入浏览器 `localStorage` 令牌。
+不需要用户的 GitHub 或 Space 凭据。
 
-## 2. Check Readiness
+## 2. 检查就绪情况
 
-From `skills/`:
+从 `skills/` 执行：
 
 ```bash
 bin/lbs env show
@@ -38,51 +35,45 @@ bin/lbs validate
 bin/lbs index --check
 ```
 
-`env doctor` should report reachable backend and frontend URLs before live
-browser cases are run. Missing Space provider credentials are not a LangBot
-product pass; classify them as `env_issue` and configure the local Space
-provider before measuring Debug Chat performance.
+运行真实浏览器用例前，`env doctor` 应报告后端及前端 URL 可达。
+缺少 Space 服务商凭据不等于 LangBot 产品通过；分类为 `env_issue`，并在测量调试聊天性能前配置本地 Space 服务商。
 
-## 3. Start Services
+## 3. 启动服务
 
-Start the backend from `LANGBOT_REPO`:
+从 `LANGBOT_REPO` 启动后端：
 
 ```bash
 cd "$LANGBOT_REPO"
 uv run main.py
 ```
 
-Start the standalone frontend from `LANGBOT_WEB_REPO` and point it at the
-backend:
+从 `LANGBOT_WEB_REPO` 启动独立前端并使其指向后端：
 
 ```bash
 cd "$LANGBOT_WEB_REPO"
 VITE_API_BASE_URL="$LANGBOT_BACKEND_URL" pnpm dev --host 0.0.0.0
 ```
 
-If `VITE_API_BASE_URL` is missing, browser tests can load the Vite page but send
-API requests to the frontend port, which produces false UI failures.
+若缺少 `VITE_API_BASE_URL`，浏览器测试虽可加载 Vite 页面，却将 API 请求发往前端端口，导致虚假 UI 失败。
 
-## 4. Prepare User-Path Fixtures
+## 4. 准备用户路径测试数据
 
-For local-agent Debug Chat cases and the user-path performance gate:
+对于 Local Agent 调试聊天用例及用户路径性能门禁：
 
 ```bash
 node scripts/e2e/ensure-local-agent-pipeline.mjs --write-env
 ```
 
-The script:
+脚本执行：
 
-- refreshes the local QA login and browser token;
-- marks the local wizard as skipped;
-- creates or updates a local QA pipeline;
-- scans Space LLM models, tests candidates, and switches to the first working
-  Space model with tested fallback models;
-- writes `LANGBOT_PIPELINE_URL`, `LANGBOT_PIPELINE_NAME`, and local-agent
-  pipeline/model variables into `skills/.env.local`;
-- returns `env_issue` when no Space model can be scanned or tested.
+- 刷新本地 QA 登录与浏览器令牌；
+- 将本地向导标记为已跳过；
+- 创建或更新本地 QA 流水线；
+- 扫描 Space LLM 模型、测试候选模型，并切换到第一个可用 Space 模型，配置已测试的备用模型；
+- 将 `LANGBOT_PIPELINE_URL`、`LANGBOT_PIPELINE_NAME` 及 Local Agent 流水线/模型变量写到 `skills/.env.local`；
+- 无可扫描或测试的 Space 模型时返回 `env_issue`。
 
-Useful model controls:
+有用的模型控制：
 
 ```bash
 LANGBOT_E2E_MODEL_TEST_LIMIT=8
@@ -92,46 +83,43 @@ LANGBOT_E2E_SKIP_MODEL_NAMES=model-a,model-b
 LANGBOT_E2E_SCAN_SPACE_MODELS=true
 ```
 
-The setup writes a current-runtime compatibility `max-round` value into the
-pipeline config because this backend still reads that field directly during
-message truncation. Do not treat it as a long-term QA contract.
+设置过程向流水线配置写入当前运行时兼容的 `max-round` 值，因为此后端在消息截断期间仍直接读取该字段。不要将其视为长期 QA 契约。
 
-## 5. Run Gates
+## 5. 运行门禁
 
-Cross-repository contract gate (no model calls):
+跨仓库契约门禁（无模型调用）：
 
 ```bash
 bin/lbs suite plan langbot-workspace-contract-gate
 bin/lbs suite run langbot-workspace-contract-gate --run-id langbot-workspace-contract-local
 ```
 
-Top-down workspace release gate (browser workflows plus one complex Agent task):
+自顶向下的 Workspace 发布门禁（浏览器工作流程及一项复杂 Agent 任务）：
 
 ```bash
 bin/lbs suite plan langbot-workspace-release-gate
 bin/lbs suite run langbot-workspace-release-gate --run-id langbot-workspace-release-local --include-manual-check
 ```
 
-Run `agent-run-ledger-audit` immediately after the complex Agent case. Set
-`LANGBOT_AGENT_RUN_ID` when the test instance has concurrent operator traffic.
+复杂 Agent 用例之后立即运行 `agent-run-ledger-audit`。
+测试实例有并发操作员流量时，设置 `LANGBOT_AGENT_RUN_ID`。
 
-Fast contract gate, no live service required:
+快速契约门禁，无须真实服务：
 
 ```bash
 bin/lbs suite run langbot-performance-contract-gate --run-id langbot-contract-local
 ```
 
-For live Core smoke, control-plane latency, and standalone backend log
-checks, use the [backend regression tools](../../tools/README.md).
+对于真实 Core 冒烟、控制平面延迟及独立后端日志检查，使用[后端回归工具](../../tools/README.md)。
 
-Browser-visible user-path performance gate:
+浏览器可见用户路径性能门禁：
 
 ```bash
 bin/lbs suite plan langbot-user-path-performance-gate
 bin/lbs suite run langbot-user-path-performance-gate --run-id langbot-user-path-local --include-manual-check
 ```
 
-Controlled Debug Chat message-path load gate (manual/non-required; run fake-provider cases serially when they share `LANGBOT_FAKE_PROVIDER_URL`):
+受控调试聊天消息路径负载门禁（人工/非必需；共享 `LANGBOT_FAKE_PROVIDER_URL` 时串行执行模拟服务商用例）：
 
 ```bash
 bin/lbs suite plan langbot-debug-chat-load-gate
@@ -141,45 +129,32 @@ bin/lbs test run langbot-fake-provider-debug-chat-fault-recovery --run-id langbo
 bin/lbs test run langbot-space-debug-chat-concurrency-smoke --run-id langbot-space-smoke-local
 ```
 
-Cross-pipeline Debug Chat isolation is a separate manual regression gate because
-current releases may fail it due to product bug #2286:
+跨流水线调试聊天隔离为独立人工回归门禁，因为当前发行版可能因产品缺陷 #2286 而失败：
 
 ```bash
 bin/lbs suite plan langbot-debug-chat-isolation-gate
 bin/lbs suite run langbot-debug-chat-isolation-gate --run-id langbot-debug-chat-isolation-local --include-manual-check
 ```
 
-Start with `langbot-fake-provider-debug-chat-load`. It launches a local
-OpenAI-compatible fake provider, creates the matching provider/model/pipeline,
-then sends concurrent WebSocket Debug Chat messages through the real backend.
-Use `langbot-fake-provider-debug-chat-slow-load` to measure the same path under
-deterministic streaming latency. Use
-`langbot-fake-provider-debug-chat-fault-recovery` to inject bounded provider
-HTTP failures and confirm later Debug Chat requests recover. Use the separate
-`langbot-debug-chat-isolation-gate` to verify that concurrent Debug Chat traffic
-on two pipelines does not leak assistant responses across pipeline boundaries;
-current releases may fail that gate because of #2286, so keep it out of the
-normal load gate until the product fix lands.
-Use `langbot-space-debug-chat-concurrency-smoke` only as a low-volume live
-provider smoke; it includes Space/model/network latency and should be compared
-against the fake-provider baseline before attributing failures to LangBot.
+先运行 `langbot-fake-provider-debug-chat-load`。
+它启动本地 OpenAI 兼容模拟服务商，创建匹配的服务商/模型/流水线，然后通过真实后端发送并发 WebSocket 调试聊天消息。
+使用 `langbot-fake-provider-debug-chat-slow-load` 衡量同一路径在确定性流式延迟下的表现。
+使用 `langbot-fake-provider-debug-chat-fault-recovery` 注入有界服务商 HTTP 故障，并确认后续调试聊天请求能够恢复。
+使用单独的 `langbot-debug-chat-isolation-gate` 验证两条流水线上的并发调试聊天流量不会跨流水线边界泄露助手回复；当前发行版可能因 #2286 未通过此门禁，因此产品修复合入前将其排除于正常负载门禁。
+`langbot-space-debug-chat-concurrency-smoke` 只用作低流量真实服务商冒烟；它包含 Space/模型/网络延迟，归因于 LangBot 前应与模拟服务商基线比较。
 
-`manual_check` means the agent must confirm the declared preconditions for that
-run window. When setup automation is declared, run output may stop early with
-`env_issue`; fix that environment input before treating the product path as
-measured.
+`manual_check` 表示 Agent 必须确认该运行窗口声明的先决条件。
+声明设置自动化时，运行输出可能以 `env_issue` 提前停止；将产品路径视为已测量前先修复环境输入。
 
-## 6. Read Results
+## 6. 阅读结果
 
-Suite reports live under `skills/reports/`. Evidence lives under
-`skills/reports/evidence/<run-id>/`.
+测试集报告位于 `skills/reports/`。证据位于 `skills/reports/evidence/<run-id>/`。
 
-For performance cases, inspect:
+对于性能用例，检查：
 
-- `metrics.json` for p50/p95/p99, error rate, and total duration;
-- `automation-result.json` for threshold decisions and artifacts;
-- `console.log` and `network.log` for frontend/API failures;
-- backend logs for provider, runner, WebSocket, or persistence failures.
+- `metrics.json` 中的 p50/p95/p99、错误率及总耗时；
+- `automation-result.json` 中的阈值判断及制品；
+- `console.log` 与 `network.log` 中的前端/API 失败；
+- 后端日志中的服务商、Runner、WebSocket 或持久化故障。
 
-Do not call a user-path performance result a LangBot overhead regression until
-provider/tool/network time has been separated or ruled out.
+尚未将服务商/工具/网络时间分离或排除时，不要将用户路径性能结果判定为 LangBot 开销回归。

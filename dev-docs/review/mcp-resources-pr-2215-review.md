@@ -1,4 +1,6 @@
-# MCP Resources PR #2215 Review
+<a id="mcp-resources-pr-2215-review"></a>
+
+# MCP 资源 PR #2215 评审
 
 > 更新日期: 2026-06-29
 > 分支: `mcp_resources`

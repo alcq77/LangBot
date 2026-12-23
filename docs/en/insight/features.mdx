@@ -1,160 +1,160 @@
 ---
-title: "Features"
-description: "AI agents that work in your chats. Open-source platform connecting LLMs, Dify, Coze and n8n to Slack, Discord, Telegram, WeChat, QQ and Lark, with built-in workflows, knowledge bases, MCP, Skills and a code sandbox."
+title: "特性规格"
+description: "让 AI 在对话里干活。LangBot 是开源的多平台 AI 助手平台，把大模型以及 Dify、Coze、n8n 应用接进Slack、Discord、Telegram、微信、QQ 和飞书等聊天软件，内置知识库、工作流、MCP、Skills 与代码沙箱。"
 ---
 
-LangBot brings AI agents into the chat apps your community and team already use. It connects models like OpenAI, Anthropic Claude, Gemini and DeepSeek, as well as apps built in Dify, Coze, n8n and Langflow, to Slack, Discord, Telegram, LINE, QQ, WeChat, WeCom, Lark and DingTalk. You configure and monitor everything from a browser dashboard with no hand-written config files, using built-in workflows, knowledge bases, MCP, Skills and a code sandbox.
+让 AI 在对话里干活。LangBot 是一个开源的多平台 AI 助手平台，可以把 OpenAI、Anthropic Claude、Gemini、DeepSeek 等大模型，以及 Dify、Coze、n8n、Langflow 里搭好的应用，接进 QQ、微信、企业微信、飞书、钉钉、Discord、Telegram、Slack、LINE 等聊天软件。你在工作区用浏览器就能完成配置和监控，不用手写配置文件，并可使用内置的知识库、工作流、MCP、Skills 和代码沙箱。
 
 <Tip>
-**Don't want to self-host?** Try [LangBot Cloud](https://cloud.langbot.app), the online version. No server needed; sign up and start.
+**不想自己部署？** 试试在线版 [LangBot Cloud](https://cloud.langbot.app)，不用服务器，注册后就能用。
 </Tip>
 
-## Core Capabilities at a Glance
+## 核心能力一览 [#core-capabilities-at-a-glance]
 
-- **AI Conversation & Agent** — multi-turn dialogue, tool calling (function calling), multimodal (image/audio/file) and streaming output, ready out of the box.
-- **Workflows (Beta)** — arrange fixed steps on a visual canvas: start from a message, command, schedule, platform event or webhook, then classify, call a model, Agent or API, store data and reply. Describe it in one sentence and the Workspace assistant builds it on the canvas, tests it and switches it on. See [Workflows](/en/usage/workflows).
-- **RAG Knowledge Base** — a built-in knowledge-base engine (vector retrieval + Rerank re-scoring) so your bot answers from your private knowledge, extensible via plugins to seamlessly connect external knowledge-base services like RAGFlow, Dify, FastGPT and WeKnora.
-- **All-Platform Coverage** — one codebase reaches Discord, Telegram, Slack, LINE, KOOK, Matrix, QQ, WeChat, WeCom, Lark, DingTalk and more.
-- **Deep Agent Platform Integration** — native connectors for Dify, Coze, n8n, Langflow, Deerflow, Aliyun Bailian, Ant TBox and other orchestration & workflow platforms.
-- **Skills & Code Sandbox** — on-demand instruction packs paired with a securely isolated code-execution sandbox, so the agent actually *gets things done*.
-- **MCP Protocol** — acts as a client into the Model Context Protocol tool ecosystem, supporting both Stdio and HTTP transports.
-- **Web Management Panel** — configure, manage and monitor bots visually in the browser, no manual config editing.
-- **Production-grade Plugin System** — hundreds of community plugins on a cross-process, event-driven architecture that's safe and hot-pluggable.
-- **Multiple Chats with message policies** — run multiple Chats and Agents per instance so different bots serve different scenarios; each bot's message policy adds access control, rate limiting and sensitive-word filtering, with comprehensive monitoring.
+- **AI 对话与 Agent** —— 多轮对话、工具调用（Function Calling）、多模态（图片/语音/文件）、流式输出，开箱即用。
+- **工作流（Beta）** —— 在可视化画布上编排固定步骤：从消息、命令、定时、平台事件或 Webhook 开始，再分类、调用模型、Agent 或 API、存数据、回复。说一句需求，工作区助手会在画布上全自动搭好、自测并启用。详见[工作流](/en/usage/workflows)。
+- **RAG 知识库** —— 内置知识库引擎（向量检索 + Rerank 重排序），让机器人基于你的私有知识作答；并支持通过插件扩展，可无缝接入 RAGFlow、Dify、FastGPT、WeKnora 等外部知识库服务。
+- **全平台覆盖** —— 一套代码同时接入 QQ、微信、企业微信、飞书、钉钉、Discord、Telegram、Slack、LINE、KOOK、Matrix 等平台。
+- **深度集成 Agent 平台** —— 原生对接 Dify、Coze、n8n、Langflow、Deerflow、阿里云百炼、蚂蚁百宝箱等编排与工作流平台。
+- **技能（Skills）与代码沙箱** —— 按需激活的指令包，配合安全隔离的代码执行沙箱，让 Agent 真正"动手做事"。
+- **MCP 协议** —— 作为客户端接入 Model Context Protocol 工具生态，支持 Stdio 与 HTTP 两种传输方式。
+- **Web 管理面板** —— 在浏览器里可视化配置、管理、监控机器人，无需手动编辑配置文件。
+- **生产级插件系统** —— 数百个社区插件，基于跨进程、事件驱动架构，安全且可热插拔。
+- **多聊天与消息策略** —— 一个实例运行多个聊天和 Agent，不同机器人服务不同场景；机器人上的消息策略提供访问控制、限速、敏感词过滤，并配有全面监控。
 
-## Instant Messaging Platform Support
+## 即时通信平台支持性 [#instant-messaging-platform-support]
 
-LangBot covers mainstream global IM platforms through a unified adapter layer — develop once, reach everywhere.
+LangBot 用统一的适配层覆盖全球主流即时通信平台，一次开发，多端触达。
 
-| Platform | Status | Remarks |
+| 平台 | 状态 | 备注 |
 | --- | --- | --- |
-| Personal QQ | ✅ | Supported via third-party apps implementing the OneBot v11 protocol; private and group chats |
-| QQ Official Bot | ✅ | Channels, private chats, and group chats |
-| WeChat | ✅ | Personal WeChat |
-| WeChat Official Account | ✅ |  |
-| WeCom | ✅ | Internal application messages |
-| WeCom Intelligent Bot | ✅ | Supports streaming output |
-| WeCom Customer Service | ✅ |  |
-| Lark | ✅ | Supports streaming output |
-| DingTalk | ✅ | Supports streaming output |
+| QQ 个人号 | ✅ | 由支持 OneBot v11 协议的第三方应用端支持，覆盖私聊、群聊 |
+| QQ 官方机器人 | ✅ | 支持频道、私聊、群聊 |
+| 微信 | ✅ | 个人微信 |
+| 微信公众号 | ✅ |  |
+| 企业微信 | ✅ | 内部应用消息 |
+| 企微智能机器人 | ✅ | 支持流式输出 |
+| 企微对外客服 | ✅ |  |
+| 飞书 | ✅ | 支持流式输出 |
+| 钉钉 | ✅ | 支持流式输出 |
 | Discord | ✅ |  |
-| Telegram | ✅ | Supports streaming output |
+| Telegram | ✅ | 支持流式输出 |
 | Slack | ✅ |  |
 | LINE | ✅ |  |
 | KOOK | ✅ |  |
-| Satori | ✅ | [Satori](https://satori.chat/zh-CN/introduction.html) is a universal chat protocol that theoretically supports QQ, Zulip, Miyoushe and 15+ platforms |
-| Matrix | ✅ | Reaches Signal, WhatsApp, Messenger, iMessage, Mattermost, Google Chat, IRC, XMPP, Zulip and more via bridges |
-| Email | ✅ | Use email as a conversation channel |
-| Web Page Bot | ✅ | Embeddable chat widget for web pages |
-| WhatsApp | ✅ | Official WhatsApp Business Cloud API, community maintained (also usable via Matrix bridge) |
-| Zalo | ✅ | Zalo Bot API with a bot token or a private bot via QR scan, community maintained |
+| Satori | ✅ | [Satori](https://satori.chat/zh-CN/introduction.html) 是通用聊天协议，理论上支持 QQ、Zulip、米游社等 15+ 平台 |
+| Matrix | ✅ | 通过桥接可触达 Signal、WhatsApp、Messenger、iMessage、Mattermost、Google Chat、IRC、XMPP、Zulip 等 |
+| Email（邮件） | ✅ | 以邮件作为对话通道 |
+| 网页机器人 | ✅ | 可嵌入网页的对话窗口 |
+| WhatsApp | ✅ | 接入 WhatsApp Business Cloud API（Meta 官方 API），社区维护（亦可通过 Matrix 桥接使用） |
+| Zalo | ✅ | 接入 Zalo Bot API，支持机器人令牌或扫码连接私人机器人，社区维护 |
 
-🚧: In development
+🚧：正在开发中
 
-For fine-grained, per-platform feature support (sending/receiving images, audio, files, rich text, streaming responses, etc.), see the [platform features document](/en/insight/platform-features).
+各即时通信平台的细粒度功能支持性（收发图片、语音、文件、富文本、流式响应等）请查看[平台特性文档](/en/insight/platform-features)。
 
-## Model and Agent Platform Support
+## 模型与 Agent 平台支持性 [#model-and-agent-platform-support]
 
-LangBot uses **LiteLLM as a unified model request backend**, so beyond the built-in providers below you can also connect any OpenAI / Anthropic API-format or LiteLLM-supported model.
+LangBot 以 **LiteLLM 作为统一的模型请求后端**，因此除下表内置的供应商外，还可接入任意 OpenAI / Anthropic 接口格式或 LiteLLM 支持的模型。
 
-### LLM, Aggregation & GPU Platforms
+### 大模型与聚合 / GPU 平台 [#llm-aggregation--gpu-platforms]
 
-| Provider/Service | Status | Remarks |
+| 供应商/服务 | 状态 | 备注 |
 | --- | --- | --- |
-| [OpenAI](https://platform.openai.com/) | ✅ | Works with any OpenAI-format model |
+| [OpenAI](https://platform.openai.com/) | ✅ | 可接入任何 OpenAI 接口格式模型 |
 | [Anthropic](https://www.anthropic.com/) | ✅ |  |
 | [DeepSeek](https://www.deepseek.com/) | ✅ |  |
 | [Google Gemini](https://aistudio.google.com/prompts/new_chat) | ✅ | |
 | [xAI](https://x.ai/) | ✅ |  |
 | [NVIDIA NIM](https://build.nvidia.com/) | ✅ |  |
 | [Moonshot](https://www.moonshot.cn/) | ✅ |  |
-| [Zhipu AI](https://open.bigmodel.cn/) | ✅ |  |
+| [智谱AI](https://open.bigmodel.cn/) | ✅ |  |
 | [Mistral](https://mistral.ai/) | ✅ |  |
 | [Groq](https://groq.com/) | ✅ |  |
-| [OpenRouter](https://openrouter.ai/) | ✅ | Global LLM gateway |
-| [OpenCode Go](https://opencode.ai/docs/console/go) | ✅ | Subscription model plan; use a personal API key (`oc_sk_…`) |
-| [Ollama](https://ollama.com/) | ✅ | Local LLM running platform |
-| [LMStudio](https://lmstudio.ai/) | ✅ | Local LLM running platform |
-| [Rapid-MLX](https://github.com/raullenchai/Rapid-MLX) | ✅ | Local LLM (Apple Silicon) |
-| [SiliconFlow](https://siliconflow.cn/) | ✅ | LLM gateway (MaaS) |
-| [Aliyun Bailian](https://bailian.console.aliyun.com/) | ✅ | LLM gateway (MaaS) / Agent platform |
-| [Volc Engine Ark](https://console.volcengine.com/ark) | ✅ | LLM gateway (MaaS) / Agent platform |
-| [ModelScope](https://modelscope.cn/docs/model-service/API-Inference/intro) | ✅ | LLM gateway (MaaS) |
-| [GiteeAI](https://ai.gitee.com/) | ✅ | LLM interface gateway (MaaS) |
-| [ShengSuanYun](https://www.shengsuanyun.com/?from=CH_KYIPP758) | ✅ | Global LLM aggregation (recommended) |
-| [CompShare](https://www.compshare.cn/?ytag=GPU_YY-gh_langbot) | ✅ | LLM and GPU resource platform |
-| [PPIO](https://ppio.com/user/register?invited_by=QJKFYD&utm_source=github_langbot) | ✅ | LLM and GPU resource platform |
-| [302.AI](https://share.302ai.cn/SuTG99) | ✅ | LLM gateway (MaaS) |
-| [Jiekou AI](https://jiekou.ai/) | ✅ | LLM gateway (MaaS) |
-| [TokenPony](https://www.tokenpony.cn/453z1) | ✅ | LLM gateway (MaaS) |
-| [Qiniu](https://www.qiniu.com/ai/agent) | ✅ | LLM gateway (MaaS) |
+| [OpenRouter](https://openrouter.ai/) | ✅ | 全球大模型聚合 |
+| [OpenCode Go](https://opencode.ai/docs/console/go) | ✅ | 订阅制模型套餐，填写个人 API Key（`oc_sk_…`） |
+| [Ollama](https://ollama.com/) | ✅ | 本地大模型运行平台 |
+| [LMStudio](https://lmstudio.ai/) | ✅ | 本地大模型运行平台 |
+| [Rapid-MLX](https://github.com/raullenchai/Rapid-MLX) | ✅ | 本地大模型（Apple Silicon） |
+| [SiliconFlow](https://siliconflow.cn/) | ✅ | 大模型聚合平台 |
+| [阿里云百炼](https://bailian.console.aliyun.com/) | ✅ | 大模型聚合平台 / Agent 平台 |
+| [火山方舟](https://console.volcengine.com/ark) | ✅ | 大模型聚合平台 / Agent 平台 |
+| [ModelScope](https://modelscope.cn/docs/model-service/API-Inference/intro) | ✅ | 大模型聚合平台 |
+| [GiteeAI](https://ai.gitee.com/) | ✅ | 大模型接口聚合平台 |
+| [胜算云](https://www.shengsuanyun.com/?from=CH_KYIPP758) | ✅ | 全球大模型都可调用（友情推荐） |
+| [优云智算](https://www.compshare.cn/?ytag=GPU_YY-gh_langbot) | ✅ | 大模型和 GPU 资源平台 |
+| [PPIO](https://ppio.com/user/register?invited_by=QJKFYD&utm_source=github_langbot) | ✅ | 大模型和 GPU 资源平台 |
+| [302.AI](https://share.302ai.cn/SuTG99) | ✅ | 大模型聚合平台 |
+| [接口 AI](https://jiekou.ai/) | ✅ | 大模型聚合平台 |
+| [小马算力](https://www.tokenpony.cn/453z1) | ✅ | 大模型聚合平台 |
+| [七牛云](https://www.qiniu.com/ai/agent) | ✅ | 大模型聚合平台 |
 
-### Agent Platforms
+### Agent 平台 [#agent-platforms]
 
-Plug your existing workflows or agents straight into IM platforms — no need to rewrite your business logic.
+将已有的工作流或智能体直接接入即时通信平台，无需重写业务逻辑。
 
-| Platform | Status | Remarks |
+| 平台 | 状态 | 备注 |
 | --- | --- | --- |
-| [Dify](https://dify.ai) | ✅ | Agent platform |
-| [Coze](https://coze.cn) | ✅ | Agent orchestration platform |
-| [n8n](https://n8n.io/) | ✅ | Workflow automation platform |
-| [Langflow](https://langflow.org/) | ✅ | Visual orchestration platform |
-| [Deerflow](https://deerflow.tech) | ✅ | Deep research framework |
-| [Weknora](https://weknora.weixin.qq.com) | ✅ | WeChat knowledge-base Q&A |
-| [Ant TBox](https://tbox.cn/) | ✅ | Agent platform |
+| [Dify](https://dify.ai) | ✅ | Agent 平台 |
+| [Coze](https://coze.cn) | ✅ | 智能体编排平台 |
+| [n8n](https://n8n.io/) | ✅ | 工作流自动化平台 |
+| [Langflow](https://langflow.org/) | ✅ | 可视化编排平台 |
+| [Deerflow](https://deerflow.tech) | ✅ | 深度研究框架 |
+| [Weknora](https://weknora.weixin.qq.com) | ✅ | 微信知识库问答 |
+| [蚂蚁百宝箱 TBox](https://tbox.cn/) | ✅ | 智能体平台 |
 
-### Rerank Models
+### Rerank 重排序模型 [#rerank-models]
 
-| Provider | Status | Remarks |
+| 供应商 | 状态 | 备注 |
 | --- | --- | --- |
-| [Cohere](https://cohere.com/) | ✅ | Rerank models |
-| [Jina](https://jina.ai/) | ✅ | Rerank models |
-| [Voyage AI](https://voyageai.com/) | ✅ | Rerank models |
+| [Cohere](https://cohere.com/) | ✅ | Rerank 模型 |
+| [Jina](https://jina.ai/) | ✅ | Rerank 模型 |
+| [Voyage AI](https://voyageai.com/) | ✅ | Rerank 模型 |
 
-## LLM Application Paradigm Implementation
+## LLM 应用范式实现 [#llm-application-paradigm-implementation]
 
-LangBot turns mainstream LLM application paradigms into out-of-the-box capabilities, covering the full path from "can chat" to "can get work done."
+LangBot 把主流的 LLM 应用范式做成了开箱即用的能力，覆盖从"能聊天"到"能干活"的完整链路。
 
-| Paradigm | Status | Notes |
+| 应用范式 | 状态 | 说明 |
 | --- | --- | --- |
-| Agent | ✅ | Built-in agent with tool calling, multi-turn reasoning, multimodal and streaming output |
-| RAG (Knowledge Base) | ✅ | Built-in knowledge-base engine (default Chroma vector store + Rerank re-scoring), pluggable into external knowledge bases like RAGFlow, Dify, FastGPT and WeKnora |
-| MCP | ✅ | Acts as an MCP client into the tool ecosystem; supports Stdio and HTTP |
-| Skills | ✅ | On-demand instruction packs, pulled into context only when matched — zero extra overhead |
-| Code Sandbox | ✅ | Securely isolated code-execution environment with Docker / nsjail / E2B backends |
+| Agent | ✅ | 内置 Agent，支持工具调用、多轮推理、多模态与流式输出 |
+| RAG（知识库） | ✅ | 内置知识库引擎（默认 Chroma 向量库 + Rerank 重排序），并可经插件接入 RAGFlow、Dify、FastGPT、WeKnora 等外部知识库 |
+| MCP | ✅ | 作为 MCP 客户端接入工具生态，支持 Stdio 与 HTTP |
+| 技能（Skills） | ✅ | 按需激活的指令包，匹配时才拉入上下文，零额外开销 |
+| 代码沙箱（Sandbox） | ✅ | 安全隔离的代码执行环境，支持 Docker / nsjail / E2B 后端 |
 
-- **Skills**: package a professional workflow, template or script into an on-demand instruction pack — the agent pulls it into context only when the user's request matches, keeping the System Prompt clean. See the [Skills doc](/en/usage/skills/readme).
-- **Code Sandbox**: gives the agent securely isolated code-execution capability, automatically picking the best of the Docker / nsjail / E2B backends — the runtime foundation for Skills and native tools. See the [Sandbox doc](/en/usage/sandbox/readme).
+- **技能（Skills）**：把一段专业流程、模板或脚本封装为按需激活的指令包，用户描述匹配时 Agent 才把它拉进上下文，不污染 System Prompt。详见[技能文档](/en/usage/skills/readme)。
+- **代码沙箱（Sandbox）**：为 Agent 提供安全隔离的代码执行能力，自动在 Docker / nsjail / E2B 后端中择优运行，是技能与原生工具的运行底座。详见[沙箱文档](/en/usage/sandbox/readme)。
 
-## System Extensibility
+## 系统扩展性 [#system-extensibility]
 
-LangBot offers a complete extension surface for secondary development and enterprise integration.
+LangBot 为二次开发与企业集成提供了完整的扩展面。
 
-- **HTTP Service API**: access LangBot's entities through HTTP interfaces with API-key authentication, for easy integration with existing systems.
-- **Outgoing Webhook**: push LangBot's internal events to external systems in real time, enabling event-driven automation.
-- **Production-grade Plugin System**: built on cross-process communication and async technology, supporting various component extensions — safe, stable and hot-pluggable; hundreds of community plugins install in one click from the [extension marketplace](https://space.langbot.app).
-- **Web Management Panel**: do all your bot, model, Chat, knowledge-base and plugin configuration and monitoring visually.
+- **HTTP Service API**：通过基于 API Key 鉴权的 HTTP 接口访问 LangBot 的各类实体，便于与现有系统集成。
+- **Outgoing Webhook**：将 LangBot 内部事件实时推送到外部系统，构建事件驱动的自动化。
+- **生产级插件系统**：基于跨进程通信与异步技术实现，支持多种组件扩展，安全、稳定、可热插拔；数百个社区插件可在[扩展市场](https://space.langbot.app)一键安装。
+- **Web 管理面板**：可视化完成机器人、模型、聊天、知识库、插件的全部配置与监控。
 
-## Deployment Options
+## 部署方式 [#deployment-options]
 
-LangBot supports everything from a one-line command to a Kubernetes cluster:
+LangBot 支持从一行命令到 Kubernetes 集群的多种部署方式：
 
-- **LangBot Cloud (recommended)**: [a hosted, deploy-free, out-of-the-box version](https://space.langbot.app/cloud).
-- **One-line install**: `curl -fsSL https://langbot.app/install.sh | bash` (Windows: `irm https://langbot.app/install.ps1 | iex`), then open `http://localhost:5300`.
-- **Docker Compose**, **aaPanel**, **Kubernetes**, **one-click cloud deploy on Zeabur / Railway**, and more.
+- **LangBot Cloud（推荐）**：[免部署、开箱即用的托管版本](https://space.langbot.app/cloud)。
+- **一行命令安装**：`curl -fsSL https://langbot.app/install.sh | bash`（Windows：`irm https://langbot.app/install.ps1 | iex`），随后访问 `http://localhost:5300`。
+- **Docker Compose**、**宝塔面板**、**Kubernetes**、**Zeabur / Railway 一键云部署**等。
 
-See the [deployment docs](/en/deploy/langbot/kubernetes) and [quick start](/en/insight/guide).
+详见[部署文档](/en/deploy/langbot/kubernetes)与[快速开始](/en/insight/guide)。
 
-## Case Screenshots
+## 案例截图 [#case-screenshots]
 
-![LangBot bot configuration page: route a web page bot's messages to a Chat in the web dashboard](/images/zh/insight/features/bot-page.png)
+![LangBot 机器人配置页：在 Web 管理面板中将网页机器人的消息路由到聊天](/images/zh/insight/features/bot-page.png)
 
-![LangBot model configuration: connect any OpenAI / Anthropic API-compatible LLM such as OpenAI or Anthropic](/images/zh/insight/features/create-model.png)
+![LangBot 模型配置：接入 OpenAI、Anthropic 等任意 OpenAI / Anthropic 接口格式的大模型](/images/zh/insight/features/create-model.png)
 
-![LangBot Chat AI configuration: choose the built-in Agent runner and primary model](/images/zh/insight/features/edit-pipeline.png)
+![LangBot 聊天 AI 配置：选择内置 Agent 运行器与主模型](/images/zh/insight/features/edit-pipeline.png)
 
-![LangBot extension marketplace: one-click install for hundreds of community plugins and MCP tools](/images/zh/insight/features/plugin-market.png)
+![LangBot 扩展市场：一键安装数百个社区插件与 MCP 工具](/images/zh/insight/features/plugin-market.png)
 
-![LangBot built-in Agent calling the code sandbox: executing Python in real time for exact computation](/images/zh/insight/features/agent-sandbox.png)
+![LangBot 内置 Agent 调用代码沙箱：实时执行 Python 完成精确计算](/images/zh/insight/features/agent-sandbox.png)
 
-![LangBot Skill-driven Agent: producing structured output following a predefined skill](/images/zh/insight/features/agent-skill.png)
+![LangBot Skill 技能驱动 Agent：按预设技能输出结构化结果](/images/zh/insight/features/agent-skill.png)

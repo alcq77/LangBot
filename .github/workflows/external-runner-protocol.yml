@@ -37,6 +37,7 @@ jobs:
         with:
           python-version: '3.12'
       - uses: astral-sh/setup-uv@v4
+      - uses: ./.github/actions/start-test-kafka
       - name: Install Core and prefetch locked plugin dependencies
         run: |
           uv sync --dev --frozen

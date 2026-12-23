@@ -13,7 +13,6 @@ import contextlib
 import contextvars
 import copy
 import uuid
-from dataclasses import dataclass
 
 import pydantic
 import sqlalchemy
@@ -50,7 +49,6 @@ from ..api.http.context import ExecutionContext
 from ..api.application import capabilities
 from ..rag.knowledge import vision as knowledge_vision
 from ..telemetry import features as telemetry_features
-from ..entity.persistence import plugin as persistence_plugin
 from ..entity.persistence import bstorage as persistence_bstorage
 from ..provider.modelmgr import errors as model_errors
 from ..provider.modelmgr import requester as model_requester
@@ -69,7 +67,24 @@ from ..schedule.spi import RecursionGuard
 
 
 from . import agent_pull_actions, runner_actions, agent_state_actions
-from .config_coercion import coerce_plugin_config
+from .action_context_policy import (
+    RUNTIME_SCOPED_ACTIONS as _RUNTIME_SCOPED_ACTIONS,
+    UNTRUSTED_SCOPE_FIELDS as _UNTRUSTED_SCOPE_FIELDS,  # noqa: F401 (compatibility export)
+    allow_legacy_oss_context,
+    validate_inbound_context,
+    scrub_action_payload,
+    execution_context,
+    binary_storage_owner,
+    require_active_context,
+    tenant_action_scope,
+)
+from .settings_repository import (
+    PluginSettingsRepository,
+    require_setting_binding,
+    legacy_installation_identity,
+    settings_payload,
+)
+from .installation_registry import InstallationRegistry, PluginInstallationIdentity as _PluginInstallationIdentity
 from .agent_run_support import (
     _validate_agent_run_session,
 )
@@ -527,42 +542,6 @@ def _resolve_remove_think(data: dict[str, Any], query: Any | None) -> bool:
 _merge_model_extra_args = capabilities.merge_model_extra_args
 
 
-@dataclass(frozen=True, slots=True)
-class _PluginInstallationIdentity:
-    workspace_uuid: str
-    plugin_author: str
-    plugin_name: str
-    installation_uuid: str
-    runtime_revision: int
-    artifact_digest: str
-
-
-_UNTRUSTED_SCOPE_FIELDS = frozenset(
-    {
-        'context',
-        'action_context',
-        'instance_uuid',
-        'workspace_uuid',
-        'placement_generation',
-        'installation_uuid',
-        'runtime_revision',
-        'artifact_digest',
-        '_permission_tool_source',
-    }
-)
-
-# Protocol actions that carry no plugin capability. Stream acknowledgements and
-# cancellations are bound by the SDK to the caller's own in-flight action, so
-# the installation grants of the original action already apply.
-_RUNTIME_SCOPED_ACTIONS = frozenset(
-    {
-        CommonAction.FILE_CHUNK.value,
-        CommonAction.STREAM_ACK.value,
-        CommonAction.CANCEL_ACTION.value,
-        RuntimeToLangBotAction.INITIALIZE_PLUGIN_SETTINGS.value,
-        RuntimeToLangBotAction.GET_PLUGIN_SETTINGS.value,
-    }
-)
 _OUTBOUND_INSTALLATION_CONTEXT_UNSET = object()
 
 
@@ -572,41 +551,13 @@ class RuntimeConnectionHandler(handler.Handler):
     ap: app.Application
 
     def validate_inbound_action_context(
-        self,
-        action: str,
-        action_context: ActionContext | None,
+        self, action: str, action_context: ActionContext | None
     ) -> ActionContext | None:
-        """Require a complete installation tuple on every tenant action."""
-
-        if action == CommonAction.PING.value:
-            if action_context is not None:
-                raise ValueError('PING does not accept an installation binding')
-            return None
-        if isinstance(action_context, InstallationBinding):
-            return action_context
-        if self._allow_legacy_oss_context(action, action_context):
-            return action_context
-        raise ValueError(f'{action} requires a complete InstallationBinding context')
+        return validate_inbound_context(action, action_context, self._allow_legacy_oss_context)
 
     def _allow_legacy_oss_context(self, action: str, action_context: ActionContext | None) -> bool:
-        """Keep pre-v4 local plugins usable without weakening shared Runtime."""
-
-        if not (
-            getattr(getattr(self.ap, 'deployment', None), 'mode', 'oss') == 'oss'
-            and isinstance(action_context, ActionContext)
-            and not isinstance(action_context, InstallationBinding)
-        ):
-            return False
-        if action in {
-            RuntimeToLangBotAction.INITIALIZE_PLUGIN_SETTINGS.value,
-            RuntimeToLangBotAction.GET_PLUGIN_SETTINGS.value,
-            CommonAction.FILE_CHUNK.value,
-        }:
-            return True
-        # Pre-v4 OSS workers receive this capability from Core's settings
-        # response, but their pinned SDK cannot carry revision/digest fields.
-        # Shared Runtime never enters this compatibility branch.
-        return bool(action_context.installation_uuid)
+        mode = getattr(getattr(self.ap, 'deployment', None), 'mode', 'oss')
+        return allow_legacy_oss_context(mode, action, action_context)
 
     def _require_runtime_action_context(self) -> ActionContext:
         action_context = self.current_action_context
@@ -614,75 +565,13 @@ class RuntimeConnectionHandler(handler.Handler):
             raise ValueError('Plugin Runtime action is missing a trusted Workspace context')
         return action_context
 
-    async def _resolve_installation_identity(
-        self,
-        action_context: InstallationBinding,
-    ) -> _PluginInstallationIdentity:
-        cached = self._installation_bindings.get(action_context.installation_uuid)
-        if cached is not None:
-            cached_binding, identity = cached
-            if cached_binding != action_context:
-                raise ValueError('Plugin installation revision or artifact is stale')
-            return identity
-
-        result = await self.ap.persistence_mgr.execute_async(
-            sqlalchemy.select(
-                persistence_plugin.PluginSetting.plugin_author,
-                persistence_plugin.PluginSetting.plugin_name,
-                persistence_plugin.PluginSetting.installation_uuid,
-                persistence_plugin.PluginSetting.runtime_revision,
-                persistence_plugin.PluginSetting.artifact_digest,
-            )
-            .where(persistence_plugin.PluginSetting.workspace_uuid == action_context.workspace_uuid)
-            .where(persistence_plugin.PluginSetting.installation_uuid == action_context.installation_uuid)
-        )
-        setting = result.first()
-        if setting is None:
-            raise ValueError('Plugin installation is not registered in this Workspace')
-        if (
-            setting.runtime_revision != action_context.runtime_revision
-            or setting.artifact_digest != action_context.artifact_digest
-        ):
-            raise ValueError('Plugin installation revision or artifact is stale')
-        identity = _PluginInstallationIdentity(
-            workspace_uuid=action_context.workspace_uuid,
-            plugin_author=setting.plugin_author,
-            plugin_name=setting.plugin_name,
-            installation_uuid=setting.installation_uuid,
-            runtime_revision=setting.runtime_revision,
-            artifact_digest=setting.artifact_digest,
-        )
-        self._installation_bindings[action_context.installation_uuid] = (action_context, identity)
-        return identity
+    async def _resolve_installation_identity(self, action_context: InstallationBinding) -> _PluginInstallationIdentity:
+        return await self._installation_registry.resolve(getattr(self.ap, 'persistence_mgr', None), action_context)
 
     async def _resolve_legacy_oss_installation_identity(
-        self,
-        action_context: ActionContext,
+        self, action_context: ActionContext
     ) -> _PluginInstallationIdentity:
-        if not action_context.installation_uuid:
-            raise ValueError('Legacy OSS plugin action is missing its installation capability')
-        result = await self.ap.persistence_mgr.execute_async(
-            sqlalchemy.select(
-                persistence_plugin.PluginSetting.plugin_author,
-                persistence_plugin.PluginSetting.plugin_name,
-                persistence_plugin.PluginSetting.installation_uuid,
-                persistence_plugin.PluginSetting.runtime_revision,
-                persistence_plugin.PluginSetting.artifact_digest,
-            )
-            .where(persistence_plugin.PluginSetting.workspace_uuid == action_context.workspace_uuid)
-            .where(persistence_plugin.PluginSetting.installation_uuid == action_context.installation_uuid)
-        )
-        setting = result.first()
-        if setting is None:
-            raise ValueError('Plugin installation is not registered in this Workspace')
-        return _PluginInstallationIdentity(
-            workspace_uuid=action_context.workspace_uuid,
-            plugin_author=setting.plugin_author,
-            plugin_name=setting.plugin_name,
-            installation_uuid=setting.installation_uuid,
-            runtime_revision=setting.runtime_revision,
-            artifact_digest=setting.artifact_digest,
-        )
+        return await self._installation_registry.resolve_legacy(self.ap.persistence_mgr, action_context)
 
     async def _require_plugin_action_context(
         self,
@@ -697,44 +586,10 @@ class RuntimeConnectionHandler(handler.Handler):
         return action_context, identity
 
     async def _require_active_action_context(self, action_context: ActionContext) -> None:
-        """Fence stale Runtime generations against Core's active projection."""
+        await require_active_context(getattr(self.ap, 'workspace_service', None), action_context)
 
-        workspace_service = getattr(self.ap, 'workspace_service', None)
-        if workspace_service is None:
-            raise ValueError('Workspace execution service is unavailable')
-        binding = await workspace_service.get_execution_binding(
-            action_context.workspace_uuid,
-            expected_generation=action_context.placement_generation,
-        )
-        if (
-            binding.instance_uuid != action_context.instance_uuid
-            or binding.workspace_uuid != action_context.workspace_uuid
-            or binding.placement_generation != action_context.placement_generation
-        ):
-            raise ValueError('Plugin Runtime action uses a stale Workspace execution binding')
-
-    @contextlib.asynccontextmanager
-    async def _tenant_action_scope(self, action_context: ActionContext):
-        """Bind Runtime-origin work to the trusted Workspace database scope.
-
-        Cloud persistence deliberately rejects unscoped access and PostgreSQL
-        RLS reads the Workspace id from each short database transaction. The
-        wire envelope is validated before this helper is entered, so plugin
-        payload fields can never select the scope. A transaction-free boundary
-        avoids reserving one pooled connection across provider and network waits.
-        """
-        persistence_mgr = getattr(self.ap, 'persistence_mgr', None)
-        if persistence_mgr is None:
-            yield
-            return
-        tenant_scope_descriptor = getattr(type(persistence_mgr), 'tenant_scope', None)
-        if not callable(tenant_scope_descriptor):
-            # Lightweight test doubles and older OSS persistence managers do
-            # not expose the transaction-free scope API.
-            yield
-            return
-        async with persistence_mgr.tenant_scope(action_context.workspace_uuid):
-            yield
+    def _tenant_action_scope(self, action_context: ActionContext):
+        return tenant_action_scope(getattr(self.ap, 'persistence_mgr', None), action_context)
 
     def _secure_plugin_actions(self) -> None:
         """Wrap plugin-origin actions with installation validation and payload scrubbing."""
@@ -790,11 +645,7 @@ class RuntimeConnectionHandler(handler.Handler):
                             claimed_identity=data.get('caller_plugin_identity'),
                             from_handler=True,
                         )
-                        payload = {
-                            key: value
-                            for key, value in data.items()
-                            if key not in _UNTRUSTED_SCOPE_FIELDS and key not in ('run_id', 'caller_plugin_identity')
-                        }
+                        payload = scrub_action_payload(data, execution_operation=True)
                         try:
                             async for chunk in self.execution_api.stream(
                                 _operation.operation_id, exec_context, payload
@@ -837,11 +688,7 @@ class RuntimeConnectionHandler(handler.Handler):
                         claimed_identity=data.get('caller_plugin_identity'),
                         from_handler=True,
                     )
-                    payload = {
-                        key: value
-                        for key, value in data.items()
-                        if key not in _UNTRUSTED_SCOPE_FIELDS and key not in ('run_id', 'caller_plugin_identity')
-                    }
+                    payload = scrub_action_payload(data, execution_operation=True)
                     try:
                         result = await self.execution_api.invoke(_operation.operation_id, exec_context, payload)
                         return handler.ActionResponse.success(data=result)
@@ -872,7 +719,7 @@ class RuntimeConnectionHandler(handler.Handler):
                             action_context, identity = await self._require_plugin_action_context()
                             trusted_plugin_identity = f'{identity.plugin_author}/{identity.plugin_name}'
                         await self._require_active_action_context(action_context)
-                        safe_data = {key: value for key, value in data.items() if key not in _UNTRUSTED_SCOPE_FIELDS}
+                        safe_data = scrub_action_payload(data)
                         claimed_identity = safe_data.get('caller_plugin_identity')
                         if trusted_plugin_identity is not None and claimed_identity not in {
                             None,
@@ -923,7 +770,7 @@ class RuntimeConnectionHandler(handler.Handler):
                         action_context, identity = await self._require_plugin_action_context()
                         trusted_plugin_identity = f'{identity.plugin_author}/{identity.plugin_name}'
                     await self._require_active_action_context(action_context)
-                    safe_data = {key: value for key, value in data.items() if key not in _UNTRUSTED_SCOPE_FIELDS}
+                    safe_data = scrub_action_payload(data)
                     claimed_identity = safe_data.get('caller_plugin_identity')
                     if trusted_plugin_identity is not None and claimed_identity not in {None, trusted_plugin_identity}:
                         return handler.ActionResponse.error(
@@ -960,18 +807,11 @@ class RuntimeConnectionHandler(handler.Handler):
             secured_internal_action._is_secured = True
             self.actions[action_name] = secured_internal_action
 
-    async def _get_plugin_setting(
-        self,
-        action_context: ActionContext,
-        identity: _PluginInstallationIdentity,
-    ):
-        result = await self.ap.persistence_mgr.execute_async(
-            sqlalchemy.select(persistence_plugin.PluginSetting)
-            .where(persistence_plugin.PluginSetting.workspace_uuid == action_context.workspace_uuid)
-            .where(persistence_plugin.PluginSetting.plugin_author == identity.plugin_author)
-            .where(persistence_plugin.PluginSetting.plugin_name == identity.plugin_name)
-        )
-        setting = result.first()
+    def _settings_repository(self) -> PluginSettingsRepository:
+        return PluginSettingsRepository(self.ap.persistence_mgr)
+
+    async def _get_plugin_setting(self, action_context: ActionContext, identity: _PluginInstallationIdentity):
+        setting = await self._get_plugin_setting_by_name(action_context, identity.plugin_author, identity.plugin_name)
         if setting is None:
             raise ValueError('Plugin installation setting was not found')
         return setting
@@ -982,24 +822,16 @@ class RuntimeConnectionHandler(handler.Handler):
         plugin_author: str,
         plugin_name: str,
     ):
-        result = await self.ap.persistence_mgr.execute_async(
-            sqlalchemy.select(persistence_plugin.PluginSetting)
-            .where(persistence_plugin.PluginSetting.workspace_uuid == action_context.workspace_uuid)
-            .where(persistence_plugin.PluginSetting.plugin_author == plugin_author)
-            .where(persistence_plugin.PluginSetting.plugin_name == plugin_name)
-        )
-        return result.first()
+        return await self._settings_repository().get(action_context.workspace_uuid, plugin_author, plugin_name)
 
-    @staticmethod
-    def _require_setting_binding(setting, action_context: InstallationBinding) -> None:
-        if setting is None:
-            raise ValueError('Plugin installation setting was not found')
-        if (
-            setting.installation_uuid != action_context.installation_uuid
-            or setting.runtime_revision != action_context.runtime_revision
-            or setting.artifact_digest != action_context.artifact_digest
-        ):
-            raise ValueError('Plugin installation binding does not match the active setting')
+    async def _create_legacy_setting(self, action_context: ActionContext, **values) -> None:
+        from ..api.http.service.workspace_limits import resolve_resource_quota
+
+        scope = action_context.workspace_uuid
+        quota = await resolve_resource_quota(self.ap, scope, 'extensions')
+        await self._settings_repository().create_legacy(scope, quota, **values)
+
+    _require_setting_binding = staticmethod(require_setting_binding)
 
     async def _resolve_origin_query(
         self,
@@ -1205,29 +1037,8 @@ class RuntimeConnectionHandler(handler.Handler):
             return any(RuntimeConnectionHandler._config_contains_file_key(item, file_key) for item in value)
         return isinstance(value, str) and value == file_key
 
-    @staticmethod
-    def _execution_context(action_context: ActionContext) -> ExecutionContext:
-        """Project the trusted wire binding into Core's runtime context."""
-
-        return ExecutionContext(
-            instance_uuid=action_context.instance_uuid,
-            workspace_uuid=action_context.workspace_uuid,
-            placement_generation=action_context.placement_generation,
-        )
-
-    @staticmethod
-    def _binary_storage_owner(
-        action_context: ActionContext,
-        identity: _PluginInstallationIdentity,
-        owner_type: str,
-    ) -> str:
-        """Resolve storage ownership exclusively from the trusted binding."""
-
-        if owner_type == 'workspace':
-            return action_context.workspace_uuid
-        if owner_type == 'plugin':
-            return f'{identity.plugin_author}/{identity.plugin_name}'
-        raise ValueError(f'Unsupported binary storage owner_type {owner_type!r}')
+    _execution_context = staticmethod(execution_context)
+    _binary_storage_owner = staticmethod(binary_storage_owner)
 
     def __init__(
         self,
@@ -1245,10 +1056,9 @@ class RuntimeConnectionHandler(handler.Handler):
                 default=_OUTBOUND_INSTALLATION_CONTEXT_UNSET,
             )
         )
-        self._installation_bindings: dict[
-            str,
-            tuple[InstallationBinding, _PluginInstallationIdentity],
-        ] = {}
+        self._installation_registry = InstallationRegistry()
+        # Compatibility view for runtime operations and existing internal callers.
+        self._installation_bindings = self._installation_registry.entries
 
         @self.action(RuntimeToLangBotAction.INITIALIZE_PLUGIN_SETTINGS)
         async def initialize_plugin_settings(data: dict[str, Any]) -> handler.ActionResponse:
@@ -1277,29 +1087,26 @@ class RuntimeConnectionHandler(handler.Handler):
                 elif setting is None:
                     # OSS debug and pre-v4 data/plugins are the only callers
                     # allowed to create settings without a desired-state row.
-                    await self.ap.persistence_mgr.execute_async(
-                        sqlalchemy.insert(persistence_plugin.PluginSetting).values(
-                            workspace_uuid=action_context.workspace_uuid,
-                            plugin_author=plugin_author,
-                            plugin_name=plugin_name,
-                            install_source=install_source,
-                            install_info=install_info,
-                            enabled=False,
-                            permission_declaration=declaration,
-                            permission_grants={},
-                            priority=0,
-                            config={},
-                        )
+                    await self._create_legacy_setting(
+                        action_context,
+                        plugin_author=plugin_author,
+                        plugin_name=plugin_name,
+                        install_source=install_source,
+                        install_info=install_info,
+                        enabled=False,
+                        permission_declaration=declaration,
+                        permission_grants={},
+                        priority=0,
+                        config={},
                     )
                 else:
-                    await self.ap.persistence_mgr.execute_async(
-                        sqlalchemy.update(persistence_plugin.PluginSetting)
-                        .where(persistence_plugin.PluginSetting.workspace_uuid == action_context.workspace_uuid)
-                        .where(persistence_plugin.PluginSetting.plugin_author == plugin_author)
-                        .where(persistence_plugin.PluginSetting.plugin_name == plugin_name)
-                        .values(
-                            install_source=install_source, install_info=install_info, permission_declaration=declaration
-                        )
+                    await self._settings_repository().update(
+                        action_context.workspace_uuid,
+                        plugin_author,
+                        plugin_name,
+                        install_source=install_source,
+                        install_info=install_info,
+                        permission_declaration=declaration,
                     )
 
                 return handler.ActionResponse.success(
@@ -1331,22 +1138,17 @@ class RuntimeConnectionHandler(handler.Handler):
             if isinstance(action_context, InstallationBinding):
                 self._require_setting_binding(setting, action_context)
             elif setting is None:
-                installation_uuid = str(uuid.uuid4())
-                artifact_digest = hashlib.sha256(f'local:{plugin_author}/{plugin_name}'.encode()).hexdigest()
-                await self.ap.persistence_mgr.execute_async(
-                    sqlalchemy.insert(persistence_plugin.PluginSetting).values(
-                        workspace_uuid=action_context.workspace_uuid,
-                        plugin_author=plugin_author,
-                        plugin_name=plugin_name,
-                        installation_uuid=installation_uuid,
-                        artifact_digest=artifact_digest,
-                        install_source='local',
-                        install_info={},
-                        enabled=False,
-                        permission_grants={},
-                        priority=0,
-                        config={},
-                    )
+                await self._create_legacy_setting(
+                    action_context,
+                    plugin_author=plugin_author,
+                    plugin_name=plugin_name,
+                    **legacy_installation_identity(plugin_author, plugin_name),
+                    install_source='local',
+                    install_info={},
+                    enabled=False,
+                    permission_grants={},
+                    priority=0,
+                    config={},
                 )
                 setting = await self._get_plugin_setting_by_name(
                     action_context,
@@ -1354,30 +1156,7 @@ class RuntimeConnectionHandler(handler.Handler):
                     plugin_name,
                 )
 
-            data = {
-                'enabled': True,
-                'priority': 0,
-                'plugin_config': {},
-                'install_source': 'local',
-                'install_info': {},
-                'installation_uuid': None,
-                'runtime_revision': None,
-                'artifact_digest': None,
-            }
-
-            if setting is not None:
-                data['enabled'] = setting.enabled
-                data['priority'] = setting.priority
-                install_info = setting.install_info if isinstance(setting.install_info, dict) else {}
-                # Coerce on read so a plugin sees ints/bools even when an older
-                # WebUI save left numeric and boolean fields as strings. The
-                # stored row is not rewritten here.
-                data['plugin_config'] = coerce_plugin_config(setting.config, install_info.get('_manifest'))
-                data['install_source'] = setting.install_source
-                data['install_info'] = setting.install_info
-                data['installation_uuid'] = setting.installation_uuid
-                data['runtime_revision'] = setting.runtime_revision
-                data['artifact_digest'] = setting.artifact_digest
+            data = settings_payload(setting)
 
             return handler.ActionResponse.success(
                 data=data,
@@ -3031,50 +2810,19 @@ class RuntimeConnectionHandler(handler.Handler):
             self._outbound_installation_context.reset(token)
 
     def has_installation_binding(self, binding: InstallationBinding, *, plugin_author: str, plugin_name: str) -> bool:
-        """Check the inbound fence without publishing a new binding."""
-        registered = self._installation_bindings.get(binding.installation_uuid)
-        return (
-            registered is not None
-            and registered[0] == binding
-            and registered[1].plugin_author == plugin_author
-            and registered[1].plugin_name == plugin_name
+        return self._installation_registry.has_installation_binding(
+            binding, plugin_author=plugin_author, plugin_name=plugin_name
         )
 
     def register_installation_binding(
-        self,
-        binding: InstallationBinding,
-        *,
-        plugin_author: str,
-        plugin_name: str,
+        self, binding: InstallationBinding, *, plugin_author: str, plugin_name: str
     ) -> None:
-        """Install Core's current desired-state fence for inbound actions."""
-
-        existing = self._installation_bindings.get(binding.installation_uuid)
-        if existing is not None:
-            existing_binding = existing[0]
-            if existing_binding.workspace_uuid != binding.workspace_uuid:
-                raise ValueError('Plugin installation cannot move between Workspaces')
-            if binding.placement_generation < existing_binding.placement_generation or (
-                binding.placement_generation == existing_binding.placement_generation
-                and binding.runtime_revision < existing_binding.runtime_revision
-            ):
-                raise ValueError('Cannot register a stale plugin installation binding')
-        self._installation_bindings[binding.installation_uuid] = (
-            binding,
-            _PluginInstallationIdentity(
-                workspace_uuid=binding.workspace_uuid,
-                plugin_author=plugin_author,
-                plugin_name=plugin_name,
-                installation_uuid=binding.installation_uuid,
-                runtime_revision=binding.runtime_revision,
-                artifact_digest=binding.artifact_digest,
-            ),
+        self._installation_registry.register_installation_binding(
+            binding, plugin_author=plugin_author, plugin_name=plugin_name
         )
 
     def unregister_installation_binding(self, binding: InstallationBinding) -> None:
-        existing = self._installation_bindings.get(binding.installation_uuid)
-        if existing is not None and existing[0] == binding:
-            self._installation_bindings.pop(binding.installation_uuid, None)
+        self._installation_registry.unregister_installation_binding(binding)
 
     def _outbound_action_data(self, data: dict[str, Any]) -> dict[str, Any]:
         """Only Core-issued correlations may enter a new outbound invocation."""
@@ -3280,12 +3028,8 @@ class RuntimeConnectionHandler(handler.Handler):
         """Set plugin config"""
         action_context = self.require_outbound_installation_context()
         # update plugin setting
-        await self.ap.persistence_mgr.execute_async(
-            sqlalchemy.update(persistence_plugin.PluginSetting)
-            .where(persistence_plugin.PluginSetting.workspace_uuid == action_context.workspace_uuid)
-            .where(persistence_plugin.PluginSetting.plugin_author == plugin_author)
-            .where(persistence_plugin.PluginSetting.plugin_name == plugin_name)
-            .values(config=config)
+        await self._settings_repository().update(
+            action_context.workspace_uuid, plugin_author, plugin_name, config=config
         )
 
         # restart plugin
@@ -3548,12 +3292,7 @@ class RuntimeConnectionHandler(handler.Handler):
         """Cleanup plugin settings and binary storage"""
         action_context = self.require_outbound_installation_context()
         # Delete plugin settings
-        await self.ap.persistence_mgr.execute_async(
-            sqlalchemy.delete(persistence_plugin.PluginSetting)
-            .where(persistence_plugin.PluginSetting.workspace_uuid == action_context.workspace_uuid)
-            .where(persistence_plugin.PluginSetting.plugin_author == plugin_author)
-            .where(persistence_plugin.PluginSetting.plugin_name == plugin_name)
-        )
+        await self._settings_repository().delete(action_context.workspace_uuid, plugin_author, plugin_name)
 
         # Delete all binary storage for this plugin
         owner = f'{plugin_author}/{plugin_name}'

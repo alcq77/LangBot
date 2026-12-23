@@ -31,6 +31,7 @@ jobs:
         with:
           python-version: '3.12'
       - uses: astral-sh/setup-uv@v4
+      - uses: ./.github/actions/start-test-kafka
       - name: Prepare the locked checkout
         id: setup
         run: |
@@ -81,6 +82,7 @@ jobs:
         with:
           python-version: '3.12'
       - uses: astral-sh/setup-uv@v4
+      - uses: ./.github/actions/start-test-kafka
       - run: uv sync --dev --frozen
       - uses: pnpm/action-setup@v4
         with:
@@ -149,6 +151,7 @@ jobs:
         with:
           python-version: '3.12'
       - uses: astral-sh/setup-uv@v4
+      - uses: ./.github/actions/start-test-kafka
       - name: Exercise leases, cancellation, disconnect, recovery and cleanup
         run: |
           mkdir -p "$LANGBOT_SOAK_EVIDENCE"

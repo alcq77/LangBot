@@ -76,7 +76,9 @@ Claude Code、Codex、OpenCode、Kimi Code、Gemini CLI 等外部工具继续使
 
 **Skill 读写门控（不可弱化）**：pipeline-visible 的 skill 一次性以 `rw` 挂进同一 sandbox，mount 层不区分「可见」与「已激活」；写类 native 操作（write/edit/exec）只放行 activated skill，读类放行 visible + activated——这层区分等同资产授权语义，必须保留。skill 全 tool 化后尤其注意：「都是 tool」不等于「只控资产授权即可」，native 层的 visible/activated 门控不能砍。可弱化的只是 realpath 越界字符串检查（有 chroot/namespace 兜底）。
 
-### MCP / Asset Gateway Boundary
+<a id="mcp--asset-gateway-boundary"></a>
+
+### MCP / 资产网关边界
 
 LangBot MCP / asset gateway 只暴露当前 run 授权的工具面：
 

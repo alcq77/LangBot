@@ -50,6 +50,7 @@ jobs:
       - uses: astral-sh/setup-uv@v4
         with:
           enable-cache: true
+      - uses: ./.github/actions/start-test-kafka
       - name: Prepare evidence and install the locked environment
         run: |
           mkdir -p "$LANGBOT_SOAK_EVIDENCE"

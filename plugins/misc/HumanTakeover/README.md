@@ -2,172 +2,158 @@
 
 [简体中文](readme/README_zh_Hans.md) | [日本語](readme/README_ja_JP.md)
 
-A human-takeover & manual-reply plugin for LangBot. It lets a human operator take over any private or group conversation through a built-in Web console, block the AI from responding, and reply manually with text, images, voice, or files.
+LangBot 的人工接管与手动回复插件。真人操作员可通过内置 Web 控制台接管任何私聊或群聊会话，
+阻止 AI 响应，并手动回复文本、图片、语音或文件。
 
-## Features
+## 功能
 
-- **Block AI on takeover**: When a conversation is taken over, the AI pipeline is stopped (`prevent_default`).
-- **Web console (single Page component)**: Two-column layout with a collapsible info panel, following the LangBot design language and dark/light themes.
-- **All conversations**: Lists every private chat and group chat; group messages distinguish individual senders.
-- **Manual reply**: Send plain text, images (base64), voice (base64), and files (base64) from the console.
-- **Copy & quote**: Each message has copy and quote actions; quoting adds a standard `Quote` component to the next reply.
-- **Recall & anti-recall**: Recall a message you sent through the platform's standard `delete_message` API. When a peer deletes a retained message, the console marks it as recalled instead of losing it.
-- **Voice/image rendering**: Voice messages render an inline player; images render inline.
-- **Cursor history**: Messages are paged with a `before_ts` cursor, so long histories load in bounded pages instead of one giant response. The 300-entry / 8 MiB retention budget is unchanged.
-- **Per-conversation drafts**: The text box and a staged image/file belong to the conversation they were entered in; switching conversations saves and restores them, and a reply only carries attachments chosen for the conversation it is sent to.
-- **10-minute auto-release**: If there is no human response within the configured timeout, the takeover is released automatically. A live countdown is shown during human silence.
-- **Trigger words**: When a user message contains a configured trigger word, the conversation is flagged as unhandled (WeChat-style red dot on the avatar), an alert toast is shown, and (optionally) the conversation is auto-taken-over.
-- **User labels**: Tag users from their profile card; the console filters conversations by label, lists tagged users, and shows labels in profile and group cards. Labels are user-scoped and persisted per installation.
-- **Profile cards**: Click a user/group avatar to view available info (ID, username, remark, source IM, avatar, bot, adapter).
-- **Image plugin hook**: An optional upload URL lets the console hand a staged image to an image/emoji plugin and send the returned stable URL.
-- **Persistence**: Conversations and messages are stored via LangBot `plugin_storage` (database-backed) and survive restarts.
-- **Clear storage**: One-click button (with a custom confirm dialog) to wipe all stored data.
-- **i18n**: Full Simplified Chinese / English interface.
+- **接管时阻止 AI**：接管会话时停止 AI 流水线（`prevent_default`）。
+- **Web 控制台（单一 Page 组件）**：双栏布局及可折叠信息面板，遵循 LangBot 设计语言和深色/浅色主题。
+- **全部会话**：列出每个私聊及群聊；群消息区分各个发送者。
+- **手动回复**：从控制台发送纯文本、图片（base64）、语音（base64）和文件（base64）。
+- **复制及引用**：每条消息均有复制及引用操作；引用在下一条回复中添加标准 `Quote` 组件。
+- **撤回及防撤回**：通过平台标准 `delete_message` API 撤回您发送的消息。
+  对方删除已保留消息时，控制台将其标为已撤回，而非丢失。
+- **语音/图片渲染**：语音消息渲染内联播放器；图片内联显示。
+- **游标历史**：以 `before_ts` 游标对消息分页，让长历史以有界页面加载而非单个巨型响应。
+  300 条目 / 8 MiB 保留预算不变。
+- **每会话独立草稿**：文本框和暂存图片/文件属于输入时的会话；
+  切换会话时保存并恢复，回复仅携带为其目标会话选择的附件。
+- **10 分钟自动释放**：在配置的超时时间内无人工回复时自动释放接管。
+  人工静默期间显示实时倒计时。
+- **触发词**：用户消息包含配置的触发词时，会话标记为未处理（微信风格的头像红点），
+  显示提示通知，并可选自动接管。
+- **用户标签**：从资料卡为用户加标签；控制台按标签过滤会话、列出带标签的用户，
+  并在资料卡及群组卡片显示标签。标签按用户划分，按安装持久化。
+- **资料卡**：点击用户/群头像查看可用信息（ID、用户名、备注、来源 IM、头像、机器人、适配器）。
+- **图片插件钩子**：可选上传 URL 使控制台将暂存图片交给图片/表情插件，并发送返回的稳定 URL。
+- **持久化**：会话及消息通过 LangBot `plugin_storage`（数据库支持）存储，重启后保留。
+- **清理存储**：一键按钮（带自定义确认对话框）清除所有已存数据。
+- **i18n**：完整的简体中文 / 英语界面。
 
-## Configuration
+## 配置
 
-| Field | Type | Default | Description |
+| 字段 | 类型 | 默认值 | 说明 |
 |-------|------|---------|-------------|
-| `takeover_timeout` | integer | 600 | Auto-release takeover if no human response within this many seconds. |
-| `trigger_words` | array[string] | `[]` | Messages containing any of these words flag the session as unhandled and auto take over. |
-| `auto_takeover_on_trigger` | boolean | true | Whether to automatically take over when a trigger word is matched. |
-| `max_labels_per_user` | integer | 10 | Maximum labels an operator may attach to one user. |
-| `label_colors` | array[string] | eight default colors | Colors cycled for labels when no color is given (max 8). |
-| `image_plugin_upload_url` | string | `""` | Optional image/emoji plugin upload endpoint; empty disables the console upload button. |
+| `takeover_timeout` | integer | 600 | 在该秒数内无人工回复时自动释放接管。 |
+| `trigger_words` | array[string] | `[]` | 包含任一这些词的消息将会话标记为未处理并自动接管。 |
+| `auto_takeover_on_trigger` | boolean | true | 匹配触发词时是否自动接管。 |
+| `max_labels_per_user` | integer | 10 | 操作员可为一位用户附加的最大标签数量。 |
+| `label_colors` | array[string] | 八种默认颜色 | 未提供颜色时循环使用的标签颜色（最多 8 种）。 |
+| `image_plugin_upload_url` | string | `""` | 可选图片/表情插件上传端点；留空禁用控制台上传按钮。 |
 
-## Permissions
+## 权限
 
-`manifest.yaml` declares the minimal capabilities the plugin uses:
-`storage.plugin` (plugin-scoped storage), `bot.read` (bot lookup),
-`bot.message.send` (manual replies), and `bot.platform_api` (standard
-`delete_message` for recall). Declaring these moves the plugin from
-compatibility mode into strict mode: an existing installation keeps working,
-while a fresh install (or an upgrade) asks a Workspace member to confirm the
-list before the plugin runs.
+`manifest.yaml` 声明插件使用的最小能力：
+`storage.plugin`（插件作用域存储）、`bot.read`（机器人查询）、
+`bot.message.send`（手动回复）及 `bot.platform_api`（撤回使用标准 `delete_message`）。
+声明这些使插件从兼容模式切换至严格模式：已有安装继续工作；
+全新安装（或升级）在插件运行前要求 Workspace 成员确认列表。
 
-## User labels
+## 用户标签
 
-Labels are attached to a user (identified by their platform id) and stored in
-the installation-scoped `ht_user_labels_v2` row, so a label follows a user across
-conversations without duplicating it into every session record. The console can
-add, remove, and rename a label on a user, list all tagged users, filter the
-conversation list by label, and render labels in profile and group cards. A
-malformed label payload degrades to "no labels" without disabling messages.
+标签附加于按平台 ID 标识的用户，并存储在安装作用域的 `ht_user_labels_v2` 行中；
+因此标签跨会话跟随用户，无需复制到每个会话记录。
+控制台可添加、移除及重命名用户标签、列出所有带标签的用户、
+按标签过滤会话列表，并在资料卡及群组卡片中渲染标签。
+格式错误的标签载荷降级为「无标签」，而不禁用消息。
 
-## Image plugin interface
+## 图片插件接口
 
-Set `image_plugin_upload_url` to the HTTP endpoint of the image/emoji plugin
-(StickerHub's Page `/add`, for example). When a staged image is uploaded, the
-console POSTs `{"name": ..., "data_url": ...}` (plus `image_base64` for
-compatibility) and expects a JSON response carrying the stable `url`, e.g.
-StickerHub returns `{"name", "url", ...}`. The console replaces the local data
-URL with that URL before the operator sends, so both human and AI replies can
-reference it. The SDK-level contract is StickerHub's
-`stickerhub_get_sticker_url` Tool (usable inside a Runner execution; requires
-the `plugin_tools` capability).
+将 `image_plugin_upload_url` 设为图片/表情插件的 HTTP 端点（例如 StickerHub 的 Page `/add`）。
+上传暂存图片时，控制台 POST `{"name": ..., "data_url": ...}`（兼容性另加 `image_base64`），
+并预期收到携带稳定 `url` 的 JSON 响应，例如 StickerHub 返回 `{"name", "url", ...}`。
+在操作员发送之前，控制台将本地数据 URL 替换为该 URL，因此人工与 AI 回复均可引用。
+SDK 层契约是 StickerHub 的 `stickerhub_get_sticker_url` Tool
+（可在 Runner 执行内使用；需要 `plugin_tools` 能力）。
 
-## Usage
+## 使用
 
-1. Install and enable the plugin in LangBot, configure the fields above.
-2. Open the **Human Takeover** page from the WebUI sidebar.
-3. Select a conversation, click **Take Over** to block the AI, then reply manually.
-4. Click the avatar to inspect user/group info; use **Clear Storage** to reset data.
+1. 在 LangBot 安装并启用插件，配置上述字段。
+2. 从 WebUI 侧栏打开**人工接管**页面。
+3. 选择会话，点击**接管**阻止 AI，然后手动回复。
+4. 点击头像查看用户/群组资料；使用**清理存储**重置数据。
 
-## Storage and upgrades
+## 存储与升级
 
-Each session's metadata and history are now saved together under a separate
-`ht_session_v2_<sha256>` key. Updating one conversation no longer rewrites every
-conversation's history. Writes are serialized in the plugin process and storage
-failures are returned to callers rather than reported as successful saves.
+现在每个会话的元数据及历史一起保存在独立的 `ht_session_v2_<sha256>` 键下。
+更新一个会话不再重写所有会话历史。
+写入在插件进程内串行化，存储故障返回给调用方，而非误报保存成功。
 
-On first startup, the plugin reads the legacy `ht_sessions` / `ht_messages`
-snapshots and copies **all** their records into the new format, without applying
-retention during migration. A completion marker is written only after every
-session has been saved. Interrupted migrations can be retried. The original keys
-remain as an untouched migration-time backup; they are not updated afterward.
-Subsequent startups read only the new records. Back up plugin storage before
-upgrading: **downgrading does not include conversations changed after migration**.
-The console's Clear storage action removes both formats and their history, and
-discards any unsent draft.
+首次启动时，插件读取旧版 `ht_sessions` / `ht_messages` 快照，
+将其**全部**记录复制到新格式，不在迁移中应用保留策略。
+只有保存全部会话后才写入完成标记。中断迁移可重试。
+原有键仍作为未触动的迁移时备份保留，此后不再更新。
+后续启动仅读取新记录。升级前备份插件存储：
+**降级不包含迁移后已更改的会话**。
+控制台清理存储操作移除两种格式及其历史，并丢弃所有未发送草稿。
 
-A session record is limited to **8 MiB of UTF-8 JSON**, leaving room for SDK
-base64 encoding within the 16 MiB transport frame. Exceeding this limit raises an
-explicit error before sending the storage request; it does not trim message
-content or discard previously saved history. New messages still use the existing
-300-message retention policy. The console pages history with a `before_ts`
-cursor (at most `limit` entries per request), so a long conversation loads in
-bounded responses instead of one large payload. A failed save restores the last acknowledged cache;
-this is not evidence that a remotely dispatched write was rejected.
-A legacy session exceeding the limit stops initialization and leaves the original
-snapshots intact; it requires export/recovery rather than automatic truncation.
-A legacy aggregate already too large to read through the SDK also requires
-out-of-band recovery. Failed initialization never falls back to empty storage.
+会话记录限制为 **8 MiB UTF-8 JSON**，在 16 MiB 传输帧内为 SDK base64 编码留出空间。
+超出此限制会在发送存储请求前抛出明确错误；
+不裁剪消息内容或丢弃此前保存的历史。
+新消息仍使用已有 300 条消息保留策略。
+控制台通过 `before_ts` 游标分页历史（每次请求最多 `limit` 个条目），
+使长会话以有界响应加载，而非一个大型载荷。
+保存失败恢复最后确认的缓存；这并不是远程已分派写入被拒绝的证据。
+超出限制的旧会话停止初始化并保留原有快照完整，须导出/恢复而非自动截断。
+已大到无法经 SDK 读取的旧版聚合也需要带外恢复。
+失败初始化绝不回退至空存储。
 
-This is single-plugin-process serialization, not a multi-writer transaction.
-Clear storage deletes multiple keys and may partially complete on a storage
-failure. Caller cancellation (including repeated cancellation) waits for the
-shielded update, clear, or migration to settle before releasing serialization.
-An acknowledged commit remains in the cache even if its caller was cancelled.
+这是单插件进程串行化，而非多写入者事务。
+清理存储删除多个键，存储故障时可能部分完成。
+调用方取消（包括重复取消）等待受屏蔽的更新、清理或迁移结束后才释放串行化机制。
+已确认提交即使其调用方被取消仍保留在缓存中。
 
-Any remote mutation error, including a timeout or lost connection, has an unknown
-commit outcome: it marks storage uninitialized and blocks further writes, clear,
-and ordinary reinitialization. Do not assume the write was rejected or retry it.
-The barrier is re-checked after the installation lock is acquired, so a caller that
-was already queued for that lock when the failure happened is blocked too and
-cannot write over the unknown outcome. An operator must first establish that the
-old host operations have finished (or stop the old host writer), reconcile
-persisted data, then reload using `await plugin.reconcile()` or restart the plugin;
-that explicit recovery path is the only one that lifts the barrier. A mere read,
-an ordinary load, or plugin restart while old host requests can still commit is
-**not** safe reconciliation. Partial clear/migration can then be retried.
-If a manual reply was delivered but saving its
-history failed, the console explicitly warns **not to resend** it.
+任何远程变更错误，包括超时或连接丢失，提交结果均未知：
+会将存储标记为未初始化并阻止后续写入、清理和普通重新初始化。
+不要假定写入被拒绝或重试。
+获得安装锁后重新检查屏障，因此故障发生时已排队等待该锁的调用方也被阻止，
+不能覆盖未知结果。
+操作员必须先确认旧 Host 操作已结束（或停止旧 Host 写入者），对账持久化数据，
+然后使用 `await plugin.reconcile()` 重新加载或重启插件；
+此显式恢复路径是唯一解除屏障的途径。
+仅在旧 Host 请求仍可提交时读取、普通加载或重启插件，**不是**安全对账。
+此后可以重试部分清理/迁移。
+如果手动回复已投递但保存其历史失败，控制台明确警告**不要重新发送**。
 
-## Session identity
+## 会话标识
 
-A session key is `<bot_uuid>:<launcher_type>_<launcher_id>`: the trusted bot uuid
-resolved from the event query is part of the key, so one installation that serves
-several bots/adapters keeps separate history, takeover state and reply targets per
-bot - two bots with the same group/user id no longer share one record. An event
-whose bot identity cannot be resolved is not recorded at all, and a session record
-rejects a different bot's or adapter's identity, so a foreign event cannot rewrite
-the reply target of an existing session.
+会话键为 `<bot_uuid>:<launcher_type>_<launcher_id>`：
+从事件查询解析的可信机器人 UUID 是键的一部分，因此服务多个机器人/适配器的一个安装
+可按机器人分别保留历史、接管状态及回复目标；
+拥有相同群组/用户 ID 的两个机器人不再共享一条记录。
+无法解析机器人标识的事件完全不记录，
+会话记录拒绝不同机器人或适配器的标识，因此外来事件无法重写已有会话的回复目标。
 
-Rows written before session keys carried the bot identity keep their old key and
-are left untouched: an unscoped key may already contain two bots' history, so it is
-never migrated or merged into a bot-scoped session. They stay readable, are never
-written by another bot's events (new messages always use a bot-scoped key), and
-remain replyable only while their stored bot uuid is known. The console may list
-such a row next to the bot-scoped session that continues the same conversation.
+在会话键携带机器人标识前写入的行保留旧键并保持未触动：
+无作用域键可能已包含两个机器人的历史，因此绝不迁移或合并至有机器人作用域的会话。
+它们仍可读，不会被另一机器人的事件写入（新消息始终使用有机器人作用域的键），
+且仅在其已存机器人 UUID 已知时保持可回复。
+控制台可能将这种行与延续同一会话的有机器人作用域会话并列显示。
 
-### Storage regression tests
+### 存储回归测试
 
-With the shared-runtime SDK (`langbot-plugin`) installed, run from `HumanTakeover/`:
+已安装共享 Runtime SDK（`langbot-plugin`）时，从 `HumanTakeover/` 运行：
 
 ```sh
 python -m pytest tests -q
 ```
 
-Tests cover migration/readback, bounded per-session writes, concurrent updates,
-failure-barrier handling, rollback/error reporting, bot-identity scoping,
-retention and clearing, plus the SDK compatibility contract, user labels,
-recall/anti-recall, voice/image extraction, cursor pagination and the no-deepcopy
-invariant. The stdio test uses the real SDK and an OS subprocess,
-with a synthetic Host KV sink; it is not a full LangBot deployment or a live
-database test, and it needs a host that can spawn that child process (it fails on
-Windows with `WinError 10106`).
+测试覆盖迁移/回读、有界每会话写入、并发更新、故障屏障处理、回滚/错误报告、
+机器人标识作用域、保留及清理、SDK 兼容性契约、用户标签、撤回/防撤回、
+语音/图片提取、游标分页及无 deepcopy 不变量。
+stdio 测试使用真实 SDK 和操作系统子进程，配合合成 Host KV 接收端；
+不是完整 LangBot 部署或真实数据库测试，且需要可启动该子进程的主机
+（Windows 上以 `WinError 10106` 失败）。
 
-## Components
+## 组件
 
-- **EventListener**: records messages, caches the adapter, matches trigger words, and blocks the AI while taken over.
-- **Page (`console`)**: the Web management console (`index.html` + `console.py`).
+- **EventListener**：记录消息、缓存适配器、匹配触发词，并在接管期间阻止 AI。
+- **Page（`console`）**：Web 管理控制台（`index.html` + `console.py`）。
 
-## Shared runtime
+## 共享 Runtime
 
-`manifest.yaml` declares `sharedRuntime: shared-runtime-v1` +
-`componentModel: stateless-v1`, so this plugin can be placed on a multi-tenant
-shared worker: config is read per invocation, sessions/history/storage keys are
-scoped to the installation binding and loaded on demand, and
-`on_installation_revoked` drops a revoked installation's cache. See
-[SHARED_RUNTIME.md](SHARED_RUNTIME.md) for the details and known limits. This
-source is not certified.
+`manifest.yaml` 声明 `sharedRuntime: shared-runtime-v1` + `componentModel: stateless-v1`，
+因此此插件可部署于多租户共享 worker：每次调用读取配置，会话/历史/存储键限定于安装绑定并按需加载，
+`on_installation_revoked` 丢弃已撤销安装的缓存。
+详情和已知限制见 [SHARED_RUNTIME.md](SHARED_RUNTIME.md)。此源码未认证。

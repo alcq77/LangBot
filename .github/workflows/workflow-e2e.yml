@@ -104,6 +104,7 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --dev --frozen
+      - uses: ./.github/actions/start-test-kafka
       - name: Verify Docker and pre-pull Box sandbox image
         run: |
           docker info
@@ -150,6 +151,7 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --dev --frozen
+      - uses: ./.github/actions/start-test-kafka
       - name: Check out renderer source when not bundled
         uses: actions/checkout@v4
         if: ${{ hashFiles('renderer/Dockerfile') == '' }}

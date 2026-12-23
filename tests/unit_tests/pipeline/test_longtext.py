@@ -389,11 +389,20 @@ class TestLongTextProcessStageImageStrategy:
     """Tests for image strategy handling (requires PIL/font)."""
 
     @pytest.mark.asyncio
-    async def test_image_strategy_preserves_reply_when_renderer_and_font_unavailable(self):
+    async def test_image_strategy_preserves_reply_when_renderer_and_font_unavailable(self, monkeypatch):
         get_longtext_module()
+        from langbot.pkg.render import service
+
+        # Exercise the unavailable case regardless of system-installed fallback fonts.
+        # The production fallback must still attempt the configured file and preserve
+        # the original chain when no usable font exists.
+        pictures = AsyncMock(side_effect=service.RenderError(message='Renderer unavailable'))
+        monkeypatch.setattr(service, 'pictures', pictures)
+        monkeypatch.setattr(service, 'font_candidates', lambda configured: iter([configured]))
         query = text_query('hello')
         config = make_longtext_config(strategy='image', threshold=0)
         config['output']['long-text-processing']['font-path'] = '/missing/test-font.ttf'
         policy = await bind_policy(FakeApp(), query, config)
         chain = platform_message.MessageChain([platform_message.Plain(text='hello')])
         assert await policy.process_long_text(query, chain) is chain
+        pictures.assert_awaited_once()

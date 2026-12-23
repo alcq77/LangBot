@@ -1,98 +1,100 @@
 ---
-title: "QQ Official Bot API (Webhook)"
-description: "Connect the QQ Official Bot API (Webhook) to LangBot to run a compliant AI bot on QQ."
+title: "QQ 官方机器人 API（Webhook）"
+description: "通过 QQ 官方机器人 API（Webhook）接入 LangBot，在 QQ 上运行合规的 AI 机器人。"
 ---
 
-This article only provides the deployment of test bots. For the official launch of bots, please follow the [release process](https://q.qq.com/qqbot/#/home).
+本文章只提供测试版机器人的发布，具体机器人上线请按照 [发布流程](https://q.qq.com/qqbot/#/home) 进行部署。
 
 <Warning>
-QQ Official has issued an announcement prohibiting unauthorized access to AIGC features. Please use with caution.
+目前 QQ 官方发布公告，禁止违规接入 AIGC 功能，请慎重使用。
 </Warning>
 
 
 
-## Register QQ Bot (Test Bot)
+## 注册 QQ 机器人（测试机器人） [#register-qq-bot-test-bot]
 
-### Configure Basic Bot Information
+### 配置机器人基本信息 [#configure-basic-bot-information]
 
-Go to the [QQ Open Platform](https://q.qq.com/#/), find `Application Management` at the bottom, click Create Bot, fill in the basic information, and then enter the bot page, as shown:
+前往 [QQ开放平台](https://q.qq.com/#/) ，找到下方的 `Application Management`（应用管理） ，点击创建机器人，填写基本信息之后，进入机器人页面，如图：
 
-![Bot Main Page](/images/zh/deploy/bots/qq/official/qqofficial1.png)
+![机器人主页面](/images/zh/deploy/bots/qq/official/qqofficial1.png)
 
-The `Release Process` in the `Home` option is the step to launch the bot. Since you are deploying a test version bot, you only need to complete the `Information` and `Sandbox Configuration` sections.<br />
+`Home`（首页） 选项中的 `Release Process`（发布流程） 即为上线机器人的步骤。由于部署的是测试版机器人，所以只需要进行其中的 `Information`（资料） 和 `Sandbox Configuration`（沙箱配置） 。<br />
 
-First fill in the information, then click on Sandbox Configuration.
+先进行资料填写，然后点击沙箱配置。
 
-#### Configure Sandbox Settings
+#### 配置沙箱配置项 [#configure-sandbox-settings]
 
-Click on `Sandbox Configuration`.
-If you want to deploy in a QQ group, follow the requirements under `QQ Group ID` to select a group chat, and add users with private chat permissions in the message list configuration.<br />
-If you want to deploy in a QQ channel, follow the requirements under `Channel ID` to select a channel ID, with bot type 0.
+点击 `Sandbox Configuration`（沙箱配置） 。
+如果要部署在QQ群中，那么按照 `QQ Group ID`（QQ群 ID） 下方的要求进行选择群聊，在消息列表配置中添加有私聊权限的用户。<br />
+如果要部署在QQ频道中，那么按照 `Channel ID`（频道 ID） 下方的要求选择频道ID，机器人类型为0。
 
-#### Configure Development Management
+#### 配置开发管理项 [#configure-development-management]
 
-Click on `Development Management`.
+点击 `Development Management`（开发管理） 。
 
-![Development Management Page](/images/zh/deploy/bots/qq/official/qqofficial2.png)
+![开发管理页面](/images/zh/deploy/bots/qq/official/qqofficial2.png)
 
-Record the `AppID`, `Token`, and `AppSecret`, and add the IP address of the server where LangBot is located to the IP whitelist.
+记录其中的 `AppID` , `Token` , `AppSecret` ,并将 LangBot 所在服务器的IP地址填写到IP白名单中。
 
-## Connect to LangBot
+## 对接 LangBot [#connect-to-langbot]
 
-Next, open the LangBot configuration page
+接下来打开 LangBot 配置页面
 
-Click on Bots, then click Add
+点击机器人，点击添加
 
-Select `QQ Official API` for `Platform/Adapter Selection`
+`Platform/Adapter Selection`（平台/适配器选择）为`QQ Official API`（QQ 官方 API）
 
-![QQ Official Bot Integration with LangBot](/images/zh/deploy/bots/qq/official/qqofficial3.png)
+![QQ 官方 Bot 对接 LangBot](/images/zh/deploy/bots/qq/official/qqofficial3.png)
 
 
-## Configure Callback Address
+## 配置回调地址 [#configure-callback-address]
 
-LangBot must be deployed on a server with a public IP address, and HTTPS must be successfully enabled. Please follow the documentation [Configure HTTP Reverse Proxy and SSL](/en/workshop/production/proxy-and-ssl) for configuration.
+要求 LangBot 部署在具有公网 IP 的服务器上，并已成功启用 HTTPS。请根据文档[配置 HTTP 反向代理和 SSL](/en/workshop/production/proxy-and-ssl) 操作。
 
 <Tip>
-**Don't want to deal with public IPs and HTTPS?** [LangBot Cloud](https://space.langbot.app/cloud) includes built-in domain resolution — sign up and use QQ Official Bot right away.
+**不想折腾公网 IP 和 HTTPS？** [LangBot Cloud](https://space.langbot.app/cloud) 自带域名解析，注册即可直接使用 QQ 官方机器人。
 </Tip>
 
 
-#### Subsequent Configuration
+#### 后续配置 [#subsequent-configuration]
 
-If Caddy fails to start, please read the [Caddy documentation](https://caddy2.dengxiaolong.com/docs/quick-starts/caddyfile) or join the LangBot community group for help.<br />
+若 Caddy 启动不成功，请自行阅读 [Caddy文档](https://caddy2.dengxiaolong.com/docs/quick-starts/caddyfile)，或者加入 LangBot 社区群请求帮助。<br />
 
-Here are some possible issues:
+以下是一些可能出现的问题：
 
-- Port 443 is not open
-- The domain is not resolved to your machine
-- Caddyfile was not saved successfully
+- 没有开启443端口
+- 没有将域名解析到本机
+- 没有成功保存 Caddyfile
 
-### Set Management Portal Callback Address
-
-
-First **start LangBot**.
-
-Click on `Callback Configuration` in the bot management portal, check all events under `Add Event`.
-
-Go to the LangBot configuration page, enable and select the corresponding QQ bot, copy the Webhook callback address from the corresponding bot configuration page, replace the IP address and port with the domain name configured in Caddy, and enter it in the request address.
-
-As shown in the image:
-![Caddy Documentation](/images/zh/deploy/bots/qq/official/qqofficial4.png)
+### 设置管理端回调地址 [#set-management-portal-callback-address]
 
 
-For example, if the domain is `testlb.com`, then enter `testlb.com/bots/xxxxxx-xxxxxx` in the request address, and click to confirm the configuration. If the callback address is saved successfully, it means the deployment is successful. If you see `Verification Failed`, please carefully check if the above configuration items are filled in correctly.
+首先 **启动 LangBot** 。
 
-## Group replies and At components
+点击 机器人管理端网页中的 `Callback Configuration`（回调配置），勾选下面 `Add Event`（添加事件） 中的所有事件。
 
-QQ Official Omni disables `Enable Markdown Rendering` by default. Plain-text group replies omit At components rather than exposing literal markup, while preserving the original reply `msg_id`. This does not guarantee a mention notification in QQ.
+进入 LangBot 配置页面，启用并且选择对应的QQ机器人，粘贴对应机器人配置页面中的 Webhook 回调地址，将其中的 IP 地址和端口改成之前 Caddy 配置的域名，在请求地址中填入。
 
-For explicit group mentions, obtain Markdown permission for your QQ bot and enable this option. Markdown uses the member's original OpenID, not their display name or QQ number. Verify rendering in the actual QQ client; LangBot does not automatically switch to a potentially unauthorized Markdown mode. Although the official text-interaction documentation lists plain-text support, [adapter testing](https://github.com/nonebot/adapter-qq/issues/220) and user acceptance have shown literal tags in plain-text group replies.
-
-## Publication Method
-
-Enter the release process in `Home` and follow the process to publish and launch the bot.
+如图：
+![Caddy文档](/images/zh/deploy/bots/qq/official/qqofficial4.png)
 
 
-## Activity visualization
+比如域名为 `testlb.com`，那么请求地址中填写 `testlb.com/bots/xxxxxx-xxxxxx` ，点击确定配置。如果回调地址保存成功，那么意味着部署成功。若出现 `Verification Failed`（校验失败） 字样，请认真检查上述配置项是否填写正确。
 
-Each inbound message can produce at most one compact progress notice when activity visualization is enabled on the Chat. The notice references the original message and shares sequence allocation with text, media and streams; it never falls back to proactive delivery. Further notices are suppressed after answer delivery starts. This applies to private, group, channel and channel-DM chats over Webhook or WebSocket. In C2C streaming mode, the notice is separate from the answer stream. Only answer delivery closes that stream; notice failures do not interrupt answers.
+## 群聊回复与 At 组件 [#group-replies-and-at-components]
+
+在 QQ Official Omni 的机器人配置中，`Enable Markdown Rendering`（启用 Markdown 渲染） 默认关闭。普通文本群聊回复会省略 At 组件，而不是显示原始标签，同时保留原回复的 `msg_id`。这不保证 QQ 客户端产生 @ 提醒。
+
+需要显式 @ 群成员时，请先确认机器人已获得 QQ 的 Markdown 消息权限，再开启该选项。Markdown 回复使用发送者的原始 OpenID 生成原生 At 标签；显示名或 QQ 号码不能代替 OpenID。部分客户端对标签的解析存在差异，需要在实际 QQ 客户端验收。LangBot 不会为实现 At 自动切换到可能无权限的 Markdown 模式。
+
+虽然官方文本交互文档声明支持普通文本，但已有[适配器实测反馈](https://github.com/nonebot/adapter-qq/issues/220)及用户验收发现普通文本会原样显示标签。
+
+## 发布方式 [#publication-method]
+
+进入 `Home`（首页） 的发布流程 ，按照流程进行机器人发布，上线。
+
+
+## 行为可视化 [#activity-visualization]
+
+在 Chat 中启用行为可视化时，每条入站消息最多产生一条简短进度提示。提示引用原消息，与文本、媒体和流式输出共用序号分配机制，不会退回主动发送方式。正式答案开始发送后，后续提示将被抑制。此规则适用于通过 Webhook 或 WebSocket 接入的私聊、群聊、频道和频道私信。C2C 流式模式下，提示与答案流独立。只有正式答案的投递才会关闭流；提示失败不会中断答案。

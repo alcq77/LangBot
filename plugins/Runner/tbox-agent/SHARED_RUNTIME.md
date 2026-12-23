@@ -1,47 +1,36 @@
-# Shared runtime source candidate
+# 共享运行时源码候选版本
 
-This source declares shared-runtime-v1 and stateless-v1. It is not certified or a claim of live vendor acceptance.
-The exact archive requires independent review, signer approval, and two-Workspace invocation acceptance.
+本源码声明 shared-runtime-v1 和 stateless-v1。尚未认证，也不声称通过真实服务商验收。
+具体归档包需要独立审查、签名方批准及两个工作区的调用验收。
 
-- Configuration and credentials are read per invocation. No SDK process-global
-  settings are modified.
-- Host-managed state and the SDK connection binding supply authority. User config
-  strings and adapter business parameters are not tenant identity.
-- Explicit HTTP(S) self-hosted endpoints remain supported, including private service
-  addresses. Endpoint validation is syntax validation, NOT an SSRF/network sandbox.
-  Shared deployments MUST enforce their own egress policy against metadata/control
-  endpoints and foreign tenant services. Do not certify a deployment without that
-  network-policy evidence. Environment HTTP proxies are no longer implicitly inherited.
-- Redirects are not followed by HTTP clients. Configure the final endpoint/attachment
-  URL; redirect-dependent workflows must update their URL rather than forwarding
-  credentials to an unreviewed destination.
-- Tests use installed SDK types and actual local transports/processes, with explicitly
-  simulated vendor replies. They are not paid/live vendor-account tests.
+- 每次调用读取配置和凭据。不修改 SDK 进程全局设置。
+- Host 管理的状态以及 SDK 连接绑定提供授权依据。用户配置字符串与适配器业务参数并不代表租户身份。
+- 仍支持显式配置的自托管 HTTP(S) 端点，包括私有服务地址。端点校验只是语法校验，
+  **并非 SSRF/网络沙箱**。共享部署**必须**自行实施出站访问策略，以防访问元数据/控制端点或其他租户服务。
+  缺少相关网络策略证据的部署不得认证。不再隐式继承环境 HTTP 代理。
+- HTTP 客户端不跟随重定向。配置最终端点/附件 URL；依赖重定向的工作流必须更新 URL，
+  而不是将凭据转发到未经审查的目的地。
+- 测试采用已安装的 SDK 类型和真实本地传输机制/进程，并明确模拟服务商回复；
+  并非付费或真实服务商账户测试。
 
-## Upstream identity migration
+## 上游身份迁移
 
-The identity is derived from the current invocation's trusted SDK installation
-binding; the connection binding is only the dedicated-worker fallback, and a
-shared worker whose invocation carries no binding refuses the call instead of
-falling back to a weaker scope. With that authority,
-upstream user IDs are deterministic `lb_` SHA-256 names scoped to that authority.
-The same actor/legacy launcher in different installations/Workspaces no longer
-collides. Dedicated OSS without either scope retains the existing legacy IDs.
-Existing vendor conversations associated with the old unscoped user may require
-a new conversation after upgrading; no automatic cross-user memory migration is
-performed. Host-scoped state is not copied between tenants. A run whose sender is
-not a trusted Host actor is refused before any outbound call instead of minting a
-per-run vendor user; a conversation-scoped vendor user must be selected explicitly
-through this plugin's `user-id-source` legacy mode.
+身份从当前调用的可信 SDK 安装绑定派生；连接绑定仅作为专属工作进程的回退。
+共享工作进程缺少调用绑定时会拒绝调用，而不是回退到更弱的作用域。
+基于这样的授权，上游用户 ID 是限定在该授权范围内、带 `lb_` 前缀的确定性 SHA-256 名称。
+不同安装/工作区中的相同行动主体或旧式发起者不再发生冲突。
+两种作用域均不存在的 OSS 专属运行方式仍保留现有旧式 ID。
+升级后，此前关联旧式无作用域用户的服务商会话可能需要重新创建；
+不进行跨用户记忆自动迁移。Host 作用域内的状态不会跨租户复制。
+发送者不是可信 Host 行动主体的运行会在任何出站调用前被拒绝，而非生成逐次运行的服务商用户；
+会话作用域的服务商用户必须通过此插件的旧式 `user-id-source` 模式显式选择。
 
-## Synchronous vendor SDK isolation
+## 同步服务商 SDK 隔离
 
-Every SDK operation executes in a new killable Python subprocess, using only the
-request's credentials and a minimal environment. Linux/Unix `resource` support is
-required; native Windows is not supported by this candidate. Worker address-space
-budget is 512 MiB; frame budget 1 MiB; stream budget 16 MiB. OS pipes apply bounded
-backpressure. Timeout, cancellation and early close kill/reap the child before
-returning. Host run concurrency/cgroup limits remain necessary. No daemon threads
-or executor uploads survive cancellation. Parent-owned private temporary directories
-are removed after reaping, including killed Tbox uploads. This is not proof of the
-production nsjail subprocess/rlimit policy; exercise that policy before signing.
+每次 SDK 操作在新的可终止 Python 子进程中执行，只使用本次请求的凭据及最小环境。
+要求 Linux/Unix 支持 `resource`；本候选版本不支持原生 Windows。
+工作进程地址空间预算为 512 MiB，帧预算 1 MiB，流预算 16 MiB。
+操作系统管道提供有界背压。超时、取消和提前关闭都会在返回前终止并回收子进程。
+仍需 Host 运行并发和 cgroup 限制。取消后不会残留守护线程或执行器上传任务。
+子进程回收后，会删除父进程拥有的私有临时目录，包括被终止的 Tbox 上传任务的目录。
+这不证明生产 nsjail 子进程/rlimit 策略有效；签名前应验证该策略。

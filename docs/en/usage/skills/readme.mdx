@@ -1,47 +1,47 @@
 ---
-title: "Skills"
-description: "Use Skills in LangBot to load specialized know-how on demand, extending your AI Agent without bloating its context."
+title: "技能 (Skills)"
+description: "在 LangBot 中使用技能（Skills），按需加载专业知识，扩展 AI Agent 而不撑爆上下文。"
 ---
 
-A Skill is an **on-demand instruction bundle**: when the user's request matches, the Agent calls the `activate` tool to pull the skill's instructions into context, then follows them. Skills that aren't activated don't consume context.
+Skill 是一个**按需激活**的指令包：用户描述匹配时，Agent 调用 `activate` 工具把这个技能的指令拉进上下文，然后按指令完成任务。未激活的技能不占用上下文。
 
-Use Skills to give the Agent a **specialized workflow, template, or script** — "analyze a Python project", "fill a PDF form", "code review" — instead of stuffing every prompt into the System Prompt.
+适合给 Agent 加一段**专业流程、模板或脚本**——比如"分析 Python 项目"、"PDF 表单填充"、"代码评审"——而不必每个对话都把指令塞进 System Prompt。
 
-## How Skills Compare to Plugins and MCP
+## 与插件、MCP 的区别 [#how-skills-compare-to-plugins-and-mcp]
 
-| What you want to do | Use this |
-|---------------------|----------|
-| A workflow triggered on demand (optional scripts and templates) | Skill |
-| Connect an existing MCP tool service | MCP Server |
-| Long-lived capability with config page, events, knowledge base | Plugin |
+| 你想做的事 | 用这个 |
+|------------|--------|
+| 按需触发的一段工作流（可带脚本、模板） | Skill |
+| 接入已有的 MCP 工具服务 | MCP Server |
+| 长期能力，需要配置页、事件、知识库 | 插件 |
 
-See [Runtimes and Extensions](../sandbox/runtime-relationships) for the full picture.
+详见[运行时与扩展关系](../sandbox/runtime-relationships)。
 
-## Installing Skills
+## 安装技能 [#installing-skills]
 
 <Note>
-Core provides Skill management, activation and read-only resource access without Box. Running scripts, editing sandbox drafts and `register_skill` require an available Box. See [Sandbox Configuration](../sandbox/config).
+技能的管理、激活和只读资源访问由 Core 提供，不要求 Box。执行脚本、操作沙箱草稿和 `register_skill` 需要可用的 Box。详见[沙箱配置](../sandbox/config)。
 </Note>
 
-### From LangBot Space (Preferred)
+### 从 LangBot Space（首选） [#from-langbot-space-preferred]
 
-[LangBot Space](https://space.langbot.app) is the official LangBot marketplace, with a curated list of ready-to-use skills. In the WebUI Skills page, browse and install them with one click — no need to write a `SKILL.md` or prepare any resource files.
+[LangBot Space](https://space.langbot.app) 是 LangBot 的官方市场，已上架多种技能。在 WebUI 的 Skills 页面浏览并一键安装，无需自己编写 `SKILL.md` 或准备资源文件。
 
-This covers most cases. For custom workflows, use the option below.
+适合大多数场景。需要自定义流程再走下面的方式。
 
-### Create Your Own
+### 自己创建技能 [#create-your-own]
 
-**WebUI** — create, upload a zip, or import from GitHub on the Skills page.
+**WebUI** — Skills 页面新建、上传 zip 包、从 GitHub 导入。
 
-**Sandbox + `register_skill`**:
-1. Prepare the directory and `SKILL.md` under the sandbox `/workspace`
-2. Have the Agent call `register_skill(path="/workspace/my-skill")`
+**沙箱 + `register_skill`**：
+1. 在沙箱 `/workspace` 下准备好目录和 `SKILL.md`
+2. 让 Agent 调用 `register_skill(path="/workspace/my-skill")`
 
-Both options publish to the Skill repository managed by Core.
+两种方式都会发布到 Core 管理的技能仓库。
 
-### Database persistence and upgrades
+### 数据库存储与升级 [#database-persistence-and-upgrades]
 
-New installations default to database persistence, with optional object storage. Existing `skills.persistence: filesystem` and `storage.use: local` configurations remain supported, while Core↔Box file transfer is always network-only over authenticated RPC (legacy `box.file_transfer_mode` keys are ignored with a warning). After selecting database persistence below, Core imports accessible legacy Skills and local assets before serving requests. Registrations, immutable version packages and persistent attachments use that storage layer. Source installs automatically use the same checkout's SDK through `uv sync`. Separately deployed Runtimes still need matching sources or a compatible published SDK; see [Runtime Development](../../develop/plugin-runtime). Multiple Core processes should share an external PostgreSQL database, logical instance identity and authentication configuration. Update `data/config.yaml` and restart Core:
+新安装默认使用数据库存储，对象存储可选。已有的 `skills.persistence: filesystem` 和 `storage.use: local` 配置继续受支持，而 Core 与 Box 之间始终使用纯网络认证 RPC 传输（旧的 `box.file_transfer_mode` 配置会打印警告并忽略）。改为下列数据库存储配置后，Core 在开放服务前自动迁入可读取的旧 Skill 和本地资产。注册信息、不可变版本包和持久附件内容均使用该存储层。源码安装通过 `uv sync` 自动使用同仓 SDK；独立部署的 Runtime 仍需配套源码或兼容的已发布 SDK，见[运行时开发说明](../../develop/plugin-runtime)。多个 Core 应连接同一个外部 PostgreSQL，并使用一致的逻辑实例标识和鉴权配置。修改 `data/config.yaml` 后重启 Core：
 
 ```yaml
 skills:
@@ -53,42 +53,42 @@ storage:
         backend: database
 ```
 
-With matching Core and Box Runtime builds, Core transfers the run-pinned Skill package over authenticated RPC, and Box verifies, caches and mounts it read-only. Core and Box share no Skill or workspace directories, and database mode does not create `skills.root/.database-cache`. Agent resource listings validate the database's authoritative immutable manifest without fetching package bytes. Content reads may reuse a verified in-memory package, while still checking database access and version records and fully validating its bytes; no persistent local cache is created. Listing, activation and cached reads are not source-storage health checks: they can succeed while the source blob is unavailable or corrupt; cold reads, restarts and eviction require fetching and validating the source again. Runtime execution still validates every byte. `register_skill` retrieves a complete draft over the network, validates it and publishes once without reading the old package. Historical versions remain, and publication does not change an active run's version. Run completion removes its input, output and snapshots; drafts remain until the Box session ends. Expiring or deleting a Box session also deletes its workspace, so export files that must be kept. Separately deployed Runtimes must run a matching SDK version.
+使用配套的 Core 和 Box Runtime 时，Core 通过认证 RPC 按运行固定版本传输技能包，Box 校验后缓存并只读挂载；Core 与 Box 不共享技能或工作目录，数据库模式也不会创建 `skills.root/.database-cache`。Agent 列资源目录只校验数据库中的权威不可变清单，不读取包内容；实际读取可复用进程内已验证的版本包，每次仍检查数据库权限及版本记录并完整校验字节，不创建本地持久缓存。列表、激活和缓存命中的读取都不是源存储健康检查：源包离线或损坏时可能继续成功，冷读、重启或淘汰后须重新取包校验；Runtime 执行仍校验全部字节。`register_skill` 通过网络取回完整草稿，校验后一次发布，无需读取旧版本包；历史版本保留，新版本不会改变已开始运行的版本。运行结束清理该运行的输入、输出和临时快照，草稿保留到 Box 会话结束。Box 会话过期或删除后，其工作目录也会删除；需要保留的文件请先导出。独立部署的 Runtime 必须使用配套 SDK 版本。
 
-For object storage, configure `type: s3`, `endpoint_url`, `bucket`, `region`, `access_key_id` and `secret_access_key` under `storage.content.backends.<name>`, then set `storage.content.backend` to that name. Keep historical names and endpoint/bucket/region locations available. Changing the write backend does not move old content; removing or retargeting an old configuration prevents fetching its historical content again. Restart Core after credential changes.
+使用对象存储时，在 `storage.content.backends.<name>` 下配置 `type: s3`、`endpoint_url`、`bucket`、`region`、`access_key_id` 和 `secret_access_key`，再将 `storage.content.backend` 设置为该名称。保留历史名称及其 endpoint/bucket/region；切换新写入后端不会移动历史内容，删除或改指向旧配置会使相应历史内容无法重新取回。修改凭据后重启 Core。
 
-Database version packages are limited to 64 MiB. In network mode, `register_skill` drafts use an uncompressed ZIP limited to 20 MiB, 512 entries, 16 MiB per file and directory depth 16. Lower Box file-transfer limits still apply; rejected drafts remain intact. Concurrent updates reject conflicting overwrites, and activated runs retain their pinned version.
+数据库模式的版本包上限为 64 MiB。网络模式的 `register_skill` 草稿使用未压缩 ZIP，上限为 20 MiB、512 个条目、单文件 16 MiB、目录深度 16；较低的 Box 文件传输配置限额仍会生效，超限会保留原草稿。并发更新会拒绝冲突覆盖，已激活任务继续使用固定版本。
 
-Runtime archives drafts in memory without workspace snapshots. Reclaiming Docker private directories owned by another UID requires Docker 25+, Python 3 in the image and no image `VOLUME` declarations. If UID/GID mappings or isolation policy prevent safe cleanup, the Box remains unavailable for reuse and reports the error until retry or operator maintenance.
-
-
-### Migrating an existing deployment
-
-Legacy local-asset import currently requires Linux/POSIX filesystem access. Existing Windows deployments can retain their original mode or import on Linux before connecting to the database. Network execution requires a POSIX Box Runtime; Windows Core can connect to a remote Runtime.
-
-Stop every old Core writer before upgrading, and start one migration instance first. Keep `skills.root` pointing to the **original Skill root**. On that instance set `skills.migration.require_source: true` and `storage.migration.require_source: true`, retaining the old Skill volume and `data/storage`. Enable each check only for an actual legacy source. New replicas do not require old volumes by default; an empty directory alone cannot establish that historical content is complete.
-
-Import preserves current registrations, retained versions including deleted registrations, revision digests, media URLs and private attachment keys. Each content batch and its database progress commit together. Restart resumes interrupted work; changed sources, conflicting names, corrupt packages or a required missing volume stop startup. The database lease prevents concurrent new importers; it cannot freeze old releases, so stop them during maintenance. Services start only after validation. Completed imports are recorded in the database and no longer require old volumes. An incompatible Runtime stops network-mode startup; set `box.enabled: false` when execution is unnecessary.
-
-Core does not mount the Box volume. Compose and Kubernetes manifests mount separate volumes for Core data and Box Runtime. With a Docker daemon, Box still needs a volume at the same absolute path as that daemon (`LANGBOT_BOX_ROOT` / Runtime `--data-dir`). Do not replace an existing Box volume or instance identity during an upgrade.
-
-Automatic asset import handles local files with verifiable instance ownership. Unscoped legacy media can be claimed only by an OSS singleton Workspace, never guessed across Workspaces. Explicit legacy S3 storage remains supported; changing `storage.use` does not automatically copy legacy S3 objects.
-
-Retain the old directories and a database restore point from the maintenance window. New-mode writes do not update those directories. Rolling back requires restoring that database point and old configuration together, or exporting and restoring all new versions and assets first. Merely selecting `filesystem` / `local` hides new writes. This change separates Box-related files; configuration, plugin private data and other Core subsystems retain their own persistence requirements.
+Runtime 在内存中归档草稿，不在工作目录创建快照。Docker 回收异 UID 的私有目录需要 Docker 25+，镜像中提供 Python 3 且不声明 `VOLUME`。如果用户命名空间的 UID/GID 映射或隔离策略阻止安全清理，该 Box 会保持不可复用并报告错误，等待重试或管理员维护。
 
 
-## Enabling in a Chat
+### 迁移已有部署 [#migrating-an-existing-deployment]
 
-Once a skill is installed, the Chat's extension config decides which skills the Agent can see:
+旧本地资产迁移当前需要支持安全文件访问的 Linux/POSIX 环境；Windows 旧部署可继续使用原模式，或在 Linux 迁移后连接数据库。网络执行需要 POSIX Box Runtime，Windows Core 可以连接远程 Runtime。
 
-- Enable "all skills", or
-- Bind only specific skills
+停止所有旧 Core 写入进程后再升级；一次只启动一个迁移实例。把 `skills.root` 保持为**原来的 Skill 根目录**，在该实例设置 `skills.migration.require_source: true` 和 `storage.migration.require_source: true`，并保留旧 Skill 卷及 `data/storage`。这两个检查可分别设置；没有旧本地资产时不启用对应检查。新副本默认不要求旧卷，因此不能仅凭一个空目录判断历史数据是否完整。
 
-Binding only affects the `<available_skills>` list (what the Agent can choose from). The full instructions are always injected only after `activate` is called.
+迁移保留当前注册、历史版本（包括已删除注册留下的版本）、版本 digest、原媒体链接和私有附件键。数据库进度与每批内容一起提交；中断后重启会续传，源数据变化、同名冲突、损坏包和指定旧卷缺失会阻止服务启动。数据库迁移租约防止多个新实例同时导入，但不能冻结旧版进程，维护窗口必须先停止它们。校验完成后才开放业务；完成记录存数据库，后续副本不再依赖旧卷。Runtime 不兼容会停止网络模式启动；Box 不需要时可显式设 `box.enabled: false`。
 
-## Writing a SKILL.md
+Core 不挂载 Box 目录；Compose 和 Kubernetes 清单为 Core 数据与 Box Runtime 分别配置独立存储卷。Box 使用 Docker daemon 时，仍须保留 Box 与 daemon 之间相同绝对路径的卷（`LANGBOT_BOX_ROOT` / Runtime `--data-dir`）。不要在升级时直接换掉旧 Box 卷或实例身份。
 
-A skill is a directory plus a `SKILL.md`. The frontmatter holds metadata; the body is what the Agent receives after activation:
+自动资产迁移仅覆盖当前实例可验证归属的本地文件。没有 Workspace 标识的旧媒体仅由 OSS 单 Workspace 接管；多 Workspace 不猜归属。旧显式 S3 配置继续生效，不能直接改 `storage.use` 期待自动搬迁旧 S3 对象。
+
+保留旧目录及维护窗口的数据库恢复点。新模式产生写入后，旧目录不会同步更新；回退旧版必须同时恢复该恢复点和旧配置，或先将全部新版本与资产导出恢复。仅改回 `filesystem` / `local` 会丢失新写入的可见性。此步骤只解耦 Box 相关文件，配置、插件私有数据及其他 Core 子系统的持久化仍按各自部署要求管理。
+
+
+## 在聊天中启用 [#enabling-in-a-chat]
+
+技能装好之后，还要在聊天的扩展配置里决定 Agent 能看到哪些：
+
+- 开启"启用所有技能"，或
+- 只绑定指定技能
+
+绑定只影响 `<available_skills>` 列表（即 Agent 能从哪些技能里挑），完整指令永远等 `activate` 被调用后才注入。
+
+## 编写 SKILL.md [#writing-a-skillmd]
+
+技能就是一个目录加一个 `SKILL.md`。frontmatter 写元数据，正文是 Agent 激活后会收到的指令：
 
 ```markdown
 ---
@@ -104,30 +104,30 @@ description: Reviews code and gives improvement suggestions; triggered when the 
 3. Provide improvement suggestions, sorted by priority
 ```
 
-LangBot currently reads these three fields:
+LangBot 当前读取以下三个字段：
 
-| Field | Required | Notes |
-|-------|----------|-------|
-| `name` | When creating/registering | Unique ID, 1–64 chars |
-| `description` | Strongly recommended | The Agent uses this to decide when to activate — the more specific, the better |
-| `display_name` | No | Shown in the UI |
+| 字段 | 必需 | 说明 |
+|------|------|------|
+| `name` | 创建/注册时 | 唯一标识，1–64 字符 |
+| `description` | 强烈建议 | Agent 用它判断何时激活——越具体越能选中 |
+| `display_name` | 否 | UI 显示名 |
 
-`description` is the Agent's only signal for picking a skill. Make it concrete about **what it does, when it applies, and what trigger words to watch for**.
+`description` 是 Agent 挑技能的唯一依据，要写清楚**功能、适用场景、可能的触发关键词**。
 
-For the full spec see [agentskills.io](https://agentskills.io/home). Other fields (`license`, `metadata`, ...) can stay in the file for future compatibility but are not currently read.
+完整规范见 [agentskills.io](https://agentskills.io/home)。其它字段（`license`、`metadata` 等）可保留供未来兼容，当前不会被读取。
 
-**Skills with resources** place `scripts/`, `templates/`, etc. next to `SKILL.md`. Use the pinned version path returned by activation when executing them.
+**带资源的技能**在 `SKILL.md` 同级放 `scripts/`、`templates/` 等目录，执行时使用激活结果返回的固定版本路径。
 
-### Tools the Agent Sees
+### Agent 可用的工具 [#tools-the-agent-sees]
 
-| Tool | Purpose |
-|------|---------|
-| `activate` | Called automatically by the Agent when it sees a match — pulls SKILL.md into context |
-| `register_skill` | Registers a directory prepared in the sandbox as a new skill |
+| 工具 | 用途 |
+|------|------|
+| `activate` | Agent 判断匹配时自动调用，把 SKILL.md 拉进上下文 |
+| `register_skill` | 把沙箱里准备好的目录注册为新技能 |
 
-## Update a local package with lbctl
+## 使用 lbctl 更新本地完整包 [#update-a-local-package-with-lbctl]
 
-Read the Skill revision before editing its local package. Publish the complete directory with the reviewed revision.
+编辑本地目录前读取已有 Skill 的修订，发布时显式使用该修订。
 
 ```bash
 lbctl skill get demo -o json
@@ -135,24 +135,24 @@ lbctl skill push demo --dir ./demo --base-revision <revision> --dry-run
 lbctl skill push demo --dir ./demo --base-revision <revision>
 ```
 
-The preview validates `SKILL.md`, reports added, modified and deleted files, and shows whether the caller can publish. The package name must match `demo`. Publishing atomically replaces the full package, including binary resources and executable modes. Files absent from the local directory are removed from the new version. Publishing requires `resource.manage` and `resource.view`, and the CLI reads the resulting revision back. A stale revision returns a conflict. Download the latest package, merge the changes and retry with the reviewed revision. Existing runs retain their pinned versions.
+预览会校验 `SKILL.md`，列出新增、修改、删除的文件，并显示当前身份是否具备发布权限。包内名称必须与 `demo` 一致。发布以修订号校验并原子替换完整包，包含二进制资源和可执行权限，本地目录中缺少的文件会从新版本移除。发布需要 `resource.manage` 和 `resource.view`，CLI 会读取并验证发布后的修订。修订冲突时，请下载最新包、合并修改，再使用已查看的修订重试。已有执行继续使用绑定的旧版本。
 
-## Share to LangBot Space
+## 分享到 LangBot Space [#share-to-langbot-space]
 
-Use **Share to Space** on a skill's detail page to submit the current Skill package to the marketplace. The dialog lists the files to be submitted, and files containing credentials such as API keys or tokens are refused. The skill is published under your LangBot Space creator profile after a review of its scripts and outbound requests. Sharing the same name again publishes a new version.
+在技能详情页点击「分享到 Space」，可以把当前版本的 Skill 包投稿到扩展市场。弹窗会列出将要提交的文件；文件中包含 API Key、令牌等凭据时无法提交。投稿会以你的 LangBot Space 创作者身份发布，审核会检查脚本与外部请求，通过后公开。同一作者再次分享同名 Skill 会发布为新版本。
 
-You can attach an icon (PNG, JPEG, WebP or GIF, up to 2 MB), which appears once the submission is approved. After publishing, change it any time under **My Submissions** in your LangBot Space profile; that takes effect immediately.
+投稿时可以附上图标（PNG、JPEG、WebP 或 GIF，不超过 2 MB），审核通过后生效。发布后也可以在 LangBot Space「个人中心 → 我的投稿」中更换，立即生效。
 
-## Common Issues
+## 常见问题 [#common-issues]
 
-| Symptom | What to check |
-|---------|---------------|
-| Skill list is empty | Workspace, Skill bindings, `skills.persistence` and `skills.root` |
-| Agent doesn't activate a skill | Whether `description` is specific, whether the pipeline has the skill bound, whether the model supports function calling |
-| Files missing after activation | Files must live inside the Skill package; use the version path returned by activation (`/workspace/.skills/{skill-name}/`) |
-| `write`/`edit` cannot change an activated skill | An activated revision is immutable; copy it to `/workspace/skill-drafts`, edit it there, then call `register_skill` |
-| `register_skill` errors | The path must be under `/workspace`, and the directory or subdirectories within two levels must contain `SKILL.md` |
+| 现象 | 检查项 |
+|------|--------|
+| 技能列表为空 | Workspace、技能绑定、`skills.persistence` 和 `skills.root` |
+| Agent 不激活技能 | `description` 是否具体、流水线是否绑定、模型是否支持函数调用 |
+| 激活后找不到文件 | 文件需在 Skill 包内，使用激活结果返回的版本路径（`/workspace/.skills/{skill-name}/`） |
+| 用 `write`/`edit` 改不动已激活的技能 | 已激活的是不可变的发布版本，先复制到 `/workspace/skill-drafts` 改完再 `register_skill` |
+| `register_skill` 报错 | 路径必须在 `/workspace` 下，目录或两层内子目录需含 `SKILL.md` |
 
 <Note>
-Automatic activation requires a Runner with Skill and tool-call support; script execution requires Box. External runners (Dify, n8n, Langflow, Coze, etc.) should use their platform's supported mechanism.
+自动激活需要 Runner 支持技能和工具调用，脚本执行需要 Box。外部运行器（Dify、n8n、Langflow、Coze 等）请使用各自平台支持的机制。
 </Note>

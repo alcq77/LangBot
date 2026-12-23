@@ -1,17 +1,32 @@
-# Marketplace upgrade sweep (operator)
+# 插件市场批量升级（运维人员）
 
-Multi-Workspace (Cloud) instances only offer plugin upgrades per Workspace in the WebUI. `plugin.marketplace_upgrade` lets an operator upgrade selected Marketplace plugins in every Workspace from inside the running Core (`src/langbot/pkg/plugin/marketplace_upgrade.py`).
+多工作区（Cloud）实例在 WebUI 中仅提供按工作区升级插件的方式。
+`plugin.marketplace_upgrade` 允许运维人员从运行中的 Core 内，
+为每个工作区升级选定的市场插件（`src/langbot/pkg/plugin/marketplace_upgrade.py`）。
 
-## Behaviour
+## 行为
 
-- Disabled unless `plugin.marketplace_upgrade.plugins` lists `author/name` IDs. Env: `PLUGIN__MARKETPLACE_UPGRADE__PLUGINS=langbot-team/LocalAgent,RockChinQ/WebSearch`.
-- Runs once per process after the shared Plugin Runtime handshake and desired-state replay, after `start_delay_seconds` (default 120).
-- Reads each plugin's `latest_version` from the configured Space Marketplace, then walks `workspace_service.list_active_execution_bindings()` with `concurrency` Workspaces at a time (default 2). The optional `workspaces` list limits the sweep to canary Workspace UUIDs.
-- Each Workspace is entered with `persistence_mgr.tenant_scope()` and `plugin_connector._prepare_workspace_context()`, the same fence as HTTP requests. Outdated `marketplace` installations go through `upgrade_plugin()`, the WebUI upgrade path.
-- An upgrade to a version without `spec.permissions` disables the installation until a member confirms. With `confirm_permissions` (default true), the sweep calls `auto_confirm_declared()` for every listed installation that is **pending confirmation**, which also enables it. An installation the tenant switched off keeps its confirmed snapshot, is not pending, and stays disabled.
-- Upgrade and confirmation are retried twice (5 s, 20 s) to ride out DNS errors and blocking-executor saturation while a large instance starts. If the whole run fails (for example fetching Marketplace versions during startup), it is retried after 60, 120, 300 and 600 s.
-- The operator principal is `SUPPORT_ADMIN` with `support_session_id=operator:marketplace-upgrade`, owner role. Failures are logged per installation and do not stop the sweep. The summary is logged as `Marketplace upgrade finished: {...}`.
+- 默认禁用，除非 `plugin.marketplace_upgrade.plugins` 列出 `author/name` ID。
+  环境变量示例：`PLUGIN__MARKETPLACE_UPGRADE__PLUGINS=langbot-team/LocalAgent,RockChinQ/WebSearch`。
+- 共享插件运行时握手及期望状态重放完成后，等待 `start_delay_seconds`（默认 120 秒），
+  每个进程运行一次。
+- 从已配置的 Space 市场读取各插件的 `latest_version`，然后遍历
+  `workspace_service.list_active_execution_bindings()`，同时处理 `concurrency` 个工作区（默认 2）。
+  可选的 `workspaces` 列表将批量升级限制在指定的灰度工作区 UUID。
+- 使用 `persistence_mgr.tenant_scope()` 和 `plugin_connector._prepare_workspace_context()` 进入各工作区，
+  使用与 HTTP 请求相同的隔离屏障。过时的 `marketplace` 安装通过 `upgrade_plugin()` 升级，
+  即 WebUI 使用的升级路径。
+- 若升级至缺少 `spec.permissions` 的版本，安装将禁用直到成员确认。
+  当 `confirm_permissions`（默认 true）启用时，批量升级将为所有处于**待确认状态**的指定安装
+  调用 `auto_confirm_declared()`，同时启用它们。
+  租户主动关闭的安装保留已确认快照，不处于待确认状态，仍保持禁用。
+- 为缓解大型实例启动期间的 DNS 错误及阻塞式执行器饱和问题，升级和确认最多重试两次（5 秒、20 秒）。
+  如果整个运行失败（例如启动期间获取市场版本失败），分别在 60、120、300 和 600 秒后重试。
+- 运维主体为 `SUPPORT_ADMIN`，带有 `support_session_id=operator:marketplace-upgrade`，角色为所有者。
+  逐安装记录失败，不中断批量升级。概要日志为 `Marketplace upgrade finished: {...}`。
 
-Re-running is idempotent: installations already at the latest version are only confirmed if they are pending confirmation.
+重复运行是幂等的：已处于最新版本的安装只有在待确认时才会确认。
 
-**Config persistence pitfall:** Core writes env overrides back into `data/config.yaml`. Removing a `PLUGIN__MARKETPLACE_UPGRADE__*` variable therefore keeps the last value. To clear a list, set the variable to an empty string, for example `PLUGIN__MARKETPLACE_UPGRADE__PLUGINS=` to turn the sweep off.
+**配置持久化陷阱：** Core 会把环境变量覆盖值写回 `data/config.yaml`。
+因此移除 `PLUGIN__MARKETPLACE_UPGRADE__*` 变量仍会保留上次配置值。
+如需清空列表，把该变量设置为空字符串，例如使用 `PLUGIN__MARKETPLACE_UPGRADE__PLUGINS=` 关闭批量升级。

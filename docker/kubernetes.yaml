@@ -388,6 +388,100 @@ spec:
     name: box-rpc
 
 ---
+# Single-node durable Kafka for standalone installations. ClusterIP only.
+# For HA, provision a replicated external cluster and change the app endpoint,
+# topic names and init container to match that cluster's authentication.
+apiVersion: v1
+kind: Service
+metadata:
+  name: langbot-kafka
+  namespace: langbot
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: langbot-kafka
+  ports:
+  - name: broker
+    port: 9092
+  - name: controller
+    port: 9093
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: langbot-kafka
+  namespace: langbot
+spec:
+  serviceName: langbot-kafka
+  replicas: 1
+  selector:
+    matchLabels:
+      app: langbot-kafka
+  template:
+    metadata:
+      labels:
+        app: langbot-kafka
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+      - name: kafka
+        image: apache/kafka:4.1.2
+        ports:
+        - name: broker
+          containerPort: 9092
+        - name: controller
+          containerPort: 9093
+        env:
+        - name: KAFKA_NODE_ID
+          value: "1"
+        - name: KAFKA_PROCESS_ROLES
+          value: "broker,controller"
+        - name: KAFKA_CONTROLLER_QUORUM_VOTERS
+          value: "1@langbot-kafka-0.langbot-kafka:9093"
+        - name: KAFKA_LISTENERS
+          value: "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093"
+        - name: KAFKA_ADVERTISED_LISTENERS
+          value: "PLAINTEXT://langbot-kafka-0.langbot-kafka:9092"
+        - name: KAFKA_CONTROLLER_LISTENER_NAMES
+          value: "CONTROLLER"
+        - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
+          value: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"
+        - name: KAFKA_INTER_BROKER_LISTENER_NAME
+          value: "PLAINTEXT"
+        - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+          value: "1"
+        - name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR
+          value: "1"
+        - name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR
+          value: "1"
+        - name: KAFKA_AUTO_CREATE_TOPICS_ENABLE
+          value: "false"
+        - name: KAFKA_LOG_DIRS
+          value: "/var/lib/kafka/data"
+        - name: CLUSTER_ID
+          value: "MkU3OEVBNTcwNTJENDM2Qk"
+        - name: KAFKA_HEAP_OPTS
+          value: "-Xms256m -Xmx512m"
+        readinessProbe:
+          tcpSocket:
+            port: broker
+          periodSeconds: 5
+        volumeMounts:
+        - name: kafka-data
+          mountPath: /var/lib/kafka/data
+  volumeClaimTemplates:
+  - metadata:
+      name: kafka-data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 10Gi
+
+---
 # Deployment for LangBot
 apiVersion: apps/v1
 kind: Deployment
@@ -410,6 +504,22 @@ spec:
       labels:
         app: langbot
     spec:
+      initContainers:
+      - name: kafka-topics
+        image: apache/kafka:4.1.2
+        command: ["/bin/sh", "-ec"]
+        args:
+        - |
+          for attempt in $(seq 1 30); do
+            if /opt/kafka/bin/kafka-topics.sh --bootstrap-server langbot-kafka:9092 --list; then
+              break
+            fi
+            if [ "$attempt" = 30 ]; then exit 1; fi
+            sleep 5
+          done
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server langbot-kafka:9092 --create --if-not-exists --topic langbot.pipeline.v1 --partitions 16 --replication-factor 1
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server langbot-kafka:9092 --create --if-not-exists --topic langbot.pipeline.v1.admission --partitions 16 --replication-factor 1
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server langbot-kafka:9092 --create --if-not-exists --topic langbot.pipeline.dlq.v1 --partitions 4 --replication-factor 1
       containers:
       - name: langbot
         image: rockchin/langbot:latest
@@ -425,6 +535,8 @@ spec:
         # The webhook ports 2280-2290 are available, but we only expose the start of the range
         # If you need all ports exposed, consider using a Service with multiple port definitions
         env:
+        - name: LANGBOT_KAFKA_BOOTSTRAP_SERVERS
+          value: "langbot-kafka:9092"
         # Optional service: kubectl apply -f kubernetes-renderer.yaml
         - name: RENDER__URL
           value: http://langbot-renderer:8080

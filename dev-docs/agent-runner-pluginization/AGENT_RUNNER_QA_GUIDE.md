@@ -159,7 +159,7 @@ bin/lbs case list
 
 Rerank、remove-think、文件输入等场景只在本次改动直接涉及时补测，不作为每轮必跑项。
 
-## 7. Code-agent Harness Smoke
+## 7. 编码智能体测试框架冒烟测试
 
 这些测试用于验证 ACP、Claude Code、Codex 这类自管 runtime 能走同一条 Host 协议路径。若目标 harness 没有 CLI/daemon、登录态、代理配置或远端 workspace，标记 BLOCKED，不要伪造 PASS。
 
@@ -236,13 +236,13 @@ Dify、n8n、Coze、DashScope、Langflow、Tbox 等外部服务 runner 不作为
 
 历史高价值记录与当前 runner 验收状态见 [STATUS.md](./STATUS.md)。本指南只保留可重复执行的测试步骤和证据要求。
 
-### Event debug execution trace
+### 事件调试执行追踪
 
-The Agent workbench uses `POST /api/v1/agents/{uuid}/debug/stream` (NDJSON, `runtime.operate`). Verify incremental text and provider-returned reasoning, tool call arguments/results in execution order, automatic scrolling, and preservation of partial output on errors. Thinking is only shown when returned by the runner. Disconnecting cancels the debug task. The existing `/debug` endpoint and MCP `debug_agent` return final text and a bounded `execution_events` snapshot; they are not live transports.
+智能体工作台使用 `POST /api/v1/agents/{uuid}/debug/stream`（NDJSON、`runtime.operate`）。验证增量文本、供应商返回的推理、按执行顺序展示工具调用参数/结果、自动滚动及错误时保留部分输出。仅在 Runner 返回思考内容时显示。断开连接取消调试任务。现有 `/debug` 端点及 MCP `debug_agent` 返回最终文本和有界 `execution_events` 快照；它们不是实时传输。
 
-Platform tools now use Host-owned mock adapters in synthetic debug runs. The model really invokes the authorized tool, validates its parameters, and receives a result; the Host does not call a live platform adapter. Event tools retain their frozen targets and platform tools retain explicit targets. Native, plugin and MCP tools continue to execute normally. A successful mock platform result is completion of that action in the debug run; runners must communicate that context to the model to avoid repeated attempts at real delivery.
+平台工具目前在合成调试运行中使用 Host 拥有的模拟适配器。模型真实调用已授权工具、验证参数并接收结果；Host 不调用真实运行的平台适配器。事件工具保留冻结目标，平台工具保留显式目标。原生、插件和 MCP 工具继续正常执行。模拟平台成功结果表示该 action 在调试运行中完成；Runner 必须将此上下文传递给模型，避免反复尝试真实投递。
 
-The optional `mock` payload field (also editable under **Mock 场景（JSON）**) supports:
+可选载荷字段 `mock`（也可在 **Mock 场景（JSON）** 下编辑）支持：
 
 ```json
 {
@@ -252,8 +252,8 @@ The optional `mock` payload field (also editable under **Mock 场景（JSON）**
 }
 ```
 
-`errors` and `results` cannot both override the same tool. Unknown tools/APIs and malformed options are rejected before model execution. Default read fixtures follow SDK `User`, `UserGroup`, `UserGroupMember` and `MessageReceivedEvent` structures; list reads return a synthetic fixture list (override with `[]` to test emptiness). `unsupported_apis` participates in the normal capability intersection, so unsupported tools are not offered to the model. Event payloads should include the intended group/member/request IDs; the built-in presets supply examples.
+`errors` 与 `results` 不能同时覆盖同一工具。未知工具/API 及错误格式选项在模型执行前被拒绝。默认读取夹具遵循 SDK `User`、`UserGroup`、`UserGroupMember` 及 `MessageReceivedEvent` 结构；列表读取返回合成夹具列表（用 `[]` 覆盖测试空列表）。`unsupported_apis` 参与正常能力交集，因此不向模型提供不受支持工具。事件载荷应包含所需群组/成员/请求 ID；内置预设提供示例。
 
-Verify a welcome event shows `event_reply`, the expected text and frozen target, and **模拟执行成功 · Mock**. Plain text alone must not count as a successful platform action. A simulated failure must show **模拟执行失败 · Mock**. Also verify **停止调试** retains the partial trace and allows the next run, and that entering a new draft while streaming does not erase it on completion.
+验证欢迎事件显示 `event_reply`、预期文本、冻结目标及 **模拟执行成功 · Mock**。仅纯文本不能算作成功平台 action。模拟失败必须显示 **模拟执行失败 · Mock**。另验证**停止调试**保留部分追踪且允许下一次运行，以及流式期间输入新草稿不会在完成时被清除。
 
-Full event/Mock regression evidence: [2026-09-05 follow-up](./EVENT_DEBUG_FULL_QA_2026-09-05.md).
+完整事件/Mock 回归证据：[2026-09-05 后续记录](./EVENT_DEBUG_FULL_QA_2026-09-05.md)。

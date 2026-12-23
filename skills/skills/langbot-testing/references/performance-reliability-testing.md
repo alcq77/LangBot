@@ -1,64 +1,52 @@
-# Performance And Reliability Testing
+# 性能与可靠性测试
 
-Use this reference when a QA request asks whether LangBot is fast enough,
-stable under load, or resilient to controlled faults.
+当 QA 请求关注 LangBot 是否足够快、在负载下是否稳定、能否从受控故障中恢复时，使用本参考文档。
 
-These probes are manual/non-required QA gates unless a case or suite explicitly
-states otherwise. They depend on a live local backend, mutable QA fixtures, and
-operator-selected environment variables, so do not promote them to required CI
-checks until fake-provider isolation, ownership markers, and cleanup are in
-place.
+除非用例或套件明确说明，否则这些探针是手动/非必需 QA 关卡。
+它们依赖实时本地后端、可变 QA 夹具及操作员选择的环境变量，
+因此在假 Provider 隔离、所有权标记及清理就绪前，不要提升为必需 CI 检查。
 
-## Scope
+## 范围
 
-Treat `skills/` as the QA control plane:
+将 `skills/` 视为 QA 控制平面：
 
-- Cases define intent, readiness, thresholds, and required evidence.
-- Probe scripts collect metrics, traces, resource logs, and artifacts.
-- Reports classify the same run as `pass`, `fail`, `blocked`,
-  `env_issue`, or `flaky`.
+- 用例定义意图、就绪状态、阈值及必需证据。
+- 探针脚本收集指标、跟踪、资源日志及制品。
+- 报告将同一运行分类为 `pass`、`fail`、`blocked`、`env_issue` 或 `flaky`。
 
-Do not turn `skills/` into a load generator or chaos engine. Call a focused
-tool from a `mode: probe` case when the test needs one, for example k6,
-Locust, pytest-benchmark, Playwright trace collection, Toxiproxy, Docker, or a
-Kubernetes disruption tool.
+不要将 `skills/` 变为负载生成器或混沌引擎。
+测试需要时从 `mode: probe` 用例调用针对性工具，例如 k6、Locust、pytest-benchmark、
+Playwright 跟踪收集、Toxiproxy、Docker 或 Kubernetes 中断工具。
 
-## LangBot Performance Model
+## LangBot 性能模型
 
-For LangBot, performance is the cost LangBot adds around external systems:
+对 LangBot 而言，性能是 LangBot 在外部系统周围增加的开销：
 
 ```text
 LangBot overhead = end-to-end latency - provider latency - external tool latency - network/fault injection latency
 ```
 
-Measure user experience and internal composition separately:
+分别测量用户体验和内部组成：
 
-- WebUI load and interaction latency.
-- Debug Chat send-to-first-visible-token and send-to-completion latency.
-- Chat, RAG, plugin runtime, MCP, Runner, and persistence segment
-  latency.
-- Queue wait time, concurrency, throughput, timeout rate, and p95/p99 latency.
-- Startup, plugin install, knowledge-base ingestion, migration, and recovery
-  time.
+- WebUI 加载和交互延迟。
+- Debug Chat 从发送到首个可见 token、以及从发送到完成的延迟。
+- Chat、RAG、Plugin Runtime、MCP、Runner 和持久化各区段延迟。
+- 队列等待时间、并发量、吞吐量、超时率及 p95/p99 延迟。
+- 启动、插件安装、知识库摄入、迁移及恢复时间。
 
-Do not report a single message round-trip time as "LangBot performance" unless
-the report also explains external provider/tool/network time.
+除非报告同时解释外部 Provider/工具/网络耗时，否则不要将单条消息往返时间报告为「LangBot 性能」。
 
-## Evidence Contract
+## 证据契约
 
-Performance and reliability cases should declare the evidence they need:
+性能和可靠性用例应声明所需证据：
 
-- `metrics`: machine-readable latency, throughput, error-rate, or recovery
-  metrics, usually `metrics.json`.
-- `resource_log`: CPU, memory, process, connection, queue, or file descriptor
-  samples.
-- `trace`: browser, HTTP, database, or runtime trace artifacts.
-- `profile`: CPU, memory, or flamegraph profile artifacts.
-- `backend_log`, `network`, `api_diagnostic`, and `filesystem` as supporting
-  evidence when relevant.
+- `metrics`：机器可读的延迟、吞吐量、错误率或恢复指标，通常为 `metrics.json`。
+- `resource_log`：CPU、内存、进程、连接、队列或文件描述符样本。
+- `trace`：浏览器、HTTP、数据库或 Runtime 跟踪制品。
+- `profile`：CPU、内存或火焰图分析制品。
+- `backend_log`、`network`、`api_diagnostic` 和 `filesystem`：相关时提供辅助证据。
 
-Automation should write `automation-result.json` with these fields when
-available:
+自动化应在可用时写入带以下字段的 `automation-result.json`：
 
 ```json
 {
@@ -78,103 +66,81 @@ available:
 }
 ```
 
-Synthetic contract probes are useful for checking the QA harness, but they are
-not live product performance results. Label them as contract probes in the case
-title, checks, and report.
+合成契约探针有助检查 QA 工具，但并非实时产品性能结果。
+在用例标题、检查及报告中将其标为契约探针。
 
-## Chaos And Reliability Rules
+## 混沌及可靠性规则
 
-Chaos tests must be narrow and reversible:
+混沌测试必须范围有限且可逆：
 
-- Declare the fault model in `fault_model_json`.
-- Record blast radius, target component, injection method, duration, and abort
-  conditions.
-- Capture recovery checks and cleanup steps in the case.
-- Classify unavailable dependencies as `env_issue` unless the target behavior
-  is LangBot's handling of that dependency failure.
-- Do not run destructive fault injection against a shared or production-like
-  instance without explicit operator approval.
+- 在 `fault_model_json` 中声明故障模型。
+- 记录影响范围、目标组件、注入方式、持续时间及中止条件。
+- 在用例中记录恢复检查和清理步骤。
+- 将不可用依赖分类为 `env_issue`，除非目标行为是 LangBot 对该依赖故障的处理。
+- 未获操作员显式批准，不要对共享或类生产实例运行破坏性故障注入。
 
-Recommended first fault models:
+推荐的首批故障模型：
 
-- Provider timeout or HTTP 429 from a fake provider endpoint.
-- Plugin runtime disconnect/reconnect in a local instance.
-- MCP stdio server exits mid-call.
-- RAG parser fixture fails once and recovers on retry.
-- Backend API endpoint returns 5xx from a controlled local proxy.
+- 假 Provider 端点超时或返回 HTTP 429。
+- 本地实例中 Plugin Runtime 断开/重连。
+- MCP stdio 服务器调用中退出。
+- RAG 解析器夹具一次失败并在重试时恢复。
+- 后端 API 端点经受控本地代理返回 5xx。
 
-## Backend Checks
+## 后端检查
 
-Run Core smoke, load, control-plane latency, and standalone log scans from the
-[backend regression tools](../../../../tools/README.md). Use the browser or
-Debug Chat gates below for user-facing latency.
+通过[后端回归工具](../../../../tools/README.md)运行 Core 冒烟、负载、控制平面延迟及独立日志扫描。
+对于面向用户的延迟，使用下文浏览器或 Debug Chat 关卡。
 
-## Debug Chat Load And Fake Provider Baseline
+## Debug Chat 负载及假 Provider 基线
 
-Use `langbot-fake-provider-debug-chat-load` before real-provider load checks.
-The setup automation starts a local OpenAI-compatible fake provider, registers
-it as a normal LangBot provider/model, configures a local-agent Chat, resets
-Debug Chat, and then drives concurrent WebSocket messages through the live
-backend.
+真实 Provider 负载检查前使用 `langbot-fake-provider-debug-chat-load`。
+设置自动化启动本地 OpenAI 兼容假 Provider，将其注册为普通 LangBot Provider/模型，
+配置 local-agent Chat，重置 Debug Chat，再经实时后端驱动并发 WebSocket 消息。
 
-This is not a mocked backend test. It still exercises:
+这不是模拟后端测试。它仍覆盖：
 
-- provider/model persistence and runtime reload;
-- LiteLLM OpenAI-compatible requester path;
-- local-agent runner selection and Chat execution;
-- Debug Chat WebSocket adapter and broadcast behavior;
-- backend concurrency, timeout, and error-rate accounting.
+- Provider/模型持久化及 Runtime 重载；
+- LiteLLM OpenAI 兼容 requester 路径；
+- Local-agent runner 选择及 Chat 执行；
+- Debug Chat WebSocket 适配器及广播行为；
+- 后端并发、超时及错误率核算。
 
-The fake provider is deterministic and can inject controlled latency or faults
-with `LANGBOT_FAKE_PROVIDER_*` variables, so it is the baseline for LangBot
-message-path overhead. A fake-provider process keeps process-global config,
-request counters, and recent request history; run fake-provider probes serially
-or give each run its own provider instance. Concurrent probes against the same
-fake-provider URL can reset or reconfigure each other's metrics.
+假 Provider 具有确定性，可通过 `LANGBOT_FAKE_PROVIDER_*` 变量注入受控延迟或故障，
+故作为 LangBot 消息路径开销基线。
+假 Provider 进程保留进程全局配置、请求计数器及近期请求历史；
+串行运行假 Provider 探针，或为每次运行提供独立 Provider 实例。
+针对同一假 Provider URL 的并发探针可能重置或重新配置彼此指标。
 
-The probe uses unique expected response tokens per
-request because Debug Chat broadcasts messages to every connection in the same
-session; unique tokens prevent one connection from counting another
-connection's response as its own.
+探针按请求使用唯一预期响应 token，因为 Debug Chat 将消息广播至同一会话的所有连接；
+唯一 token 防止一个连接将另一连接的响应计作自己的响应。
 
-When the fake provider is used, reports also include provider-side timing in
-`metrics.json`:
+使用假 Provider 时，报告还在 `metrics.json` 中提供 Provider 侧计时：
 
-- `fake_provider.duration_ms` and `fake_provider.first_content_chunk_ms`
-  measure the controlled provider itself.
-- `provider_timing.send_to_provider_start_ms` estimates WebSocket ingress,
-  Chat dispatch, runner setup, and requester time before the provider
-  receives the request.
-- `provider_timing.provider_finish_to_ws_final_ms` estimates the path from
-  provider completion back to the final Debug Chat WebSocket response.
-- `provider_timing.langbot_overhead_estimate_ms` is the sum of those two
-  LangBot-side segments when wall-clock timestamps can be matched by the
-  unique expected response token.
+- `fake_provider.duration_ms` 和 `fake_provider.first_content_chunk_ms` 测量受控 Provider 本身。
+- `provider_timing.send_to_provider_start_ms` 估计 Provider 接收请求前的 WebSocket 入口、
+  Chat 分派、runner 设置及 requester 耗时。
+- `provider_timing.provider_finish_to_ws_final_ms` 估计从 Provider 完成返回至最终 Debug Chat WebSocket 响应的路径耗时。
+- 当挂钟时间戳能通过唯一预期响应 token 匹配时，
+  `provider_timing.langbot_overhead_estimate_ms` 为这两个 LangBot 侧区段之和。
 
-After the baseline passes, run `langbot-fake-provider-debug-chat-slow-load` to
-keep the same live backend path while injecting deterministic streaming latency.
-Run `langbot-fake-provider-debug-chat-fault-recovery` to inject bounded HTTP
-provider failures and require both observed failures and later successful
-requests. The fault-recovery case is deliberately sequential because failed
-Debug Chat responses do not carry a unique success token that can be attributed
-to one concurrent connection.
+基线通过后运行 `langbot-fake-provider-debug-chat-slow-load`，保持相同实时后端路径，同时注入确定性流式延迟。
+运行 `langbot-fake-provider-debug-chat-fault-recovery` 注入有界 HTTP Provider 故障，
+要求观测到失败以及后续成功请求。
+故障恢复用例刻意顺序执行，因为失败 Debug Chat 响应不携带可归因于某一并发连接的唯一成功 token。
 
-Run `langbot-fake-provider-debug-chat-cross-pipeline-isolation` separately via
-`langbot-debug-chat-isolation-gate`. Current LangBot releases may fail it because
-of product bug [#2286](https://github.com/langbot-app/LangBot/issues/2286), where
-Debug Chat replies can read singleton WebSocket proxy Chat state after a
-later message overwrites it. Treat that failure as regression evidence for the
-product fix rather than as a fake-provider latency finding.
+通过 `langbot-debug-chat-isolation-gate` 单独运行 `langbot-fake-provider-debug-chat-cross-pipeline-isolation`。
+当前 LangBot 发布版本可能因产品缺陷 [#2286](https://github.com/langbot-app/LangBot/issues/2286) 失败，
+其中 Debug Chat 回复可能在后续消息覆盖单例 WebSocket 代理 Chat 状态后读取该状态。
+将此失败视为产品修复的回归证据，而非假 Provider 延迟发现。
 
-Use `langbot-space-debug-chat-concurrency-smoke` after the fake-provider
-baseline. It runs a deliberately small real Space-provider batch and reports
-user-visible latency, not pure LangBot overhead. Space/model/network failures
-are dependency findings until the fake baseline shows the same symptom.
-If a Space smoke passes but log guard finds telemetry posting Tracebacks,
-classify that separately as `telemetry-proxy-noise` instead of clearing the
-proxy or treating the Debug Chat path as failed.
+假 Provider 基线通过后使用 `langbot-space-debug-chat-concurrency-smoke`。
+它运行刻意较小的真实 Space Provider 批次，报告用户可见延迟，而非纯 LangBot 开销。
+在假基线显示同一症状之前，Space/模型/网络故障均是依赖问题。
+若 Space 冒烟通过，但日志防护发现遥测发布 Traceback，
+则单独分类为 `telemetry-proxy-noise`，而非清除代理或将 Debug Chat 路径视为失败。
 
-Useful commands:
+常用命令：
 
 ```bash
 rtk bin/lbs test run langbot-fake-provider-debug-chat-load --run-id langbot-fake-load-local
@@ -185,78 +151,63 @@ rtk bin/lbs test run langbot-space-debug-chat-concurrency-smoke --run-id langbot
 rtk bin/lbs suite run langbot-debug-chat-load-gate --run-id langbot-debug-chat-load-local --include-manual-check
 ```
 
-## Gate Layers
+## 关卡层次
 
-Use the smallest gate that answers the quality question:
+使用能回答质量问题的最小关卡：
 
-- `langbot-performance-contract-gate`: fast synthetic checks for report shape,
-  threshold accounting, and fault taxonomy. Good for PR feedback when no live
-  service is running.
-- `langbot-user-path-performance-gate`: browser-visible user path performance,
-  starting with Chat Debug Chat send-to-visible-completion latency. Run it
-  only when the browser profile and target Chat are ready.
-- `langbot-debug-chat-load-gate`: manual WebSocket Debug Chat load checks,
-  starting with controlled fake-provider baseline, slow-provider, and
-  fault-recovery profiles, plus an optional low-volume real Space-provider
-  smoke. Run fake-provider cases serially when they share a provider URL.
-- `langbot-debug-chat-isolation-gate`: manual cross-pipeline Debug Chat
-  isolation regression gate. Current releases may fail because of #2286; keep it
-  separate from the normal load gate until that product fix lands.
+- `langbot-performance-contract-gate`：报告形状、阈值核算及故障分类的快速合成检查。
+  无实时服务运行时适合提供 PR 反馈。
+- `langbot-user-path-performance-gate`：浏览器可见用户路径性能，从 Chat Debug Chat 发送到可见完成的延迟开始。
+  仅当浏览器配置及目标 Chat 就绪时运行。
+- `langbot-debug-chat-load-gate`：手动 WebSocket Debug Chat 负载检查，
+  从受控假 Provider 基线、慢 Provider、故障恢复配置开始，外加可选低流量真实 Space Provider 冒烟。
+  共享 Provider URL 时串行运行假 Provider 用例。
+- `langbot-debug-chat-isolation-gate`：手动跨流水线 Debug Chat 隔离回归关卡。
+  当前发布版本可能因 #2286 失败；在产品修复落地前保持与正常负载关卡独立。
 
-Keep environment diagnostics separate from product regressions. For example, a
-SOCKS proxy without Python `socksio` support should be fixed or clearly
-classified by `bin/lbs env doctor`; do not hide the resulting backend
-Traceback in reports.
+将环境诊断与产品回归分开。
+例如，缺少 Python `socksio` 支持的 SOCKS 代理应通过 `bin/lbs env doctor` 修复或明确分类；
+不要在报告中隐藏由此产生的后端 Traceback。
 
-## Debug Chat Performance
+## Debug Chat 性能
 
-`pipeline-debug-chat-performance` reuses the browser Debug Chat automation and
-adds `metrics.json`, `metrics_summary`, and `thresholds_summary` to
-`automation-result.json`.
+`pipeline-debug-chat-performance` 复用浏览器 Debug Chat 自动化，
+在 `automation-result.json` 中添加 `metrics.json`、`metrics_summary` 和 `thresholds_summary`。
 
-Current metric:
+当前指标：
 
 ```text
 response_duration_ms = prompt send -> expected assistant response visible and stable
 ```
 
-This is a user-path metric, not pure LangBot overhead. If it regresses, inspect
-provider latency, model route health, plugin/runtime logs, WebSocket behavior,
-and browser console/network evidence before attributing the whole duration to
-LangBot.
+这是用户路径指标，而非纯 LangBot 开销。
+若回归，在将全部耗时归因于 LangBot 前，
+检查 Provider 延迟、模型路由健康、插件/Runtime 日志、WebSocket 行为及浏览器控制台/网络证据。
 
-### User-Path Gate Runbook
+### 用户路径关卡运行手册
 
-1. Start the backend and frontend. The frontend must be launched with
-   `VITE_API_BASE_URL="$LANGBOT_BACKEND_URL"` so browser API calls reach the
-   backend.
-2. Run `node scripts/e2e/ensure-local-agent-pipeline.mjs --write-env`. The
-   setup refreshes the local QA login, skips the wizard, prepares a Debug Chat
-   Chat, scans Space models, tests candidates, writes tested fallback
-   models, and writes the selected pipeline/model env values to
-   `skills/.env.local`.
-3. If setup returns `env_issue`, read `model_tests` and provider errors first.
-   A missing Space key, failed Space scan, or unavailable model route is not a
-   LangBot performance regression.
-4. Run
-   `bin/lbs suite run langbot-user-path-performance-gate --include-manual-check`.
-5. Interpret `response_p95_ms` as browser-visible send-to-completion time. It
-   includes provider latency; use backend logs and model test evidence to
-   separate LangBot overhead from the external model route.
+1. 启动后端及前端。前端必须通过 `VITE_API_BASE_URL="$LANGBOT_BACKEND_URL"` 启动，
+   使浏览器 API 调用到达后端。
+2. 运行 `node scripts/e2e/ensure-local-agent-pipeline.mjs --write-env`。
+   设置刷新本地 QA 登录，跳过向导，准备 Debug Chat 的 Chat，
+   扫描 Space 模型、测试候选、写入已测试回退模型，并将选定流水线/模型环境值写入 `skills/.env.local`。
+3. 若设置返回 `env_issue`，先阅读 `model_tests` 和 Provider 错误。
+   缺少 Space 密钥、Space 扫描失败或模型路由不可用不是 LangBot 性能回归。
+4. 运行 `bin/lbs suite run langbot-user-path-performance-gate --include-manual-check`。
+5. 将 `response_p95_ms` 解读为浏览器可见的发送至完成时间。
+   其中包括 Provider 延迟；使用后端日志及模型测试证据区分 LangBot 开销与外部模型路由。
 
-The setup keeps a `max-round` value in the generated pipeline config only
-because the current backend truncator still reads that field directly. Do not
-use it as a quality requirement for future local-agent behavior.
+设置在生成的流水线配置保留 `max-round` 值，仅因为当前后端截断器仍直接读取此字段。
+不要将其作为未来 local-agent 行为的质量要求。
 
-## Running The First Gate
+## 运行首个关卡
 
-Start with the reusable suite:
+从可复用套件开始：
 
 ```bash
 rtk bin/lbs suite plan langbot-performance-contract-gate
 rtk bin/lbs suite start langbot-performance-contract-gate --run-id langbot-perf-contract-local
 ```
 
-Run synthetic contract probes first. Run live probes only after the selected
-backend/frontend instance is reachable and the run owner accepts any fault
-scope.
+先运行合成契约探针。
+仅在所选后端/前端实例可访问且运行所有者接受任何故障范围后运行实时探针。

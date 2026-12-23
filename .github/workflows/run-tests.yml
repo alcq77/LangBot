@@ -18,6 +18,10 @@ on:
         description: Use the Daily Python matrix with full compatibility on Sundays in Shanghai
         type: boolean
         default: false
+      isolated_validation:
+        description: Keep coverage artifacts in GitHub rather than upload to a third party
+        type: boolean
+        default: false
     secrets:
       CODECOV_TOKEN:
         required: false
@@ -103,6 +107,7 @@ jobs:
 
       - name: Install locked dependencies
         run: uv sync --dev --frozen --extra opensandbox
+      - uses: ./.github/actions/start-test-kafka
 
       - name: Verify SDK provenance
         id: sdk
@@ -142,6 +147,13 @@ jobs:
             args+=(--cov=langbot --cov-branch --cov-report=xml --cov-report=json --cov-report=term-missing --cov-fail-under=0)
           fi
           uv run --no-sync pytest "${targets[@]}" -m 'not security' "${args[@]}" -q --tb=short -rs --junitxml=core-unit-results.xml
+
+      - name: Run required durable Kafka contracts
+        if: ${{ !cancelled() && steps.sdk.outcome == 'success' && matrix.python-version == needs.plan.outputs.primary_python }}
+        run: |
+          uv run --no-sync pytest tests/unit_tests/pipeline/test_queue_kafka_integration.py \
+            -q --tb=short -rs --junitxml=durable-queue-kafka.xml
+          python tools/verify_junit.py durable-queue-kafka.xml
 
       # Keep independent evidence after a test failure without masking the failed step.
       - name: Run required security regressions
@@ -249,7 +261,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload coverage to Codecov
-        if: matrix.python-version == needs.plan.outputs.primary_python && needs.plan.outputs.full_unit == 'true'
+        if: matrix.python-version == needs.plan.outputs.primary_python && needs.plan.outputs.full_unit == 'true' && !inputs.isolated_validation
         uses: codecov/codecov-action@v5
         with:
           files: ./coverage.xml
@@ -318,6 +330,7 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --dev --frozen
+      - uses: ./.github/actions/start-test-kafka
 
       - name: Run fast integration tests
         # Daily also runs the stricter SQLite migration job and requires its JUnit evidence.
@@ -402,6 +415,7 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --dev --frozen
+      - uses: ./.github/actions/start-test-kafka
 
       - name: Create isolated admission test database
         run: >-
@@ -417,6 +431,18 @@ jobs:
           uv run --no-sync pytest tests/integration/plugin/test_tombstone.py \
             -q --tb=short --junitxml=idle-restore.xml
           python tools/verify_junit.py idle-restore.xml
+
+      - name: Verify durable queue RLS and owner failover
+        env:
+          LANGBOT_TEST_POSTGRES_ADMIN_URL: postgresql+asyncpg://postgres@127.0.0.1:5432/langbot_queue_test_ci
+          LANGBOT_TEST_POSTGRES_RUNTIME_URL: postgresql+asyncpg://queue_runtime@127.0.0.1:5432/langbot_queue_test_ci
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -c 'CREATE ROLE queue_runtime LOGIN NOSUPERUSER NOBYPASSRLS;'
+          docker exec "${{ job.services.postgres.id }}" createdb -U postgres langbot_queue_test_ci
+          uv run --no-sync pytest tests/unit_tests/pipeline/test_queue_postgres_integration.py \
+            -q --tb=short -rs --junitxml=durable-queue-postgres.xml
+          python tools/verify_junit.py durable-queue-postgres.xml
 
       - name: Run required PostgreSQL contracts
         run: |
@@ -471,6 +497,7 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --dev --frozen
+      - uses: ./.github/actions/start-test-kafka
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -599,6 +626,7 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --dev --frozen
+      - uses: ./.github/actions/start-test-kafka
 
       - name: Check Docker for the required LocalAgent Box contract
         run: docker info
@@ -650,6 +678,7 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --dev --frozen --extra opensandbox
+      - uses: ./.github/actions/start-test-kafka
 
       - name: Check Docker runtime
         run: docker info
@@ -755,6 +784,7 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --dev --frozen
+      - uses: ./.github/actions/start-test-kafka
 
       - name: Run Scheduled Tasks contract suite (SQLite + PostgreSQL RLS + SDK)
         run: |

@@ -1,33 +1,33 @@
-# LangBot PyPI Package Installation
+# LangBot PyPI 软件包安装
 
-> **End users:** use the one-line installer instead — `curl -fsSL https://langbot.app/install.sh | bash` (macOS/Linux) or `irm https://langbot.app/install.ps1 | iex` (Windows). It installs [lbctl](https://github.com/langbot-app/langbot-cli), deploys LangBot and keeps it upgradable. The `uvx` / `pip` paths below are kept for development and quick experiments.
+> **终端用户：** 请使用一键安装程序：`curl -fsSL https://langbot.app/install.sh | bash`（macOS/Linux）
+> 或 `irm https://langbot.app/install.ps1 | iex`（Windows）。
+> 它会安装 [lbctl](https://github.com/langbot-app/langbot-cli)，部署 LangBot 并保持可升级。
+> 下文的 `uvx` / `pip` 方式保留用于开发与快速实验。
 
-## Quick Start with uvx
+## 使用 uvx 快速开始
 
-For a throwaway local run without lbctl (development / quick testing only):
+如需一次性本地运行且不使用 lbctl（仅用于开发/快速测试）：
 
 ```bash
 uvx langbot
 ```
 
-This will automatically download and run the latest version of LangBot.
+上述命令会自动下载并运行最新版本 LangBot。
 
-SeekDB support is optional and is not installed by the command above. If you
-want to use the SeekDB vector database or the built-in SeekDB embedding model,
-run LangBot with the `seekdb` extra:
+SeekDB 支持为可选能力，上述命令不安装此能力。如需使用 SeekDB 向量数据库或内置 SeekDB 嵌入模型，
+请通过 `seekdb` 附加依赖运行 LangBot：
 
 ```bash
 uvx --from 'langbot[seekdb]@latest' langbot
 ```
 
-The extra includes native dependencies whose supported operating systems may
-be narrower than LangBot's. In particular, the current Apple Silicon wheels
-require macOS 15 or later. The default Chroma backend does not have this
-requirement.
+该附加依赖包含原生依赖，其支持的操作系统范围可能比 LangBot 更窄。
+特别是目前的 Apple Silicon wheel 要求 macOS 15 或更高版本。默认 Chroma 后端没有该要求。
 
-## Install with pip/uv
+## 使用 pip/uv 安装
 
-You can also install LangBot as a regular Python package:
+也可以将 LangBot 作为普通 Python 软件包安装：
 
 ```bash
 # Using pip
@@ -41,56 +41,57 @@ pip install 'langbot[seekdb]'
 # or: uv pip install 'langbot[seekdb]'
 ```
 
-Then run it:
+然后运行：
 
 ```bash
 langbot
 ```
 
-Or using Python module syntax:
+也可使用 Python 模块语法：
 
 ```bash
 python -m langbot
 ```
 
-## Installation with Frontend
+## 安装及前端
 
-When published to PyPI, the LangBot package includes the pre-built frontend files. You don't need to build the frontend separately.
+发布到 PyPI 时，LangBot 软件包含预构建前端文件，无须另行构建前端。
 
-## Data Directory
+## 数据目录
 
-When running LangBot as a package, it will create a `data/` directory in your current working directory to store configuration, logs, and other runtime data. You can run LangBot from any directory, and it will set up its data directory there.
+作为软件包运行时，LangBot 会在当前工作目录中创建 `data/` 目录，存储配置、日志及其他运行数据。
+可从任何目录运行 LangBot，它会在该目录中准备数据目录。
 
-## Command Line Options
+## 命令行选项
 
-LangBot supports the following command line options:
+LangBot 支持以下命令行选项：
 
-- `--standalone-runtime`: Use standalone plugin runtime
-- `--debug`: Enable debug mode
+- `--standalone-runtime`：使用独立插件运行时
+- `--debug`：启用调试模式
 
-Example:
+示例：
 
 ```bash
 langbot --debug
 ```
 
-## Comparison with Other Installation Methods
+## 与其他安装方式比较
 
-### PyPI Package (uvx/pip)
-- **Pros**: Easy to install and update, no need to clone repository or build frontend
-- **Cons**: Less flexible for development/customization
+### PyPI 软件包（uvx/pip）
+- **优点**：易于安装和更新，无须克隆仓库或构建前端。
+- **缺点**：开发和自定义的灵活性较低。
 
 ### Docker
-- **Pros**: Isolated environment, easy deployment
-- **Cons**: Requires Docker
+- **优点**：环境隔离，部署方便。
+- **缺点**：需要 Docker。
 
-### Manual Source Installation
-- **Pros**: Full control, easy to customize and develop
-- **Cons**: Requires building frontend, managing dependencies manually
+### 手动源码安装
+- **优点**：完全控制，易于自定义和开发。
+- **缺点**：需要构建前端及手动管理依赖。
 
-## Development
+## 开发
 
-If you want to contribute or customize LangBot, you should still use the manual installation method by cloning the repository:
+若需贡献代码或定制 LangBot，仍应通过克隆仓库采用手动安装方式：
 
 ```bash
 git clone https://github.com/langbot-app/LangBot
@@ -103,9 +104,9 @@ cd ..
 uv run main.py
 ```
 
-## Updating
+## 更新
 
-To update to the latest version:
+更新至最新版本：
 
 ```bash
 # With pip
@@ -118,19 +119,19 @@ uv pip install --upgrade langbot
 uvx langbot
 ```
 
-## System Requirements
+## 系统要求
 
-- Python 3.11 or higher (lower than Python 4)
-- Operating System: Linux, macOS, or Windows
+- Python 3.11 及以上（低于 Python 4）
+- 操作系统：Linux、macOS 或 Windows
 
-## Differences from Source Installation
+## 与源码安装的区别
 
-When running LangBot from the PyPI package (via uvx or pip), there are a few behavioral differences compared to running from source:
+从 PyPI 软件包（经 uvx 或 pip）运行 LangBot 与从源码运行相比，存在以下行为差异：
 
-1. **Version Check**: The package version does not prompt for user input when the Python version is incompatible. It simply prints an error message and exits. This makes it compatible with non-interactive environments like containers and CI/CD.
+1. **版本检查**：Python 版本不兼容时，软件包版本不会提示用户输入，只输出错误消息并退出。
+   因此兼容容器和 CI/CD 等非交互式环境。
+2. **工作目录**：软件包版本不要求从 LangBot 项目根目录运行，可以从任何目录运行 `langbot`，
+   并在当前工作目录创建 `data/`。
+3. **前端文件**：前端已预构建并包含于软件包中，无须单独运行 `npm build`。
 
-2. **Working Directory**: The package version does not require being run from the LangBot project root. You can run `langbot` from any directory, and it will create a `data/` directory in your current working directory.
-
-3. **Frontend Files**: The frontend is pre-built and included in the package, so you don't need to run `npm build` separately.
-
-These differences are intentional to make the package more user-friendly and suitable for various deployment scenarios.
+这些差异是有意设计，使软件包更易于使用且适用于多种部署场景。

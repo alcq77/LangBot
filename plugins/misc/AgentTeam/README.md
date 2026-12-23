@@ -1,65 +1,67 @@
-# Agent Team
+# 智能体小队
 
-Use existing LangBot Agents, workflows and teams from one task board. **My work** collects deliveries and problems that need your attention. Members with resource management access share the board for this installation, including tasks created in chat.
+在同一个任务看板上使用现有 LangBot Agent、工作流与小队。在「我的工作」集中查看成果和需要处理的问题。**有资源管理权限的成员共用该插件安装实例的看板**，聊天创建的任务也会出现在这里。
 
 [简体中文](readme/README_zh_Hans.md) · [繁體中文](readme/README_zh_Hant.md) · [日本語](readme/README_ja_JP.md) · [Español](readme/README_es_ES.md) · [Русский](readme/README_ru_RU.md) · [ไทย](readme/README_th_TH.md) · [Tiếng Việt](readme/README_vi_VN.md)
 
-## First task
+## 完成第一个任务
 
-1. Use matching Core, WebUI and SDK builds and one dedicated plugin worker per installation. Review the grants for installation storage, Agent context, run history, workflow discovery, schedules and bot messages. Configure a model and a Runner that handles `schedule.triggered`, such as LocalAgent.
-2. Open **Agent Team** and create a task. Enter the goal and expected output. Projects and tasks span teams. You can organize work before choosing an assignee.
-3. Select a standalone **Agent**, a **workflow** or a **team**. An Agent can work alone. A workflow needs an enabled message start and a text reply. Review and select it again after edits. For a team, choose a leader and at least one other Agent, describe responsibilities and set the collaboration rules.
-4. Confirm dispatch separately. The task continues after the page closes. Successful runs finish automatically. Stopping further assignments leaves submitted runs intact.
+1. 使用配套的 Core、WebUI 和 SDK，每个安装实例使用一个专用插件 worker。安装时核对存储、角色上下文、执行历史、工作流列表、定时任务和机器人发信权限。给 Agent 配置模型，选择支持 `schedule.triggered` 的运行器，例如内置 Agent（LocalAgent）。
+2. 打开「智能体小队」，新建任务，写明目标和预期结果。项目、任务独立于小队，可以先整理任务，再决定交给谁。
+3. 选择执行目标。**Agent** 可以独立完成任务。**工作流** 需要已启用、以收到消息为起点并回复文本，修改后需重新选择并确认。**小队** 需要一名队长和至少一名其他成员，填好职责、成员分工和协作规则。
+4. 建卡后单独确认执行。关闭页面后任务继续运行，执行成功后自动标为「已完成」。停止后续派单不会取消已经提交的运行。
 
-Open a task and use the status menu under its title to choose **To do**, **In progress** or **Done**. Each change saves immediately. Parent and child tasks have independent statuses. Changing status preserves results and dispatch counts. To run again, reopen the task and dispatch it separately. Status changes are locked while a request is queued, being submitted, running or awaiting a queued follow-up.
+打开任务，点击标题下的状态，选择「待处理」「进行中」或「已完成」，修改后立即保存。父任务和子任务可以独立修改状态。修改状态会保留已有结果和派单次数。需要再次运行时，重新打开任务并单独派发。任务正在排队、提交、执行或等待已排队的跟进时，暂时不能手动修改状态。
 
-**Leader assigns** lets the leader plan up to four initial steps, review each round and choose the next work. Independent steps can run in parallel. **Member handoff** lets a worker request a structured handoff to another approved team member. The leader starts the task, resolves exceptions and reviews the result.
+**由队长派活** 时，队长先规划最多四个步骤，每轮核对结果并决定下一步。独立步骤可以并行。选择 **成员直接交接** 时，队长发起工作，成员可按约定格式把工作交给本次授权名单中的其他成员。异常和最终审核交回队长。
 
-Click a handoff mode on the team page to use it for new assignments. Queued and active plans keep their mode. Removing an Agent leaves the roster, tasks and saved receipts intact. Replace or remove unavailable members before assigning the team again. Select a new leader if necessary. Detailed run events require the original Agent.
+在小队页点选协作方式即可切换，已排队和执行中的任务沿用原方式。删除 Agent 后，小队、任务和已保存的结果仍会保留。请在「编辑小队」中更换或移除不可用的成员，再次派单前必要时重新指定队长。已删除 Agent 的详细运行事件无法再读取。
 
-## Configure memory and sandbox sharing separately
+## 分开设置记忆和沙箱
 
-LongTermMemory and PowerContext isolate memory by task card by default. To share across cards, choose the same project and set **Memory** to **Shared in project** on each trusted card before dispatch. Set **Sandbox** to **This task only** to isolate files and processes. Older cards and cards sharing only a sandbox keep separate memories.
+LongTermMemory 和 PowerContext 默认都按任务卡隔离记忆。跨卡共享时，在派单前给每张可信卡选择同一项目，把「记忆」设为「项目内共享」。沙箱可保持「仅此任务」，文件和进程各自隔离。旧卡和只共享沙箱的卡不会自动共享记忆。
 
-Delegate tools as described below. For LongTermMemory, bind the same memory KB to the members and use `remember` and `recall_memory`. For PowerContext, use `powercontext_remember` and `powercontext_recall`. Both use the scope verified by the Host. The chat `scope_id` setting has no effect here. Automatic recall is controlled by `auto_recall_enabled` and `auto_recall`, respectively. It requires `agent.context` and `agent.context.query` on the provider and a callable read tool for the member. Disabling automatic recall leaves authorized tool calls available.
+按下节说明委托工具。LongTermMemory 使用 `remember`、`recall_memory`，还需为成员绑定同一记忆库。PowerContext 使用 `powercontext_remember`、`powercontext_recall`，无需配置聊天用的 `scope_id`。两者都以宿主核实的范围为准。自动召回分别由 `auto_recall_enabled` 和 `auto_recall` 控制，还需给对应插件授予 `agent.context`、`agent.context.query` 并允许该成员使用读取工具。关闭自动召回仍可主动调用获授权的工具。
 
-In **New task** or **Task properties**, choose **Sandbox** before starting work. **This task only** lets the leader, workers, retries and Agent nodes in the task's workflow use the same temporary files and processes. Subtask cards start separately. To share across cards, choose the same project and **Shared in project** on each trusted card. A project name alone never joins a shared sandbox. The scope is fixed once work starts.
+在「新建任务」或「任务属性」里选择「沙箱」。选择「仅此任务」时，队长、成员、返工和该任务工作流中的 Agent 可以接力使用临时文件和进程。独立子任务卡使用自己的沙箱。跨卡接力时，给每张互相信任的卡选择同一个项目和「项目内共享」。只填项目名称的卡仍独立运行。开始执行后不能更改共享范围。
 
-Use the matching Host, SDK and Plugin Runtime and grant Agent Team `schedule.create` and `schedule.sandbox`. Enable the sandbox for LocalAgent and select only the necessary tools on each Agent. The board scope overrides the ordinary reuse template for these runs. A global-only plan cannot isolate tasks. Keep parallel outputs in distinct files, pass their paths to the next worker and save important results before idle cleanup.
+请配套升级宿主、SDK 和插件运行时，为智能体小队授予 `schedule.create` 和 `schedule.sandbox`。在 LocalAgent 开启沙箱，并为每个 Agent 按需勾选工具。小队任务使用看板指定的范围，优先于普通复用模板。仅提供全局沙箱的部署无法隔离任务。并行步骤请写入不同文件，交接时说明文件路径，重要成果请在空闲回收前另行保存。
 
-## Use other plugins’ tools in team tasks
+## 在小队任务中使用其他插件的工具
 
-Grant Agent Team `schedule.plugin_tools`. In its settings add one `author/plugin:tool_name` per item under `delegated_plugin_tools`, such as `example/Notes:find_note`. The list starts empty and accepts up to 25 tools. Use the matching Core, SDK and Runtime. Older SDKs omit these requests.
+为智能体小队授予 `schedule.plugin_tools`，在插件设置的 `delegated_plugin_tools` 中逐项填写 `author/plugin:tool_name`，例如 `example/Notes:find_note`。列表默认为空，最多 25 项。请使用配套的 Core、SDK 和插件运行时。旧 SDK 不会申请这些工具。
 
-The provider in this workspace must list the name in `spec.permissions.scheduled_tools`. Explicitly select the same tool on each eligible Agent and grant its Runner `plugin_tools`. Automatic selection alone grants no scheduled access. These settings apply to the leader and team members. Standalone Agent cards and workflows keep their own selections.
+同一工作区内的工具提供方须在 `spec.permissions.scheduled_tools` 中声明工具名。为每个需要使用该工具的 Agent 明确勾选同名工具，并为其 Runner 授予 `plugin_tools`。自动选择不会授予定时调用权限。设置适用于队长和成员的小队任务，独立 Agent 卡和工作流卡沿用各自的工具选择。
 
-## Delegate in chat
+## 在聊天里派单
 
-Grant the intake Agent only the tools it needs. The Runner needs `plugin_tools`. LangBot supplies relevant team roles through `agent.context` to Runners that read the Host prompt. This grants no extra tool access.
+仅为负责接收请求的 Agent 授予其需要的工具，确认 Runner 有 `plugin_tools` 权限。LangBot 通过 `agent.context` 提供相关小队身份和分工。读取宿主提示的 Runner 可以使用这些信息，角色不增加工具权限。
 
-Chat tools create team tasks. Use the board for a standalone Agent or workflow. For example, ask the bot to have the research team summarize user feedback, dispatch the work and return its AT number.
+聊天工具用于小队任务。要直接选择独立 Agent 或工作流，请在工作台操作。可以对机器人说「请找负责用户调研的小队，创建并执行一项汇总用户反馈的任务，告诉我任务编号」。若有多个小队符合条件，先询问澄清。重试同一请求时复用原 `request_id`。
 
-| Tool | Purpose |
+| 工具 | 用途 |
 | --- | --- |
-| `agent_team_list_teams` | Discover team IDs, responsibilities and member roles |
-| `agent_team_create_task` | Create a team task using the chosen ID |
-| `agent_team_create_subtask` | Create a linked task |
-| `agent_team_supplement_task` | Add requirements before dispatch |
-| `agent_team_dispatch_task` | Start work with target `team` or a member ID |
-| `agent_team_list_tasks` | Find your tasks in this conversation, optionally using `needs_me` |
-| `agent_team_get_task` | Read progress and available results |
-| `agent_team_comment_task` | Comment and optionally prompt leader review |
+| `agent_team_list_teams` | 查看小队 ID、职责和成员分工 |
+| `agent_team_create_task` | 在选定小队建卡，暂不执行 |
+| `agent_team_create_subtask` | 创建关联子任务 |
+| `agent_team_supplement_task` | 向未开始的任务补充要求 |
+| `agent_team_dispatch_task` | 以 `team` 或成员 ID 为目标开始工作 |
+| `agent_team_list_tasks` | 查看本会话中的个人任务，`needs_me` 可筛选待处理项 |
+| `agent_team_get_task` | 查询进度和允许查看的交付 |
+| `agent_team_comment_task` | 添加评论，可选择提示队长复核 |
 
-Ask for clarification if several teams fit. Reuse the same `request_id` when retrying a request. Optional notifications contain only the task number and status.
+可以选择通知原会话，通知只包含任务编号和状态。
 
-## Schedule work and manage capacity
+## 原生定时任务与排队
 
-In **Schedules**, create an isolated Agent task as a signed-in member. Choose an Agent that belongs to the target team. Explicitly select the discovery, creation and dispatch tools on that Agent. The “all tools” setting does not grant scheduled access. The scheduled Agent sees only teams it belongs to. Ask it to create one task per occurrence, dispatch it and return the AT number immediately. The worker collects the results asynchronously on the board. Waiting for a teammate inside the same run can block a single-slot Agent. Plugin-created runs cannot start another team through these tools.
+在「定时任务」中，以登录成员身份创建独立 Agent 任务。选择已经加入目标小队的 Agent，明确勾选小队查询、建卡和派单工具。「全部工具」不会自动授予定时调用权限。该 Agent 只能发现自己加入的小队。可要求它「每次触发创建一个任务，派发后立即返回 AT 编号」。worker 在看板上异步收集结果。请勿在派单这一轮等待成员完成，以免自己占着唯一的运行名额。插件创建的运行无法通过这些工具启动另一小队。
 
-- Plugin settings control width, colors, comment review and notifications. The board admits 1–8 concurrent assignments (default 8). Excess assignments queue until a slot opens. Cancel a pending assignment to keep the card. The per-card budget counts dispatches (default 16), including planning and reviews. Automatic revision rounds default to one. These limits do not cap tokens or charges.
-- Under **Processors**, set **Concurrent runs** for an Agent to 1–64, or 0 for unlimited. Calls to this Agent in the same workspace share this limit within one server process. Waiting appears in run history and counts toward the timeout.
-- Use the member, workflow and schedule links to open the corresponding native pages. WebUI validates the target and applies normal permissions. Expand run events for reported summaries. Raw tool inputs and results stay out of that view. Removing a card retains Core schedule history.
+- 插件设置可调整宽度、配色、评论唤醒和通知。看板同时执行上限为 1–8，默认 8。满额后排队，有空位时自动开始。取消排队会保留卡片。每张卡的派单预算默认 16 次，包含规划与复核，自动返工默认一轮。派单次数不代表模型用量或费用上限。
+- 在「处理器」里设置单个 Agent 的「同时运行上限」，1–64 表示限制，0 表示不限。同一工作区内对该 Agent 的调用在一个服务进程内共享名额。运行日志会显示「正在排队中」，等待时间计入超时。
+- 从成员、工作流或定时任务入口跳转到对应原生页面，WebUI 校验目标并沿用工作区权限。展开执行事件可查看已上报的摘要，工具原始参数和返回值不在事件视图中展示。删除卡片会保留调度历史。
 
-## Development
 
-Install `requirements-dev.txt` in an isolated environment. Run `python -m pytest tests -q` and `lbp build` here. From the repository root on Linux, run `LANGBOT_PERMISSION_E2E=1 uv run pytest tests/manual/agent_team_board.py -q` for the installed-plugin test with a deterministic Runner.
+## 开发
+
+在隔离环境安装 `requirements-dev.txt`。在此目录运行 `python -m pytest tests -q` 及 `lbp build`。
+在 Linux 上从仓库根目录运行 `LANGBOT_PERMISSION_E2E=1 uv run pytest tests/manual/agent_team_board.py -q`，执行使用确定性 Runner 的已安装插件测试。

@@ -1,4 +1,6 @@
-# Runner Protocol v1 Reference
+<a id="runner-protocol-v1-reference"></a>
+
+# Runner 协议 v1 参考
 
 SDK 仓库不维护 Runner Protocol v1 的 schema 副本。
 

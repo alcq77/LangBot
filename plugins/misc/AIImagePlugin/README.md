@@ -1,40 +1,40 @@
-# AI Image Generation Plugin
+# AI 绘图插件
 
-## Introduction
+## 简介
 
-A drawing plugin compatible with the OpenAI image generation API format. Supports any service compatible with the OpenAI image generation API.
+兼容使用 OpenAI 格式的绘图插件，支持任何兼容 OpenAI 图片生成 API 的服务。
 
-## Features
+## 功能特性
 
-- ✅ Fully compatible with OpenAI image generation API format
-- 🎨 Supports custom API endpoint and model name
-- 📐 Supports multiple image aspect ratios
-- 🔧 Flexible configuration options
+- ✅ 完全兼容 OpenAI 图片生成 API 格式
+- 🎨 支持自定义 API 地址和模型名称
+- 📐 支持多种图片尺寸比例
+- 🔧 灵活的配置选项
 
-## Configuration Guide
+## 配置说明
 
-### API Configuration
+### API 配置
 
-- **API Endpoint**: Defaults to `https://api.qhaigc.net`, can be customized to any compatible OpenAI-style API endpoint
-- **API Key**: Get your API key from [https://api.qhaigc.net/console/token](https://api.qhaigc.net/console/token)
-- **Model Name**: You can set a custom model name, default is `qh-draw-x1-pro`
+- **API 地址**：默认为 `https://api.qhaigc.net`，可自定义为其他兼容 OpenAI 格式的 API 地址
+- **API 密钥**：从 [https://api.qhaigc.net/console/token](https://api.qhaigc.net/console/token) 获取
+- **模型名称**：可输入自定义模型名称，默认为 `qh-draw-x1-pro`
 
-### Image Size Options
+### 图片尺寸选项
 
-The following image sizes are supported:
+支持以下图片尺寸：
 
-- Square 1:1 (1024x1024)
-- Square 1:1 (1280x1280)
-- Portrait 3:5 (768x1280)
-- Landscape 5:3 (1280x768)
-- Portrait 9:16 (720x1280)
-- Landscape 16:9 (1280x720)
-- Landscape 4:3 (1024x768)
-- Portrait 3:4 (768x1024)
+- 正方形 1:1 (1024x1024)
+- 正方形 1:1 (1280x1280)
+- 竖版 3:5 (768x1280)
+- 横版 5:3 (1280x768)
+- 竖版 9:16 (720x1280)
+- 横版 16:9 (1280x720)
+- 横版 4:3 (1024x768)
+- 竖版 3:4 (768x1024)
 
-## Usage
+## 使用方法
 
-Use the `!draw` command to generate images:
+使用 `!draw` 命令生成图片：
 
 ```bash
 # Generate an image
@@ -42,40 +42,44 @@ Use the `!draw` command to generate images:
 !draw a cat sitting on a rainbow
 ```
 
-## Installation Steps
+## 安装步骤
 
-1. Install this plugin from the LangBot plugin management page
-2. Obtain your API Key: [https://api.qhaigc.net/console/token](https://api.qhaigc.net/console/token)
-3. Fill in the API Key in the plugin configuration
-4. (Optional) Configure API endpoint, model name, and default image size
+1. 在 LangBot 插件管理页面安装本插件
+2. 获取 API Key: [https://api.qhaigc.net/console/token](https://api.qhaigc.net/console/token)
+3. 在插件配置中填入 API Key
+4. 配置 API 地址、模型名称和默认图片尺寸（可选）
 
-## Supported Models
+## 支持的模型
 
-### Nano Banana Series
+### Nano Banana 系列
 
-- **Nano Banana 1** (Released August 2025): An image generation model by Google DeepMind, based on Gemini 2.5 Flash architecture with 450M to 8B parameters. Core strengths are role consistency, multi-image fusion, and local editing. It leads the LMArena image editing leaderboard with a score of 1362 and is widely used in e-commerce, design, education, and more.
+- **Nano Banana 1**（2025年8月发布）：谷歌DeepMind推出的图像生成模型，基于Gemini 2.5 Flash架构，参数量4.5亿-80亿。核心优势是角色一致性，支持多图像融合和局部编辑。在LMArena图像编辑榜以1362分居首，广泛应用于电商、设计、教育等领域。
 
-- **Nano Banana 2** (Released November 2025): A comprehensive upgrade of the first generation, supporting native 2K resolution, with optional 4K super-resolution. Generation speed is improved by 300%, enabling complex scenes in just 10 seconds. Major breakthroughs in Chinese text rendering and mathematical formula derivation. It understands physical logic and world knowledge, using a "cognition + generation" hybrid architecture that revolutionizes productivity for creative industries.
+- **Nano Banana 2**（2025年11月发布）：初代全面升级版，支持原生2K分辨率，可选4K超分。生成速度比初代提升300%，复杂场景仅需10秒。在中文文本渲染、数学公式推导方面实现重大突破，能够理解物理逻辑和世界知识。采用"认知+生成"混合架构，为创意行业带来生产力革命。
 
-### Qihang AI Drawing Series
+### 启航 AI 绘图系列
 
-- **qh-draw-3d**: Focuses on generating popular 3D style images, characterized by delicate 3D models and strong 3D visual effects.
-- **qh-draw-4d**: Focuses on generating popular 4D style images, with sophisticated 4D models and visuals close to reality but not actual photos.
-- **qh-draw-x1-pro**: Qihang AI Drawing x1-pro model, based on open-source SD models with natural language understanding.
-- **qh-draw-x2-preview**: Self-developed professional drawing model V2.0. Based on x1-pro, it enhances language understanding and comprehensive drawing abilities, making it suitable for more tasks.
-- **qh-draw:Korean-comic-style**: Specializes in generating classic 2D Korean comic style images, featuring bright colors, smooth lines, and precise scene mood for Korean comics.
+- **qh-draw-3d**：专注于生成流行的3D风格图像，特点是比较精致的3D模型、3D的画面表现较好。
 
-### Available Model List
+- **qh-draw-4d**：专注于生成流行的4D风格图像，特点是比较精致的4D模型、4D的画面表现较好，接近真实但是不会生成真实照片。
+
+- **qh-draw-x1-pro**：启航AI绘图 x1-pro 模型，基于SD开源模型的 AI 绘图能力，支持自然语言理解。
+
+- **qh-draw-x2-preview**：自研的专业级绘图模型 V2.0。在 x1-pro 的基础上增强了语言理解和综合绘图能力，能更好地适应多种任务。
+
+- **qh-draw:Korean-comic-style**：专精于生成经典二次元韩国漫画风格的图像，色彩鲜明，线条流畅，能够准确呈现韩漫场景氛围。
+
+### 可用模型列表
 
 `nano-banana-1`, `nano-banana-2`, `qh-draw-3d`, `qh-draw-4d`, `qh-draw-x1-pro`, `qh-draw-x2-preview`, `qh-draw:Korean-comic-style`
 
-## Compatibility
+## 兼容性
 
-This plugin is compatible with any service that follows the OpenAI image generation API specification, including but not limited to:
+本插件兼容任何遵循 OpenAI 图片生成 API 规范的服务，包括但不限于：
 
 - OpenAI DALL-E 3
-- Other image generation services compatible with the OpenAI format
+- 其他兼容 OpenAI 格式的图片生成服务
 
-## License
+## 许可证
 
 MIT License

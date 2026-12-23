@@ -51,7 +51,7 @@ class MattermostDocsTests(unittest.TestCase):
     def test_translations_preserve_source_steps_permissions_and_assets(self):
         source = (ROOT / f"zh/{GUIDE}.mdx").read_text(encoding="utf-8")
         source_images = [url for _, url in IMAGE.findall(source)]
-        for locale, screenshot_note in (("en", "Chinese"), ("ja", "中国語")):
+        for locale, screenshot_note in (("en", "下方截图使用中文界面。"), ("ja", "中国語")):
             with self.subTest(locale=locale):
                 path = ROOT / f"{locale}/{GUIDE}.mdx"
                 self.assertTrue(path.is_file(), f"Missing translated guide: {path}")

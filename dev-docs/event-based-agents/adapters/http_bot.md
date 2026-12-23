@@ -1,30 +1,23 @@
-# HTTP Bot unified adapter
+# HTTP Bot 统一适配器
 
-The adapter in `pkg/platform/adapters/http_bot/` emits `message.received` for
-private/group HTTP sessions and supports `send_message` and `reply_message`.
-Other standard operations remain unsupported. Configuration and wire examples:
-[HTTP Bot](../../platforms/http-bot.md). The unified adapter keeps the public `http_bot` ID. Saved
-`http-bot-omni` IDs from prerelease builds also resolve to it.
+位于 `pkg/platform/adapters/http_bot/` 的适配器为 HTTP 私聊和群聊会话发出
+`message.received` 事件，并支持 `send_message` 和 `reply_message`。
+其他标准操作仍不受支持。配置与报文示例参见
+[HTTP Bot](../../platforms/http-bot.md)。统一适配器保留公开的 `http_bot` ID；
+预发布版本中保存的 `http-bot-omni` ID 也会解析到该适配器。
 
-The adapter reuses the frozen HTTP transport and its message-chain converter;
-`event_converter.py` maps its inbound representation to EBA before dispatch.
-`source_platform_object` carries the per-request activity opt-in through legacy
-message views. No native callback object is passed into business logic.
+适配器复用已冻结的 HTTP 传输机制及其消息链转换器；
+`event_converter.py` 在分发前将入站表示转换为 EBA。
+`source_platform_object` 通过旧消息视图传递每次请求是否启用活动提示的设置。
+原生回调对象不会进入业务逻辑。
 
-The unified adapter owns inbound admission. It retains a key once it dispatches
-the event. A busy sync session or full listener queue leaves the rejected
-delivery eligible for retry with the same key.
+统一适配器负责入站请求的准入管理。一旦分发事件，就保留相应的幂等键。
+如果同步会话繁忙或监听器队列已满，导致投递被拒绝，仍可使用相同的键重试。
 
-Acceptance evidence for this change:
-- Unit/policy boundary: progress opt-in, callback ordering, final-signal and
-  answer-content isolation, bounded storage, cancellation and session isolation.
-- HTTP protocol boundary tests: signed requests dispatch unified events; existing
-  Agent file delivery and tenant-scoped reset cases run against this adapter.
-- Real Core smoke: signed sync requests reach a workflow and return final replies
-  for private/group sessions, with activity opt-in enabled and disabled.
-- Real local HTTP callback transport: progress and final replies retain valid HMAC
-  signatures, ordered sequences and distinct completion flags.
-- Browser wizard regression: canonical HTTP adapter selection and signing secret
-  configuration pass; frontend production build and unit suite pass.
-- Full standalone Plugin Runtime/platform UI acceptance: unverified. The HTTP
-  client has no bundled UI; protocol tests are not UI acceptance.
+本次变更的验收证据：
+- 单元测试及策略边界：活动进度开关、回调顺序、最终完成信号与答案内容隔离、有界存储、取消和会话隔离。
+- HTTP 协议边界测试：签名请求分发统一事件；现有 Agent 文件投递和租户范围重置用例在此适配器上运行。
+- 真实 Core 冒烟测试：签名同步请求到达工作流并返回私聊/群聊最终回复，分别覆盖活动提示开启和关闭。
+- 真实本地 HTTP 回调传输：进度和最终回复维持有效的 HMAC 签名、按序排列的序号及各自独立的完成标记。
+- 浏览器向导回归：标准 HTTP 适配器选择与签名密钥配置通过，前端生产构建和单元测试套件通过。
+- 完整独立 Plugin Runtime/平台界面验收：尚未验证。HTTP 客户端没有内置界面；协议测试并非界面验收。

@@ -82,15 +82,14 @@ uv run --no-sync pytest -q
 uv run --no-sync ruff check .
 ```
 
-### Provider identity compatibility (`user-id-source`)
+### 供应商身份兼容性（`user-id-source`）
 
-Per-pipeline Runner parameter, not plugin-global configuration. `sender` remains the default.
-A `sender` run whose Host actor is missing or empty is refused before any upstream request, instead of minting a per-run provider user; select `legacy-session` explicitly when a conversation-scoped provider user is intended.
-In a group whose pipeline shares context across the group (Host `conversation.session_id` = `group_<group id>`), `sender` uses that group session as the provider user, because Dify binds a conversation to its `user` and all members must continue one conversation. With per-member group context (`groupmember_...`) and in private chats, `sender` is the message sender.
-Explicit `legacy-session` preserves native provider identity using trusted Host run context only;
-missing identity fails before any upstream request, never falls back to the sender or business params.
-`legacy-session` uses `conversation.launcher_type` (`group`/`person`) plus `_` plus the exact `conversation.launcher_id`. Host must project the native Query.session launcher into those fields, including interaction/resume runs. Upgrade older Hosts that omit these fields for chat messages.
+这是每流水线 Runner 参数，不是插件全局配置。`sender` 仍为默认值。
+Host actor 缺失或为空的 `sender` 运行在任何上游请求之前被拒绝，而非为每次运行生成供应商用户；需要会话范围供应商用户时，显式选择 `legacy-session`。
+流水线在整个群共享上下文时（Host `conversation.session_id` = `group_<group id>`），`sender` 使用该群会话作为供应商用户，因为 Dify 将对话绑定至其 `user`，所有成员必须延续同一个对话。采用群内每成员上下文（`groupmember_...`）及私聊时，`sender` 是消息发言者。
+显式 `legacy-session` 仅使用可信 Host 运行上下文保留原生供应商身份；身份缺失在任何上游请求之前失败，永不回退至发言者或业务参数。
+`legacy-session` 使用 `conversation.launcher_type`（`group`/`person`）加 `_` 加精确的 `conversation.launcher_id`。Host 必须将原生 Query.session launcher投影至这些字段，包括交互/恢复运行。对于聊天消息省略这些字段的旧 Host，需要升级。
 
 定时会话没有 launcher 时，`legacy-session` 使用 Host 提供的 `delivery.reply_target` 标识群聊或私聊。普通消息和交互恢复仍需 Host 提供 launcher。
 
-Provider conversation/session persistence remains Runner-owned. Configuration migration does not import old conversation IDs, threads, transcripts, pending forms or files; finish/cancel pending work or perform a separately authorized state migration. Changing identity on an existing stored provider conversation requires an explicit reset/migration decision.
+供应商对话/会话持久化仍由 Runner 负责。配置迁移不会导入旧对话 ID、线程、转录、待处理表单或文件；完成/取消待处理工作，或进行单独授权的状态迁移。变更现有已存供应商对话的身份要求显式重置/迁移决策。

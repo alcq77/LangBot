@@ -1,8 +1,8 @@
-# KOOK EBA Adapter
+# KOOK EBA 适配器
 
-## Status
+## 状态
 
-KOOK has been migrated to the EBA adapter directory:
+KOOK 已迁移至 EBA 适配器目录：
 
 ```text
 src/langbot/pkg/platform/adapters/kook/
@@ -15,89 +15,89 @@ src/langbot/pkg/platform/adapters/kook/
 └── types.py
 ```
 
-The adapter is registered as `kook-omni`.
+适配器注册为 `kook-omni`。
 
-## Configuration
+## 配置
 
-| Field | Required | Default | Description |
+| 字段 | 必填 | 默认值 | 说明 |
 |-------|----------|---------|-------------|
-| `token` | Yes | `""` | KOOK bot token. |
-| `enable-stream-reply` | Yes | `false` | Reserved for shared platform configuration compatibility. |
+| `token` | 是 | `""` | KOOK 机器人令牌。 |
+| `enable-stream-reply` | 是 | `false` | 为共享平台配置兼容性保留。 |
 
-## Events
+## 事件
 
-| Event | Evidence | Notes |
+| 事件 | 证据 | 说明 |
 |-------|----------|-------|
-| `message.received` | `plugin-e2e-ui` | Real KOOK UI channel message reached `EBAEventProbe` as `MessageReceivedEvent`. |
-| `platform.specific` | `plugin-e2e-ui` | KOOK gateway event without a common EBA mapping reached `EBAEventProbe` as `PlatformSpecificEventReceived`. |
+| `message.received` | `plugin-e2e-ui` | 真实 KOOK UI 频道消息以 `MessageReceivedEvent` 到达 `EBAEventProbe`。 |
+| `platform.specific` | `plugin-e2e-ui` | 没有通用 EBA 映射的 KOOK 网关事件以 `PlatformSpecificEventReceived` 到达 `EBAEventProbe`。 |
 
-## Common APIs
+## 通用 API
 
-| API | Evidence | Notes |
+| API | 证据 | 说明 |
 |-----|----------|-------|
-| `send_message` | `plugin-e2e-outbound` | Probe plugin sent channel messages through SDK `send_message`; KOOK returned message IDs. |
-| `reply_message` | `unit` | Supports `reply_msg_id` and optional quoted replies when the source message ID is available. |
-| `get_message` | `plugin-e2e-outbound` | Probe plugin fetched the cached triggering message. |
-| `get_group_info` | `plugin-e2e-outbound` | Probe plugin received cached KOOK channel info. |
-| `get_group_list` | `plugin-e2e-outbound` | Probe plugin received cached channel/group entities observed by the adapter. |
-| `get_group_member_info` | `plugin-e2e-outbound` | Probe plugin received cached sender info as a group member. |
-| `get_user_info` | `plugin-e2e-outbound` | Probe plugin received cached sender user info. |
-| `get_friend_list` | `plugin-e2e-outbound` | Probe plugin received cached users. |
-| `upload_file` | `unit` | Uses KOOK `asset/create` and returns URL/ID. |
-| `get_file_url` | `unit` | KOOK media IDs are URL-like in the adapter path; returns the ID unchanged. |
-| `delete_message` | `unit` | Calls KOOK delete endpoints. Live permission verification is still required. |
-| `forward_message` | `plugin-e2e-outbound` | Probe plugin sent flattened forward content through SDK `send_message`. |
-| `call_platform_api` | `plugin-e2e-outbound` | Probe plugin called safe KOOK platform-specific APIs through SDK `call_platform_api`. |
+| `send_message` | `plugin-e2e-outbound` | 探测插件通过 SDK `send_message` 发送频道消息；KOOK 返回消息 ID。 |
+| `reply_message` | `unit` | 当来源消息 ID 可用时支持 `reply_msg_id` 及可选引用回复。 |
+| `get_message` | `plugin-e2e-outbound` | 探测插件获取缓存触发消息。 |
+| `get_group_info` | `plugin-e2e-outbound` | 探测插件收到缓存 KOOK 频道信息。 |
+| `get_group_list` | `plugin-e2e-outbound` | 探测插件收到适配器观察到的缓存频道/群实体。 |
+| `get_group_member_info` | `plugin-e2e-outbound` | 探测插件收到作为群成员的缓存发送者信息。 |
+| `get_user_info` | `plugin-e2e-outbound` | 探测插件收到缓存发送者用户信息。 |
+| `get_friend_list` | `plugin-e2e-outbound` | 探测插件收到缓存用户。 |
+| `upload_file` | `unit` | 使用 KOOK `asset/create` 并返回 URL/ID。 |
+| `get_file_url` | `unit` | 在适配器路径内 KOOK 媒体 ID 类似 URL；原样返回 ID。 |
+| `delete_message` | `unit` | 调用 KOOK 删除端点。仍需要真实权限验证。 |
+| `forward_message` | `plugin-e2e-outbound` | 探测插件通过 SDK `send_message` 发送扁平化转发内容。 |
+| `call_platform_api` | `plugin-e2e-outbound` | 探测插件通过 SDK `call_platform_api` 调用安全 KOOK 平台专属 API。 |
 
-## Platform-Specific APIs
+## 平台专属 API
 
-| Action | Evidence | Notes |
+| 操作 | 证据 | 说明 |
 |--------|----------|-------|
-| `get_current_user` | `plugin-e2e-outbound` | Probe plugin called `user/me`. |
-| `get_user` | `plugin-e2e-outbound` | Probe plugin called `user/view` for the triggering sender. |
-| `get_channel` | `plugin-e2e-outbound` | Probe plugin called `channel/view` for the triggering channel. |
-| `get_guild` | `plugin-e2e-outbound` | Probe plugin called `guild/view`; gateway URLs redact token query values. |
-| `get_gateway` | `plugin-e2e-outbound` | Probe plugin called `gateway/index`; returned token query values are redacted. |
-| `send_direct_message` | `unit` | Calls `direct-message/create`. |
+| `get_current_user` | `plugin-e2e-outbound` | 探测插件调用 `user/me`。 |
+| `get_user` | `plugin-e2e-outbound` | 探测插件对触发发送者调用 `user/view`。 |
+| `get_channel` | `plugin-e2e-outbound` | 探测插件对触发频道调用 `channel/view`。 |
+| `get_guild` | `plugin-e2e-outbound` | 探测插件调用 `guild/view`；网关 URL 对令牌查询值脱敏。 |
+| `get_gateway` | `plugin-e2e-outbound` | 探测插件调用 `gateway/index`；返回令牌查询值已脱敏。 |
+| `send_direct_message` | `unit` | 调用 `direct-message/create`。 |
 
-## Components
+## 组件
 
-| Component | Receive Evidence | Send Evidence | Notes |
+| 组件 | 接收证据 | 发送证据 | 说明 |
 |-----------|------------------|---------------|-------|
-| `Source` | `plugin-e2e-ui` | N/A | KOOK message ID and timestamp are preserved. |
-| `Plain` | `plugin-e2e-ui` | `plugin-e2e-outbound` | Text and KMarkdown are represented as plain common text. |
-| `At` | `plugin-e2e-ui` | `plugin-e2e-outbound` | KOOK `(met)<id>(met)` mentions map to common `At`. |
-| `AtAll` | `unit` | `plugin-e2e-outbound` | KOOK `(met)all(met)` maps to common `AtAll`; real inbound UI AtAll was not tested. |
-| `Image` | `unit` | `unit` | URL/image ID based path only; live rendering still needs verification. |
-| `Voice` | `unit` | `unit` | URL based path only; live rendering still needs verification. |
-| `File` | `unit` | `unit` | URL based path only; upload API is exposed separately. |
-| `Forward` | `unit` | `unit` | Outbound forwards are flattened; inbound structured forwards are not exposed by current legacy implementation. |
-| `Unknown` | `unit` | N/A | Unsupported KOOK message types become `Unknown` or `PlatformSpecificEvent`. |
+| `Source` | `plugin-e2e-ui` | 不适用 | 保留 KOOK 消息 ID 及时间戳。 |
+| `Plain` | `plugin-e2e-ui` | `plugin-e2e-outbound` | 文本与 KMarkdown 表示为通用纯文本。 |
+| `At` | `plugin-e2e-ui` | `plugin-e2e-outbound` | KOOK `(met)<id>(met)` 提及映射为通用 `At`。 |
+| `AtAll` | `unit` | `plugin-e2e-outbound` | KOOK `(met)all(met)` 映射为通用 `AtAll`；真实入站 UI AtAll 未测试。 |
+| `Image` | `unit` | `unit` | 仅基于 URL/图片 ID 的路径；真实渲染尚需验证。 |
+| `Voice` | `unit` | `unit` | 仅基于 URL 的路径；真实渲染尚需验证。 |
+| `File` | `unit` | `unit` | 仅基于 URL 的路径；上传 API 独立暴露。 |
+| `Forward` | `unit` | `unit` | 出站转发扁平化；当前旧版实现不暴露入站结构化转发。 |
+| `Unknown` | `unit` | 不适用 | 不支持的 KOOK 消息类型成为 `Unknown` 或 `PlatformSpecificEvent`。 |
 
-## Acceptance Record
+## 验收记录
 
-Test date: June 4, 2026.
+测试日期：2026 年 6 月 4 日。
 
-Plugin E2E verified on June 4, 2026 with `EBAEventProbe`, SDK standalone runtime, KOOK WebSocket adapter, and a real KOOK channel UI message.
+插件 E2E 于 2026 年 6 月 4 日使用 `EBAEventProbe`、SDK 独立运行时、KOOK WebSocket 适配器及真实 KOOK 频道 UI 消息完成验证。
 
-Evidence:
+证据：
 
-- JSONL: `data/temp/kook_eba_plugin_probe.jsonl`
-- Plugin log: `data/logs/eba-probe-kook.log`
+- JSONL：`data/temp/kook_eba_plugin_probe.jsonl`
+- 插件日志：`data/logs/eba-probe-kook.log`
 
-Observed and verified:
+观察并验证：
 
-- A real KOOK UI channel message reached the plugin as `MessageReceived` with `bot_uuid=7ab5b065-6e4e-4def-95f0-3c265366e26f`, `adapter_name=kook`, common sender/group/chat fields, and common `MessageChain` components.
-- KOOK gateway-specific event reached the plugin as `PlatformSpecificEventReceived`.
-- Probe plugin called SDK `send_message`; KOOK returned message IDs for text, At, AtAll, image URL/base64 fallback path, quote fallback, file fallback, and flattened forward cases.
-- Probe plugin called common API methods through the SDK path: `get_message`, `get_user_info`, `get_friend_list`, `get_group_info`, `get_group_list`, and `get_group_member_info`.
-- Probe plugin called safe KOOK platform-specific APIs through SDK `call_platform_api`: `get_current_user`, `get_user`, `get_channel`, `get_gateway`, and `get_guild`.
+- 一条真实 KOOK UI 频道消息以 `MessageReceived` 到达插件，包含 `bot_uuid=7ab5b065-6e4e-4def-95f0-3c265366e26f`、`adapter_name=kook`、通用发送者/群/会话字段及通用 `MessageChain` 组件。
+- KOOK 网关专属事件以 `PlatformSpecificEventReceived` 到达插件。
+- 探测插件调用 SDK `send_message`；KOOK 为文本、At、AtAll、图片 URL/base64 兜底路径、引用兜底、文件兜底及扁平化转发用例返回消息 ID。
+- 探测插件通过 SDK 路径调用通用 API 方法：`get_message`、`get_user_info`、`get_friend_list`、`get_group_info`、`get_group_list` 及 `get_group_member_info`。
+- 探测插件通过 SDK `call_platform_api` 调用安全 KOOK 平台专属 API：`get_current_user`、`get_user`、`get_channel`、`get_gateway` 及 `get_guild`。
 
-KOOK is community-maintained since 2026-12 (LANG-779): the official test suite no longer covers it, and its unit tests were removed. See `src/langbot/pkg/platform/adapters/kook/README.md`.
+KOOK 自 2026-12 起由社区维护（LANG-779）：官方测试集不再覆盖它，相关单元测试已移除。参见 `src/langbot/pkg/platform/adapters/kook/README.md`。
 
-Blocked or partial items:
+受阻或部分覆盖的事项：
 
-- `plugin-e2e-ui` inbound coverage for image, file, voice, AtAll, quote, and forward.
-- `plugin-e2e-outbound` visual verification in KOOK UI for image/file/voice rendering. KOOK returned message IDs, but UI inspection was not performed in this run.
-- `reply_message` and `delete_message` live permission verification.
-- Destructive or permission-sensitive APIs were not declared beyond delete; KOOK mute/kick/leave remain explicit `NotSupportedError` paths until a safe fixture is available.
+- 图片、文件、语音、AtAll、引用及转发的 `plugin-e2e-ui` 入站覆盖。
+- KOOK UI 内图片/文件/语音渲染的 `plugin-e2e-outbound` 视觉验证。KOOK 返回消息 ID，但本轮未进行 UI 检查。
+- `reply_message` 及 `delete_message` 的真实权限验证。
+- 除删除外，未声明破坏性或权限敏感 API；在安全测试数据可用前，KOOK 禁言/踢出/离开保持显式 `NotSupportedError` 路径。

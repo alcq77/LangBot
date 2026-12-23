@@ -11,7 +11,6 @@ import sqlalchemy
 from ....core import app, taskmgr
 from ....core.task_boundary import create_detached_task
 from ....entity.persistence import mcp as persistence_mcp
-from ....entity.persistence import plugin as persistence_plugin
 from ....provider.tools.loaders.mcp import MCPSessionStatus, RuntimeMCPSession
 from ....provider.tools.loaders.mcp_policy import require_stdio_mcp_enabled
 from ....workspace.errors import ExtensionLimitReachedError, WorkspaceNotFoundError
@@ -241,25 +240,8 @@ class MCPService:
         # stdio MCP even though Box Runtime itself remains available.
         require_stdio_mcp_enabled(self.ap, server_data)
 
-        from .workspace_limits import workspace_limits
-
-        limitation = await workspace_limits(self.ap, workspace_uuid)
-        max_extensions = limitation.get('max_extensions', -1)
-        if max_extensions >= 0:
-            mcp_count_result = await self.ap.persistence_mgr.execute_async(
-                sqlalchemy.select(sqlalchemy.func.count(persistence_mcp.MCPServer.uuid)).where(
-                    persistence_mcp.MCPServer.workspace_uuid == workspace_uuid
-                )
-            )
-            plugin_count_result = await self.ap.persistence_mgr.execute_async(
-                sqlalchemy.select(sqlalchemy.func.count())
-                .select_from(persistence_plugin.PluginSetting)
-                .where(persistence_plugin.PluginSetting.workspace_uuid == workspace_uuid)
-            )
-            if (mcp_count_result.scalar() or 0) + (plugin_count_result.scalar() or 0) >= max_extensions:
-                raise ExtensionLimitReachedError(
-                    t('Maximum number of {resource} ({limit}) reached', resource=t('extensions'), limit=max_extensions)
-                )
+        from .workspace_limits import resource_admission
+        from ....persistence.repositories.resource_admission import ResourceQuotaExceeded
 
         payload = dict(server_data)
         payload.pop('workspace_uuid', None)
@@ -270,16 +252,24 @@ class MCPService:
         payload['workspace_uuid'] = workspace_uuid
         payload['uuid'] = str(uuid.uuid4())
 
-        existing_result = await self.ap.persistence_mgr.execute_async(
-            sqlalchemy.select(persistence_mcp.MCPServer).where(
-                persistence_mcp.MCPServer.workspace_uuid == workspace_uuid,
-                persistence_mcp.MCPServer.name == server_name,
-            )
-        )
-        if existing_result.first() is not None:
-            raise ValueError(t('MCP server already exists: {name}', name=server_name))
+        try:
+            async with await resource_admission(self.ap, workspace_uuid, 'extensions'):
+                existing_result = await self.ap.persistence_mgr.execute_async(
+                    sqlalchemy.select(persistence_mcp.MCPServer).where(
+                        persistence_mcp.MCPServer.workspace_uuid == workspace_uuid,
+                        persistence_mcp.MCPServer.name == server_name,
+                    )
+                )
+                if existing_result.first() is not None:
+                    raise ValueError(t('MCP server already exists: {name}', name=server_name))
 
-        await self.ap.persistence_mgr.execute_async(sqlalchemy.insert(persistence_mcp.MCPServer).values(payload))
+                await self.ap.persistence_mgr.execute_async(
+                    sqlalchemy.insert(persistence_mcp.MCPServer).values(payload)
+                )
+        except ResourceQuotaExceeded as exc:
+            raise ExtensionLimitReachedError(
+                t('Maximum number of {resource} ({limit}) reached', resource=t('extensions'), limit=exc.quota.limit)
+            ) from exc
         created = await self._get_mcp_server_by_uuid_raw(execution_context, payload['uuid'])
         if created and self.ap.tool_mgr.mcp_tool_loader:
             task = create_detached_task(

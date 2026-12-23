@@ -1,10 +1,10 @@
 ---
-title: "Code Style Guide"
+title: "代码风格指南"
 ---
 
-## Logging
+## 日志记录 [#logging]
 
-In plugins, please use the `logging` module to record logs, do not use `print` statements (this will cause logs to not be output in the container environment).
+插件中请使用 `logging` 模块记录日志，不要使用 `print` 语句（这会导致日志无法在容器环境中输出）。
 
 ```python
 import logging
@@ -16,4 +16,4 @@ logger.warning('This is a warning message')
 logger.error('This is an error message')
 ```
 
-For Certified Plugins, raw process logs cannot be safely attributed to one Workspace and are operator-only. Runner code may use `RunnerContext.log()` for installation-scoped tenant-visible logs. Other component kinds do not yet have a generic tenant-visible logging API; their raw process logs are operator-only. Never emit tenant configuration, credentials or request data from module-global background work.
+对于认证插件，原始进程日志无法安全地归属到单个 Workspace，因此仅对运营管理员可见。Runner 代码可以使用 `RunnerContext.log()` 记录租户可见且作用域限定到安装实例的日志。其他类型的组件目前尚无通用的租户可见日志 API；其原始进程日志仅对运营管理员可见。切勿在模块全局后台任务中输出租户配置、凭据或请求数据。

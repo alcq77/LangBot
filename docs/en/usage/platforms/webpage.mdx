@@ -1,60 +1,59 @@
 ---
-title: "Web Page Bot"
-description: "Embed a LangBot AI chatbot on your web page. Add an LLM-powered chat widget to any website."
+title: "页面机器人"
+description: "在网页中嵌入 LangBot AI 聊天机器人，为任意网站添加大模型驱动的聊天组件。"
 icon: "/images/platforms/webpage.svg"
 ---
 
-Embed a LangBot chat widget into any website with a single script tag.
+通过一行脚本标签将 LangBot 聊天组件嵌入到任何网站。
 
-## Create Bot
+## 创建机器人 [#create-bot]
 
-Open LangBot WebUI, go to **Bots > Create Bot**, enter a bot name, and select `Web Page Bot` as the platform/adapter.
+打开 LangBot WebUI，进入**机器人 > 创建机器人**，填写机器人名称，平台/适配器选择 `Web Page Bot`（页面机器人）。
 
-![Create Web Page Bot](/images/zh/deploy/bots/web_page/webpage_01.png)
+![创建页面机器人](/images/zh/deploy/bots/web_page/webpage_01.png)
 
-## Configuration
+## 配置项 [#configuration]
 
-| Option | Description |
-|--------|-------------|
-| Component Title | Title displayed at the top of the chat widget, defaults to LangBot |
-| Bubble Icon | Icon displayed on the floating chat bubble |
-| Component Language | Display language for the chat widget (Simplified Chinese, English, etc.) |
-| Turnstile Site Key | Cloudflare Turnstile site key for anti-abuse protection. Leave empty to disable |
-| Turnstile Secret Key | Cloudflare Turnstile secret key, obtained together with the site key from Cloudflare console. Required when site key is set |
+| 配置项 | 说明 |
+|--------|------|
+| 组件标题 | 显示在聊天组件顶部的标题，默认为 LangBot |
+| 气泡图标 | 浮动聊天气泡上显示的图标 |
+| 组件语言 | 聊天组件的显示语言，支持简体中文、English 等 |
+| Turnstile 站点密钥 | Cloudflare Turnstile 站点密钥，用于防止机器人滥用。留空则不启用 |
+| Turnstile 服务端密钥 | Cloudflare Turnstile 服务端密钥，与站点密钥一起在 Cloudflare 控制台中获取。设置了站点密钥时必填 |
 
-## Get Embed Code
+## 获取嵌入代码 [#get-embed-code]
 
-After creating and saving the bot, an auto-generated `<script>` tag will appear in the **Embed Code** section of the bot configuration page.
+创建并保存后，在机器人配置页面的**嵌入代码**区域会自动生成一段 `<script>` 标签。
 
-![Embed Code](/images/zh/deploy/bots/web_page/webpage_02.png)
+![嵌入代码](/images/zh/deploy/bots/web_page/webpage_02.png)
 
-Copy this code and paste it into your website HTML (typically before `</body>`). A chat bubble will appear at the bottom-right corner of the page, allowing visitors to chat with your bot.
+复制此代码并粘贴到你的网站 HTML 中（通常放在 `</body>` 前），保存后页面右下角将出现聊天气泡，访客即可与机器人对话。
 
 ```html
 <script data-title="LangBot" src="http://localhost:5300/api/v1/embed/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></script>
 ```
 
 <Warning>
-The embed code URL defaults to `localhost`. If your LangBot is deployed on a server, replace `localhost:5300` with your actual address.
+嵌入代码中的 URL 默认为 `localhost`，如果你的 LangBot 部署在服务器上，请将 `localhost:5300` 替换为你的实际访问地址。
 </Warning>
 
-## Anti-Abuse (Optional)
+## 防滥用（可选） [#anti-abuse-optional]
 
-To protect against abuse, you can enable Cloudflare Turnstile:
+如果担心接口被滥用，可以在 Cloudflare 控制台中开启 Turnstile：
 
-1. Go to [Cloudflare Turnstile](https://dash.cloudflare.com/) > Add Site
-2. Get the **Site Key** and **Secret Key**
-3. Fill them into the corresponding fields in the LangBot Web Page Bot configuration
-4. Save to take effect
+1. 前往 [Cloudflare Turnstile](https://dash.cloudflare.com/) > 添加站点
+2. 获取**站点密钥**和**服务端密钥**
+3. 分别填入 LangBot 页面机器人的对应配置项
+4. 保存即可生效
 
-## Local Preview / Demo
+## 本地预览 / 演示 [#local-preview--demo]
 
-Want to try the embed widget before wiring it into your own site? The LangBot
-main repo ships a self-contained single-file demo page `index.html` under
-[`examples/web-page-bot/`](https://github.com/langbot-app/LangBot/tree/master/examples/web-page-bot):
-open it in a browser, fill in your LangBot address and Page Bot UUID, and it
-loads the live embed widget so you can chat with the bot just like a site
-visitor — and generates the exact `<script>` snippet to paste into your own site.
+如果你想在接入自己网站前先体验一下嵌入组件的效果，LangBot 主仓的
+[`examples/web-page-bot/`](https://github.com/langbot-app/LangBot/tree/master/examples/web-page-bot)
+提供了一个自包含的单文件演示页 `index.html`：在浏览器中打开它，填上你的 LangBot
+地址和页面机器人 UUID，它就会加载真实的嵌入组件，让你像网站访客一样和机器人对话，
+并生成完全匹配的可直接粘贴到自己网站的 `<script>` 代码片段。
 
 ```bash
 # Serve the repo root statically, then open it in a browser
@@ -62,11 +61,11 @@ python3 -m http.server 8930
 # Visit http://localhost:8930/examples/web-page-bot/
 ```
 
-## Start Using
+## 开始使用 [#start-using]
 
-After adding the embed code to your website, visitors can click the chat bubble at the bottom-right corner to start chatting with your bot.
+嵌入代码添加到网站后，访客点击页面右下角的聊天气泡即可与机器人进行对话。
 
 
-## Activity visualization
+## 行为可视化 [#activity-visualization]
 
-When activity visualization is enabled on the Chat, the widget and Debug Chat show transient progress in the message area. Progress is separate from answer bubbles, is not saved in chat history and does not complete a request. It clears on an answer, conversation change, reset or disconnect, or after 30 seconds without another event. Delivery is scoped to the Workspace, chat type and browser session. Notices are skipped when a slow connection’s queue is full.
+启用 Chat的行为可视化后，网页聊天组件和调试聊天会在消息区显示临时进度。进度独立于答案气泡，不写入聊天历史，也不会把请求标记为完成。收到答案、切换会话、重置或断开连接后清除；没有后续事件时，30 秒后隐藏。进度仅送达同一 Workspace、聊天类型和浏览器会话，慢连接队列已满时跳过提示。

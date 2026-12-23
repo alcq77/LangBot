@@ -1,90 +1,92 @@
-# LangBot Test Suite
+# LangBot 测试套件
 
-This directory contains the LangBot backend test suite, including unit tests,
-integration tests, startup E2E tests, and container-backed Box runtime tests.
+此目录包含 LangBot 后端测试套件，包括单元测试、集成测试、启动 E2E 测试和容器支持的 Box Runtime 测试。
 
-## Find a focused test for a change
+<a id="find-a-focused-test-for-a-change"></a>
+## 查找针对变更的测试
 
-`python3 tools/ci_core_tests.py suggest --base origin/master` inspects the
-branch diff, staged, unstaged and untracked files. Pass the actual PR base.
-For a proposed change use `--paths src/langbot/pkg/platform/botmgr.py`
-instead of `--base`. The command returns JSON recommendations with reasons.
-It reads local refs and never executes the suggested checks.
+`python3 tools/ci_core_tests.py suggest --base origin/master` 检查分支差异、已暂存、未暂存及未跟踪文件。传入实际 PR 基础版本。
+对于拟议变更，使用 `--paths src/langbot/pkg/platform/botmgr.py` 代替 `--base`。
+命令返回带原因的 JSON 建议。只读取本地引用，绝不执行建议的检查。
 
-From the repository root on Linux, run `uv sync --dev --frozen` once. Pick a
-pytest node below and run `uv run --no-sync pytest -q -rs <node>`. For one
-parameter variant, list IDs with `uv run --no-sync pytest --collect-only -qq <node>`,
-then quote the full ID including brackets.
+在 Linux 上从仓库根目录运行一次 `uv sync --dev --frozen`。
+从下方选择一个 pytest 节点并运行 `uv run --no-sync pytest -q -rs <node>`。
+对于某个参数变体，使用 `uv run --no-sync pytest --collect-only -qq <node>` 列出 ID，
+然后将包含括号的完整 ID 加引号。
 
-| Change | Pytest node | What to verify |
+| 变更 | Pytest 节点 | 验证内容 |
 | --- | --- | --- |
-| Scripted HTTP models | `tests/unit_tests/provider/test_mock_llm_fault_amplification.py::test_mock_llm_recovery_is_isolated_per_server` | Two servers using the same scenario each fail once, recover, and record only their own requests. |
-| HTTP retry budget | `tests/unit_tests/provider/test_mock_llm_fault_amplification.py::test_http_faults_have_one_shared_retry_budget` | Wire attempt counts and 429/503 recovery match the shared budget for both streaming and ordinary replies. |
-| Interrupted stream | `tests/unit_tests/provider/test_mock_llm_fault_amplification.py::test_partial_progress_never_restarts_retry_budget` | After partial output, a stall or disconnect raises an error with one HTTP attempt and no final chunk. |
-| LocalAgent timeout renewal | `tests/e2e/test_local_runner_fake_provider.py::test_progress_renews_local_agent_tool_loop` | The run outlasts its original timeout, completes both tool calls and records the extended deadline in SQLite. |
-| Tool results | `tests/e2e/test_local_runner_fake_provider.py::test_local_runner_executes_authorized_tool_loop_through_host_action` | The next model request includes the tool result. Tool events precede message and run completion. |
-| RAG context | `tests/e2e/test_local_runner_fake_provider.py::test_local_runner_retrieves_authorized_rag_context_through_host_action` | The fake knowledge base receives the expected query and the retrieved text reaches the model. |
-| Customer support | `tests/e2e/test_knowledge_customer_journey.py` | Revise a returns policy and verify the evidence reaching the scripted model through automatic lookup and AgenticRAG. Uses LocalAgent, LangRAG and AgenticRAG with no vector store. |
-| Shared provider concurrency | `tests/e2e/test_local_runner_fake_provider.py::test_local_runner_shared_provider_counts_and_group_history` | Token counts overlap, eight conversations retain their own history across two turns, and all 16 runs complete. |
-| Scheduled external replies | `tests/e2e/test_external_runners_protocol_e2e.py::test_scheduled_conversation --required-suite external_runner_protocol` | Dify, Coze and n8n receive a group task or continue a private chat. Match the outbound instruction, user, persisted Run and one signed callback. Requires the wheelhouse below. |
-| Adapter delivery | `tests/unit_tests/platform/test_line_eba_adapter.py tests/unit_tests/platform/test_openclaw_weixin_client.py tests/unit_tests/platform/test_telegram_eba_adapter.py` | LINE acknowledges before a listener finishes and pushes to the intended user. Weixin retries the endpoint returned on the wire. Telegram keeps ordinary replies in their group and forum replies in their topic. |
-| Signed HTTP Bot | `tests/e2e/test_runner_plugin_runtime.py::test_http_bot_plugin_lifecycle` | Check routing, plugin enablement and the reply from the installed QA Runner. |
-| LocalAgent commands | `tests/e2e/test_local_agent_commands.py::test_session_model_and_retry` | Check the selected model and exactly one extra request on retry. |
-| Embedding and memory | `tests/e2e/test_longterm_memory_processor.py::test_local_agent_memory_tools_without_pipeline` | Verify memory after restarting Core using deterministic HTTP embeddings. |
-| Workflow command | `tests/e2e/test_workflow_e2e.py::test_workflow_command_and_webhook_triggers` | Check the actual OneBot reply and the workflow execution. |
-| Docker Box | `tests/integration/box/test_outbox_export.py::test_root_owned_output_exports_from_reused_box_without_cross_run_leaks` | Check the exact bytes, ownership and cleanup of files across two runs. |
-| SQLite migration | `tests/integration/persistence/test_migrations.py::test_populated_historical_data_upgrade_downgrade_upgrade` | Row counts and updated plugin settings survive an upgrade, downgrade and second upgrade. |
+| 脚本化 HTTP 模型 | `tests/unit_tests/provider/test_mock_llm_fault_amplification.py::test_mock_llm_recovery_is_isolated_per_server` | 使用相同场景的两个服务各失败一次、恢复，并仅记录自己的请求。 |
+| HTTP 重试预算 | `tests/unit_tests/provider/test_mock_llm_fault_amplification.py::test_http_faults_have_one_shared_retry_budget` | 流式和普通回复的实际请求次数及 429/503 恢复均符合共享预算。 |
+| 流中断 | `tests/unit_tests/provider/test_mock_llm_fault_amplification.py::test_partial_progress_never_restarts_retry_budget` | 部分输出后，停滞或断开会抛出错误，只有一次 HTTP 尝试且无最终块。 |
+| LocalAgent 超时续期 | `tests/e2e/test_local_runner_fake_provider.py::test_progress_renews_local_agent_tool_loop` | 运行超过原始超时时间，完成两次工具调用，并在 SQLite 中记录延长的截止时间。 |
+| 工具结果 | `tests/e2e/test_local_runner_fake_provider.py::test_local_runner_executes_authorized_tool_loop_through_host_action` | 下一次模型请求包含工具结果。工具事件先于消息及运行完成。 |
+| RAG 上下文 | `tests/e2e/test_local_runner_fake_provider.py::test_local_runner_retrieves_authorized_rag_context_through_host_action` | 模拟知识库收到预期查询，检索到的文本到达模型。 |
+| 客户支持 | `tests/e2e/test_knowledge_customer_journey.py` | 修改退货政策，并通过自动查询与 AgenticRAG 验证到达脚本化模型的证据。使用 LocalAgent、LangRAG 和 AgenticRAG，无向量存储。 |
+| 共享服务商并发 | `tests/e2e/test_local_runner_fake_provider.py::test_local_runner_shared_provider_counts_and_group_history` | Token 计数有重叠，八个对话跨两轮保留自己的历史，全部 16 次运行完成。 |
+| 定时外部回复 | `tests/e2e/test_external_runners_protocol_e2e.py::test_scheduled_conversation --required-suite external_runner_protocol` | Dify、Coze 和 n8n 接收群组任务或续接私聊。匹配出站指令、用户、持久化 Run 及一个签名回调。需要下方 wheelhouse。 |
+| 适配器投递 | `tests/unit_tests/platform/test_line_eba_adapter.py tests/unit_tests/platform/test_openclaw_weixin_client.py tests/unit_tests/platform/test_telegram_eba_adapter.py` | LINE 在监听器结束前确认并推送至预期用户；微信重试传输中返回的端点；Telegram 保持普通回复在原群组，论坛回复在原主题。 |
+| 签名 HTTP Bot | `tests/e2e/test_runner_plugin_runtime.py::test_http_bot_plugin_lifecycle` | 检查路由、插件启用及已安装 QA Runner 的回复。 |
+| LocalAgent 命令 | `tests/e2e/test_local_agent_commands.py::test_session_model_and_retry` | 检查所选模型及重试时恰好一个额外请求。 |
+| Embedding 及记忆 | `tests/e2e/test_longterm_memory_processor.py::test_local_agent_memory_tools_without_pipeline` | 使用确定性 HTTP embedding 验证重启 Core 后的记忆。 |
+| 工作流命令 | `tests/e2e/test_workflow_e2e.py::test_workflow_command_and_webhook_triggers` | 检查实际 OneBot 回复及工作流执行。 |
+| Docker Box | `tests/integration/box/test_outbox_export.py::test_root_owned_output_exports_from_reused_box_without_cross_run_leaks` | 检查两次运行之间的精确文件字节、所有权及清理。 |
+| SQLite 迁移 | `tests/integration/persistence/test_migrations.py::test_populated_historical_data_upgrade_downgrade_upgrade` | 行计数及更新后的插件设置在升级、降级及再次升级后保持。 |
 
-### Add a scenario
+<a id="add-a-scenario"></a>
 
-- **HTTP** — [`backend = mock_llm(scenarios)`](utils/mock_llm.py) starts a loopback server per call. Use `mock_llm()` for the built-in faults or pass a [model-to-scenario mapping](../tools/docs/mock-backends.md). The URL in `backend.base_url` includes `/v1`. Check `backend.records(expected=n)` after the response. It waits for at least `n` records and returns all rows so extra attempts stay visible.
-- **LocalAgent** — In a synchronous test under `tests/e2e/`, call [`local_agent.run(probe)`](e2e/utils/local_agent.py) with an async `probe(ap)`. Use `await inject_llm_model(ap)` for scripted responses or `await inject_mock_llm(ap, backend)` for real LiteLLM HTTP.
-- **Tools** — Use `tools = inject_fake_tools(ap, monkeypatch)` to retain Host schema conversion. Check `tools.calls` and the next model input as in the [tool loop and renewal tests](e2e/test_local_runner_fake_provider.py).
-- **Retrieval** — `kb = inject_knowledge_base(ap, *texts)` returns ordered chunks, or no hits when called without texts. Check `kb.retrieve_calls` and `model_input_texts(model)`. Keep the expected evidence out of the question.
-- **HTTP Bot** — Under `tests/e2e/`, request [`qa_runner`](e2e/utils/runner_runtime.py) directly and unpack `client, token = qa_runner`. The fixture installs the QA plugin. Use [`send_bot_text`](e2e/utils/http_bot.py) for signed replies or async receipts. For your own plugin, request `runner_client` and use `init_and_auth`, `install_plugin` and `wait_for_runner`.
-- **Box** — Use [`async with docker_box(app, tmp_path) as box`](utils/box.py) for real container execution. Use `make_app(logger)` and `make_query()` for a lightweight Host and a query with an existing run binding. The SDK Runtime runs in process. For a separate Runtime and TCP file transfer use the [network plugin contract](e2e/test_network_file_plugin_runtime.py).
-- **State** — Each probe boots a fresh Core. Runtime and SQLite data persist within a module. Give independent conversations distinct IDs. Use `with local_agent.ledger() as db:` to read persisted events.
+### 添加场景
 
-These examples use no vendor credentials. The Box example needs Docker, the
-`python:3.12-alpine` image and a non-root Linux user. LocalAgent needs a source
-checkout with `plugins/`, loopback and access to plugin wheels. For offline runs,
-`LANGBOT_PLUGIN_PYPI_INDEX_URL` can point to a local package index.
+- **HTTP** — [`backend = mock_llm(scenarios)`](utils/mock_llm.py) 每次调用启动回环服务器。使用 `mock_llm()` 获取内置故障，或传入[模型到场景映射](../tools/docs/mock-backends.md)。`backend.base_url` 中的 URL 包含 `/v1`。响应后检查 `backend.records(expected=n)`。它等待至少 `n` 条记录并返回全部记录，使额外尝试保持可见。
+- **LocalAgent** — 在 `tests/e2e/` 下的同步测试中，使用异步 `probe(ap)` 调用 [`local_agent.run(probe)`](e2e/utils/local_agent.py)。脚本化响应使用 `await inject_llm_model(ap)`，真实 LiteLLM HTTP 使用 `await inject_mock_llm(ap, backend)`。
+- **工具** — 使用 `tools = inject_fake_tools(ap, monkeypatch)` 保留 Host schema 转换。像[工具循环及续期测试](e2e/test_local_runner_fake_provider.py)一样检查 `tools.calls` 和下一次模型输入。
+- **检索** — `kb = inject_knowledge_base(ap, *texts)` 返回有序块，无文本调用时返回零命中。检查 `kb.retrieve_calls` 和 `model_input_texts(model)`。不要将预期证据放入问题。
+- **HTTP Bot** — 在 `tests/e2e/` 中直接请求 [`qa_runner`](e2e/utils/runner_runtime.py)，并解包 `client, token = qa_runner`。fixture 安装 QA 插件。使用 [`send_bot_text`](e2e/utils/http_bot.py) 获得签名回复或异步回执。对于自己的插件，请求 `runner_client`，并使用 `init_and_auth`、`install_plugin` 及 `wait_for_runner`。
+- **Box** — 使用 [`async with docker_box(app, tmp_path) as box`](utils/box.py) 实际执行容器。使用 `make_app(logger)` 和 `make_query()` 获得轻量 Host 及具有现有运行绑定的 Query。SDK Runtime 在进程内运行。对于独立 Runtime 及 TCP 文件传输，使用[网络插件契约](e2e/test_network_file_plugin_runtime.py)。
+- **状态** — 每次探测启动全新 Core。Runtime 和 SQLite 数据在模块内持久化。为独立对话分配不同 ID。使用 `with local_agent.ledger() as db:` 读取持久化事件。
 
-A skip leaves the behavior unverified. For broader acceptance, choose the
-[cross-component suite](../dev-docs/CROSS_COMPONENT_TESTING.md) or use the
-[regression tools](../tools/README.md) for workloads and fault injection.
+这些示例无需厂商凭据。Box 示例需要 Docker、`python:3.12-alpine` 镜像及非 root Linux 用户。
+LocalAgent 需要含 `plugins/` 的源码 checkout、回环地址及插件 wheel 访问权限。
+离线运行时，`LANGBOT_PLUGIN_PYPI_INDEX_URL` 可指向本地软件包索引。
 
-### Daily-only regressions
+跳过意味着行为未验证。对于更广的验收，选择[跨组件套件](../dev-docs/CROSS_COMPONENT_TESTING.md)，或使用[回归工具](../tools/README.md)进行负载与故障注入。
 
-See [Daily user journeys](../tools/docs/regression.md#daily-user-journeys-and-real-clock-stability)
-for the explicit selectors, installed Agent Team tests, failure controls,
-evidence and the long real-clock soak. Heavy cross-component replays run outside PR checks.
+### 仅每日运行的回归
 
-### External Runner inputs and scheduled delivery
+显式选择器、已安装 Agent Team 测试、失败对照、证据及长时间真实时钟耐久测试见[每日用户旅程](../tools/docs/regression.md#daily-user-journeys-and-real-clock-stability)。
+大型跨组件重放在 PR 检查之外运行。
 
-In `plugins/Runner/`, run `python -m pytest tests/test_external_schedule.py tests/test_input_attachment_refs.py::test_host_image_upload` with the Runner test environment. The Runner workflow exercises these contracts with the in-tree SDK on affected PRs and also checks the released SDK outside PRs. The image tests distinguish an older Host's inline payload from a newer Host's original attachment read by reference.
+### 外部 Runner 输入及定时投递
 
-For the installed-plugin checks, follow [External Runner protocols](../.github/workflows/external-runner-protocol.yml) to prefetch the wheelhouse. Set `LANGBOT_PLUGIN_WHEELHOUSE` to its absolute path and `LANGBOT_EXTERNAL_RUNNER_PROTOCOL_E2E=1`. Run the scheduled target above from the repository root. It starts Core, Runtime and loopback protocol simulators. Daily runs the full protocol file once, requires all six scheduled conversations and records coverage. Use the manual scheduled-only input for a focused replay. A missing, skipped or failed scheduled case fails the selected job.
+在 `plugins/Runner/` 下，使用 Runner 测试环境运行 `python -m pytest tests/test_external_schedule.py tests/test_input_attachment_refs.py::test_host_image_upload`。
+Runner 工作流对受影响 PR 使用仓库内 SDK 实际执行这些契约，并在 PR 之外检查已发布 SDK。
+图片测试区分旧 Host 的内联负载及新 Host 按引用读取原始附件。
 
-## Quality Gate Layers
+对于已安装插件检查，遵循[外部 Runner 协议](../.github/workflows/external-runner-protocol.yml)预取 wheelhouse。
+将 `LANGBOT_PLUGIN_WHEELHOUSE` 设为其绝对路径，并设置 `LANGBOT_EXTERNAL_RUNNER_PROTOCOL_E2E=1`。
+在仓库根目录运行上述定时目标。它启动 Core、Runtime 和回环协议模拟器。
+每日运行完整协议文件一次，要求全部六个定时对话并记录覆盖率。
+针对性重放使用手动仅定时输入。缺失、跳过或失败的定时用例使选定任务失败。
 
-LangBot uses a layered quality gate system for developers and CI:
+<a id="quality-gate-layers"></a>
+## 质量门槛层级
 
-| Layer | Command | What it runs | When to use |
+LangBot 对开发者及 CI 使用分层质量门槛系统：
+
+| 层级 | 命令 | 执行内容 | 使用时机 |
 |-------|---------|--------------|-------------|
-| **Quick** | `make test-quick` or `bash scripts/test-quick.sh` | Ruff lint + Unit tests + Smoke tests | Before every commit |
-| **Fast Integration** | `make test-integration-fast` or `bash scripts/test-integration-fast.sh` | SQLite/API/Pipeline integration (no external services) | Before PR, weekly |
-| **Backend E2E** | `uv run --python 3.12 pytest tests/e2e -q --tb=short` | Starts a real LangBot process with minimal config | Before release, CI |
-| **Box Integration** | `uv run --python 3.12 pytest tests/integration/box -q --tb=short` | Real Box sandbox/runtime integration | Before Box/runtime changes, CI |
-| **Frontend E2E** | `cd web && pnpm test:e2e` | Playwright smoke tests with mocked backend and Space APIs | Before web changes, CI |
-| **Coverage Gate** | `make test-coverage` or `bash scripts/test-coverage.sh` | All tests with coverage, threshold: 18% | Before merge, CI |
-| **Full Local** | `make test-all-local` | Quick + Integration + Coverage | Before major changes |
+| **快速** | `make test-quick` 或 `bash scripts/test-quick.sh` | Ruff lint + 单元测试 + 冒烟测试 | 每次提交前 |
+| **快速集成** | `make test-integration-fast` 或 `bash scripts/test-integration-fast.sh` | SQLite/API/Pipeline 集成（无外部服务） | PR 前、每周 |
+| **后端 E2E** | `uv run --python 3.12 pytest tests/e2e -q --tb=short` | 以最小配置启动真实 LangBot 进程 | 发布前、CI |
+| **Box 集成** | `uv run --python 3.12 pytest tests/integration/box -q --tb=short` | 真实 Box 沙箱/Runtime 集成 | Box/runtime 变更前、CI |
+| **前端 E2E** | `cd web && pnpm test:e2e` | 模拟后端和 Space API 的 Playwright 冒烟测试 | Web 变更前、CI |
+| **覆盖率门槛** | `make test-coverage` 或 `bash scripts/test-coverage.sh` | 所有测试并采集覆盖率，阈值：18% | 合并前、CI |
+| **本地全量** | `make test-all-local` | 快速 + 集成 + 覆盖率 | 重大变更前 |
 
-**Note**: PostgreSQL migration tests and slow tests are NOT in local default
-gates. They run in separate CI workflows. Frontend Playwright tests live under
-`web/tests/e2e` and are documented in `web/README.md`.
+**注意**：PostgreSQL 迁移测试及慢测试**不**包含在本地默认门槛中。
+它们在独立 CI 工作流运行。前端 Playwright 测试位于 `web/tests/e2e`，记录在 `web/README.md` 中。
 
-### Developer Workflow
+### 开发者工作流
 
 ```bash
 # Daily: Quick self-test
@@ -102,45 +104,43 @@ uv run --python 3.12 pytest tests/integration/box -q --tb=short
 cd web && pnpm test:e2e
 ```
 
-### Coverage Baseline
+### 覆盖率基线
 
-Current coverage threshold: **18%**
-Actual coverage: **30%**
+当前覆盖率阈值：**18%**
+实际覆盖率：**30%**
 
-This is a conservative baseline to prevent coverage regression. It does NOT represent the final quality target. Key modules have higher coverage:
-- `pipeline.preproc.preproc`: 53%
-- `pipeline.process.process`: 96%
-- `pipeline.respback.respback`: 88%
-- `telemetry.telemetry`: 87%
-- `provider.session.sessionmgr`: 100%
-- `provider.tools.toolmgr`: 83%
-- `storage.providers.s3storage`: 80%
+这是防止覆盖率退化的保守基线，**不**代表最终质量目标。关键模块具有更高覆盖率：
+- `pipeline.preproc.preproc`：53%
+- `pipeline.process.process`：96%
+- `pipeline.respback.respback`：88%
+- `telemetry.telemetry`：87%
+- `provider.session.sessionmgr`：100%
+- `provider.tools.toolmgr`：83%
+- `storage.providers.s3storage`：80%
 
-### Source quality reports
+### 源码质量报告
 
-The primary full unit + smoke run records line and branch coverage and
-enforces the 18% **line** threshold on Python 3.14 for scheduled runs and
-3.12 for PRs and manual runs. Coverage Gate only checks the prerequisite
-job results; it does not rerun tests. The `source-quality-reports` artifact contains
-coverage JSON/XML and Ruff C901 complexity JSON/Markdown, including changes
-against the PR base. Complexity is reported without a pass/fail threshold.
+主要全量单元 + 冒烟运行记录行及分支覆盖率，并强制实施 18% **行覆盖率**阈值；
+定时运行使用 Python 3.14，PR 及手动运行使用 3.12。
+Coverage Gate 仅检查前置任务结果，不重跑测试。`source-quality-reports` 制品包含
+覆盖率 JSON/XML 及 Ruff C901 复杂度 JSON/Markdown，包括相对于 PR 基础版本的变更。
+复杂度仅报告，不设置通过/失败阈值。
 
-To generate the same reports locally:
+本地生成相同报告：
 
 ```bash
 uv run pytest tests/unit_tests/ tests/smoke/ --cov=langbot --cov-branch --cov-report=json
 uv run python scripts/test-complexity.py --coverage-json coverage.json --base-ref origin/master
 ```
 
-The complexity scope includes all `src/langbot/**/*.py`, including vendored
-libraries. Nested function ranges overlap; missing coverage is reported as
-unknown. Measurements must use coverage from the same checkout.
+复杂度范围包括所有 `src/langbot/**/*.py`，含归档内第三方库。
+嵌套函数范围重叠；缺失覆盖率报告为未知。测量必须使用同一 checkout 的覆盖率。
 
-## Important Note
+## 重要说明
 
-Due to circular import dependencies in the pipeline module structure, the test files use **lazy imports** via `importlib.import_module()` instead of direct imports. This ensures tests can run without triggering circular import errors.
+由于流水线模块结构存在循环导入依赖，测试文件使用 `importlib.import_module()` **延迟导入**而非直接导入，确保测试运行时不触发循环导入错误。
 
-## Structure
+## 结构
 
 ```
 tests/
@@ -193,9 +193,9 @@ tests/
 └── README.md                     # This file
 ```
 
-## Test Factories
+## 测试工厂
 
-The `tests/factories/` package provides reusable test factories:
+`tests/factories/` 包提供可复用测试工厂：
 
 ```python
 from tests.factories import (
@@ -222,92 +222,91 @@ await platform.reply_message(query.message_event, reply_chain)
 outbound = platform.get_outbound_messages()
 ```
 
-See `tests/factories/__init__.py` for all available factories.
+全部可用工厂见 `tests/factories/__init__.py`。
 
-## Test Architecture
+## 测试架构
 
-### Fixtures (`conftest.py`)
+### Fixture（`conftest.py`）
 
-The test suite uses a centralized fixture system that provides:
+测试套件使用集中 fixture 系统，提供：
 
-- **MockApplication**: Comprehensive mock of the Application object with all dependencies
-- **Mock objects**: Pre-configured mocks for Session, Conversation, Model, Adapter
-- **Sample data**: Ready-to-use Query objects, message chains, and configurations
-- **Helper functions**: Utilities for creating results and common assertions
+- **MockApplication**：包含所有依赖的 Application 对象综合 mock
+- **Mock 对象**：预配置的 Session、Conversation、Model、Adapter mock
+- **样本数据**：可直接使用的 Query 对象、消息链及配置
+- **辅助函数**：创建结果及通用断言的工具
 
-### Design Principles
+### 设计原则
 
-1. **Isolation**: Each test is independent and doesn't rely on external systems
-2. **Mocking**: All external dependencies are mocked to ensure fast, reliable tests
-3. **Coverage**: Tests cover happy paths, edge cases, and error conditions
-4. **Extensibility**: Easy to add new tests by reusing existing fixtures
+1. **隔离**：各测试独立，不依赖外部系统
+2. **模拟**：模拟全部外部依赖以保证测试快速可靠
+3. **覆盖**：覆盖正常路径、边界用例及错误条件
+4. **可扩展性**：复用现有 fixture，便于新增测试
 
-See [provisioned dependency contracts](../dev-docs/DEPENDENCY_CONTRACT_TESTS.md) for
-the real compiled CLI, pinned official plugin identity helpers, and embedded
-SeekDB CI jobs, including local prerequisites and verification boundaries.
+关于真实编译 CLI、锁定的官方插件身份辅助函数及嵌入 SeekDB 的 CI 任务，包括本地前置条件及验证边界，见[已配置的依赖契约](../dev-docs/DEPENDENCY_CONTRACT_TESTS.md)。
 
-## Running Tests
+## 运行测试
 
-### Quick self-test for developers
+### 开发者快速自测
 
-For local branch validation without real provider keys:
+用于没有真实服务商密钥时的本地分支验证：
 
 ```bash
 make test-quick
 ```
 
-or
+或
 
 ```bash
 bash scripts/test-quick.sh
 ```
 
-This runs:
-1. Ruff lint check
-2. Unit tests
-3. Smoke tests
+这会运行：
+1. Ruff lint 检查
+2. 单元测试
+3. 冒烟测试
 
-Suitable for quick validation before committing.
+适用于提交前快速验证。
 
-### Using the test runner script (recommended for full coverage)
+### 使用测试运行脚本（推荐用于全量覆盖）
+
 ```bash
 bash run_tests.sh
 ```
 
-This script automatically:
-- Activates the virtual environment
-- Installs test dependencies if needed
-- Runs tests with coverage
-- Generates HTML coverage report
+此脚本自动：
+- 激活虚拟环境
+- 必要时安装测试依赖
+- 运行测试并采集覆盖率
+- 生成 HTML 覆盖率报告
 
-### Manual test execution
+### 手动执行测试
 
-#### Run all unit tests
+#### 运行全部单元测试
 ```bash
 uv run pytest tests/unit_tests/ --cov=langbot --cov-report=xml --cov-report=term
 ```
 
-#### Run specific test module
+#### 运行特定测试模块
 ```bash
 uv run pytest tests/unit_tests/pipeline/ -v
 ```
 
-#### Run specific test file
+#### 运行特定测试文件
 ```bash
 uv run pytest tests/unit_tests/pipeline/test_bansess.py -v
 ```
 
-#### Run with coverage
+#### 运行并采集覆盖率
 ```bash
 uv run pytest tests/unit_tests/pipeline/ --cov=langbot --cov-report=html
 ```
 
-#### Run specific test
+#### 运行特定测试
 ```bash
 uv run pytest tests/unit_tests/pipeline/test_bansess.py::test_bansess_whitelist_allow -v
 ```
 
-### Using markers
+### 使用标记
 
 ```bash
 # Run only unit tests
@@ -323,9 +322,9 @@ uv run pytest tests/integration/ -m "not slow" -q
 uv run pytest tests/unit_tests/ -m "not slow"
 ```
 
-### Running integration tests
+### 运行集成测试
 
-Integration tests validate real system behavior with actual database/network resources.
+集成测试使用实际数据库/网络资源验证真实系统行为。
 
 ```bash
 # Run all integration tests (excluding slow ones)
@@ -344,22 +343,22 @@ uv run pytest tests/integration/pipeline/test_full_flow.py -q
 uv run pytest tests/integration/ -v
 ```
 
-Note: Integration tests use:
-- Temporary databases (tmp_path) for persistence tests
-- Fake app/services for API tests (no real provider/platform)
-- Fake runner/provider for pipeline tests (no real LLM API)
-- Do not require external services
+注意：集成测试使用：
+- 持久化测试使用临时数据库（tmp_path）
+- API 测试使用模拟 app/服务（无真实服务商/平台）
+- 流水线测试使用模拟 Runner/服务商（无真实 LLM API）
+- 不需要外部服务
 
-### Running migration tests locally
+### 本地运行迁移测试
 
-SQLite migration tests can be run locally without any external dependencies:
+SQLite 迁移测试无需任何外部依赖即可在本地运行：
 
 ```bash
 # SQLite migration tests (uses tmp_path, no external DB needed)
 uv run pytest tests/integration/persistence/test_migrations.py -q --tb=short
 ```
 
-PostgreSQL migration tests require an external PostgreSQL database:
+PostgreSQL 迁移测试需要外部 PostgreSQL 数据库：
 
 ```bash
 # PostgreSQL migration tests (requires PostgreSQL service)
@@ -372,23 +371,21 @@ uv run pytest tests/integration/persistence/test_migrations_postgres.py -q --tb=
 # Output: SKIPPED (TEST_POSTGRES_URL not set)
 ```
 
-Note: PostgreSQL tests are **not** included in fast integration gate because they:
-- Require external PostgreSQL service
-- Are marked with `@pytest.mark.slow`
-- Need `TEST_POSTGRES_URL` environment variable
+注意：PostgreSQL 测试**不**包含在快速集成门槛中，因为它们：
+- 需要外部 PostgreSQL 服务
+- 标记为 `@pytest.mark.slow`
+- 需要 `TEST_POSTGRES_URL` 环境变量
 
-A separate **PostgreSQL Contract Tests** job provisions a disposable database for
-pipeline admission, RAG recovery, migration convergence, and timestamp/lease contracts.
-See [the PostgreSQL contract guide](../dev-docs/POSTGRES_CONTRACT_TESTS.md) for scope,
-local commands, and remaining optional prerequisites.
+独立 **PostgreSQL Contract Tests** 任务配置一次性数据库，用于流水线准入、RAG 恢复、迁移收敛及时间戳/租约契约。
+范围、本地命令及剩余可选前置条件见 [PostgreSQL 契约指南](../dev-docs/POSTGRES_CONTRACT_TESTS.md)。
 
-CI workflow `.github/workflows/test-migrations.yml` runs:
-- SQLite tests in `test-migrations-sqlite` job (fast, no external services)
-- PostgreSQL tests in `test-migrations-postgres` job (uses PostgreSQL service container)
+CI 工作流 `.github/workflows/test-migrations.yml` 运行：
+- `test-migrations-sqlite` 任务中的 SQLite 测试（快速，无外部服务）
+- `test-migrations-postgres` 任务中的 PostgreSQL 测试（使用 PostgreSQL 服务容器）
 
-### Running pipeline integration tests locally
+### 本地运行流水线集成测试
 
-Pipeline full-flow integration tests validate real stage interactions:
+流水线全流程集成测试验证真实阶段交互：
 
 ```bash
 # Run pipeline integration tests (uses fake runner, no real LLM API)
@@ -402,80 +399,78 @@ uv run pytest tests/integration/pipeline \
     --cov-report=term -q
 ```
 
-These tests:
-- Use `FakeRunner` class to simulate LLM responses without real API calls
-- Import real `PreProcessor`, `MessageProcessor`, `SendResponseBackStage` stages
-- Validate stage chain: PreProcessor → Processor → SendResponseBackStage
-- Test prevent_default, exception handling, and full message flow
-- Do not require real LLM provider keys
+这些测试：
+- 使用 `FakeRunner` 类模拟 LLM 响应，无真实 API 调用
+- 导入真实 `PreProcessor`、`MessageProcessor`、`SendResponseBackStage` 阶段
+- 验证阶段链：PreProcessor → Processor → SendResponseBackStage
+- 测试 prevent_default、异常处理及完整消息流
+- 不需要真实 LLM 服务商密钥
 
-### Running backend E2E startup tests
+### 运行后端 E2E 启动测试
 
-Backend E2E tests start a real LangBot process with a generated minimal
-`data/config.yaml`, SQLite database, local storage, and embedded Chroma path.
-They do not require provider keys or external services.
+后端 E2E 测试启动真实 LangBot 进程，使用生成的最小
+`data/config.yaml`、SQLite 数据库、本地存储及嵌入式 Chroma 路径。
+不需要服务商密钥或外部服务。
 
 ```bash
 uv run --python 3.12 pytest tests/e2e -q --tb=short
 ```
 
-These tests verify startup orchestration, migrations, API route registration,
-and the minimal no-LLM startup path. The E2E process manager disables ambient
-proxy variables for subprocess startup and uses direct localhost HTTP clients,
-so local proxy settings should not affect the health checks.
+这些测试验证启动编排、迁移、API 路由注册及最小无 LLM 启动路径。
+E2E 进程管理器关闭子进程启动时的环境代理变量，并使用直连 localhost HTTP 客户端，
+因此本地代理设置不应影响健康检查。
 
-### Running Box integration tests
+### 运行 Box 集成测试
 
-Box integration tests exercise the real sandbox runtime path, including command
-execution, session persistence, managed process WebSocket attachment, and
-cleanup behavior.
+Box 集成测试实际执行真实沙箱运行时路径，包括命令执行、会话持久化、
+托管进程 WebSocket 附加及清理行为。
 
 ```bash
 uv run --python 3.12 pytest tests/integration/box -q --tb=short
 ```
 
-These tests require a working Docker or Podman runtime. In CI, the dedicated
-Box integration job checks Docker availability before running the tests.
+这些测试要求可用的 Docker 或 Podman Runtime。
+在 CI 中，专门 Box 集成任务在运行测试前检查 Docker 可用性。
 
-### Running frontend E2E tests
+### 运行前端 E2E 测试
 
-Frontend E2E tests live in `web/tests/e2e` and use Playwright. They start Vite
-and mock the LangBot backend and Space APIs, so no backend process is required.
+前端 E2E 测试位于 `web/tests/e2e`，使用 Playwright。
+它们启动 Vite，模拟 LangBot 后端与 Space API，因此无需后端进程。
 
 ```bash
 cd web
 pnpm test:e2e
 ```
 
-### Known Issues
+### 已知问题
 
-Some tests may encounter circular import errors. This is a known issue with the current module structure. The test infrastructure is designed to work around this using lazy imports, but if you encounter issues:
+部分测试可能遇到循环导入错误。这是当前模块结构的已知问题。
+测试基础设施旨在通过延迟导入规避它；若遇到问题：
 
-1. Make sure you're running from the project root directory
-2. Ensure dependencies are installed: `uv sync --dev`
-3. Try running a simple test first to verify the test infrastructure works
+1. 确保从项目根目录运行
+2. 确保已安装依赖：`uv sync --dev`
+3. 先尝试运行简单测试，验证测试基础设施正常工作
 
-## CI/CD Integration
+## CI/CD 集成
 
-Tests are automatically run on:
-- Pull request opened
-- Pull request marked ready for review
-- Push to PR branch
-- Push to master/develop branches
+在以下情况自动运行测试：
+- 打开 Pull Request
+- Pull Request 标记为可审查
+- 推送至 PR 分支
+- 推送至 master/develop 分支
 
-Core requires Python 3.11.5 or later within Python 3. Daily runs test 3.11
-and 3.14. The standalone SDK tests 3.10 and 3.14. Shanghai Sundays, manual
-full runs and compatibility PRs include the intermediate versions as well.
-See the [acceptance matrix](../dev-docs/CROSS_COMPONENT_TESTING.md).
-Startup E2E and Box integration tests run as separate Python 3.12 jobs because
-they exercise process/container behavior instead of pure Python compatibility.
-Frontend Playwright smoke tests run in `.github/workflows/frontend-tests.yml`.
+Core 要求 Python 3 中的 3.11.5 或更高版本。
+每日运行测试 3.11 和 3.14，独立 SDK 测试 3.10 和 3.14。
+上海时区周日、手动全量运行及兼容性 PR 也包含中间版本。
+见[验收矩阵](../dev-docs/CROSS_COMPONENT_TESTING.md)。
+启动 E2E 及 Box 集成测试在单独 Python 3.12 任务中运行，因为它们实际执行进程/容器行为，而非纯 Python 兼容性。
+前端 Playwright 冒烟测试在 `.github/workflows/frontend-tests.yml` 中运行。
 
-## Adding New Tests
+## 新增测试
 
-### 1. For a new pipeline stage
+### 1. 对于新的流水线阶段
 
-Create a new test file `test_<stage_name>.py`:
+创建新测试文件 `test_<stage_name>.py`：
 
 ```python
 """
@@ -498,9 +493,9 @@ async def test_stage_basic_flow(mock_app, sample_query):
     assert result.result_type == pipeline_entities.ResultType.CONTINUE
 ```
 
-### 2. For additional fixtures
+### 2. 对于额外 fixture
 
-Add new fixtures to the appropriate `conftest.py`:
+向相应的 `conftest.py` 添加新 fixture：
 
 ```python
 @pytest.fixture
@@ -509,9 +504,9 @@ def my_custom_fixture():
     return create_test_data()
 ```
 
-### 3. For test data
+### 3. 对于测试数据
 
-Use the helper functions in `conftest.py`:
+使用 `conftest.py` 中的辅助函数：
 
 ```python
 from tests.unit_tests.pipeline.conftest import create_stage_result, assert_result_continue
@@ -524,34 +519,38 @@ result = create_stage_result(
 assert_result_continue(result)
 ```
 
-## Best Practices
+## 最佳实践
 
-1. **Test naming**: Use descriptive names that explain what's being tested
-2. **Arrange-Act-Assert**: Structure tests clearly with setup, execution, and verification
-3. **One assertion per test**: Focus each test on a single behavior
-4. **Mock appropriately**: Mock external dependencies, not the code under test
-5. **Use fixtures**: Reuse common test data through fixtures
-6. **Document tests**: Add docstrings explaining what each test validates
+1. **测试命名**：使用描述性名称，解释正在测试的内容
+2. **Arrange-Act-Assert**：清晰按准备、执行和验证组织测试
+3. **每项测试一个断言**：各项测试专注单一行为
+4. **适当模拟**：模拟外部依赖，而非被测试代码本身
+5. **使用 fixture**：通过 fixture 复用通用测试数据
+6. **记录测试**：添加 docstring，说明各测试验证的内容
 
-## Troubleshooting
+## 故障排查
 
-### Import errors
-Make sure you've installed the package in development mode:
+### 导入错误
+确保已使用开发模式安装软件包：
 ```bash
 uv sync --dev
 ```
 
-### Async test failures
-Ensure you're using `@pytest.mark.asyncio` decorator for async tests.
+### 异步测试失败
+确保异步测试使用 `@pytest.mark.asyncio` 装饰器。
 
-### Mock not working
-Check that you're mocking at the right level and using `AsyncMock` for async functions.
+### Mock 不生效
+检查模拟层级是否正确，异步函数是否使用 `AsyncMock`。
 
-## Manual Box benchmarks
+## 手动 Box 基准测试
 
-### Compare assistant Box residency
+### 比较助手 Box 驻留情况
 
-Run the manual HTTP/Docker benchmark on a fixed Linux host. It needs Docker access, a local `python:3.12-alpine` image, and two checkouts with their matching in-tree SDKs installed. Set `baseline` and `candidate` to their absolute paths, and `evidence` to a new output directory. Each policy starts five isolated loopback Cores with SQLite databases, real assistants and Docker containers, and deterministic OpenAI-compatible model replies.
+在固定 Linux 主机上运行手动 HTTP/Docker 基准。
+需要 Docker 访问权限、本地 `python:3.12-alpine` 镜像，以及各自安装了匹配仓库内 SDK 的两个 checkout。
+将 `baseline` 和 `candidate` 设为其绝对路径，将 `evidence` 设为新的输出目录。
+每种策略启动五个隔离的回环 Core，带 SQLite 数据库、真实助手及 Docker 容器，
+并使用确定性的 OpenAI 兼容模型回复。
 
 ```bash
 harness="$candidate/tests/e2e/benchmark_assistant_box_lifecycle.py"
@@ -572,13 +571,25 @@ for pid in "${pids[@]}"; do wait "$pid" || result=1; done
 exit "$result"
 ```
 
-Compare each policy's `summary.json`. Short bursts include the first cold turn and seven more turns 250 ms apart. After the last response, each replica waits 635 wall-clock seconds so that the baseline's 600-second TTL and reaper cadence can elapse. The next turn reads back the same file. A final pair of overlapping conversations verifies that the first finisher leaves the shared Box available to its peer.
+比较每种策略的 `summary.json`。
+短时突发包括首次冷启动轮次及接下来相隔 250 毫秒的七个轮次。
+最后一次响应后，每个副本等待 635 秒挂钟时间，以便基线的 600 秒 TTL 及回收器节奏到期。
+下一轮回读同一文件。
+最后一对重叠对话验证先结束者是否为对方保留共享 Box。
 
-Latency covers the HTTP turn request through the correct final response. Docker start/die timestamps determine container-seconds clipped to each phase. The long-wait phase includes the time between the last short response and the resumed response. Its denominator is five resumed turns; its nearest-rank P95 is the maximum. Normalized seconds per 1,000 turns describe this request pattern and do not measure provider billing. Per-replica measurements and Docker events are saved alongside the summary.
+延迟涵盖从 HTTP 轮次请求到正确最终响应。
+Docker start/die 时间戳决定按阶段边界裁切的容器秒数。
+长等待阶段包含最后一次短响应至恢复响应之间的时间。
+其分母为五个恢复轮次；nearest-rank P95 为最大值。
+每 1,000 轮的归一化秒数描述此请求模式，不衡量服务商计费。
+每副本测量及 Docker 事件与摘要一同保存。
 
-### Check the E2B provider's pause and resume behavior
+### 检查 E2B 服务商暂停及恢复行为
 
-Set `E2B_API_KEY`, `E2B_API_URL`, `E2B_SANDBOX_URL` and, if needed, `E2B_TEMPLATE` for a test account. The following check uses one tagged sandbox, two concurrent assistant turns and the authenticated Box RPC. It checks the provider's running and paused states, reads back the same 128 bytes from the same sandbox after resume, and checks cleanup. The Box integration CI also exercises the E2B Python SDK against a local HTTP test server.
+为测试账号设置 `E2B_API_KEY`、`E2B_API_URL`、`E2B_SANDBOX_URL`，必要时设置 `E2B_TEMPLATE`。
+下方检查使用一个带标签的沙箱、两个并发助手轮次及经过认证的 Box RPC。
+检查服务商运行和暂停状态，在恢复后从同一沙箱回读相同的 128 字节，并检查清理。
+Box 集成 CI 还针对本地 HTTP 测试服务器实际执行 E2B Python SDK。
 
 ```bash
 LANGBOT_FILE_TRANSFER_BACKEND=e2b uv run --frozen pytest -qs \

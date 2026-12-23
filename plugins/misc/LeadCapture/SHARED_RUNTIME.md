@@ -1,5 +1,5 @@
-# Shared runtime
+# 共享运行时
 
-LeadCapture declares `shared-runtime-v1` and `stateless-v1`. The EventListener keeps no invocation data; it reads configuration and the installation binding only inside event invocations.
+LeadCapture 声明 `shared-runtime-v1` 和 `stateless-v1`。EventListener 不保留调用数据；它只在事件调用期间读取配置和安装绑定。
 
-State rows are keyed by `instance_uuid:workspace_uuid:installation_uuid`, bot UUID and user ID, one row per customer (`asked` or `captured`, plus email delivery status). A shared worker without a binding refuses storage access; dedicated placement uses a dedicated scope. One process-local lock per installation serializes judging, contact capture and email delivery so a customer is asked at most once. Revocation removes only the affected lock. No background tasks are created: judging runs inside `NormalMessageResponded`, capture and email inside `PersonMessageReceived`, and failed emails are retried only on later events of the same customer.
+状态记录以 `instance_uuid:workspace_uuid:installation_uuid`、机器人 UUID 和用户 ID 为键，每位客户对应一条记录（`asked` 或 `captured`，以及邮件投递状态）。没有绑定的共享工作进程拒绝访问存储；独占部署采用独占作用域。每个安装实例持有一个进程内锁，对判断、联系信息采集和邮件发送进行串行化处理，确保每位客户最多被询问一次。撤销授权时仅删除受影响的锁。不创建后台任务：判断在 `NormalMessageResponded` 内执行，采集和邮件发送在 `PersonMessageReceived` 内执行；失败的邮件仅在同一客户后续事件到来时重试。

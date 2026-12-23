@@ -1,32 +1,28 @@
-# HTTP Bot Adapter — Reference Clients
+# HTTP Bot 适配器 — 参考客户端
 
-> English | [中文](./README.zh.md)
+> 中文 | [中文版](./README.zh.md)
 
-Minimal, dependency-light clients for the LangBot **HTTP Bot** platform adapter.
-They show the whole loop: signing a request, pushing a message, and receiving
-multi-part replies on a callback endpoint.
+面向 LangBot **HTTP Bot** 平台适配器的最小化、轻依赖客户端。
+它们展示完整流程：请求签名、推送消息，以及在回调端点接收多段回复。
 
-Full guide: [docs.langbot.app — HTTP Bot](https://langbot.app/docs/en/usage/platforms/http-bot).
-Machine-readable contract: [`dev-docs/http-bot-openapi.json`](../../dev-docs/http-bot-openapi.json).
+完整指南：[docs.langbot.app — HTTP Bot](https://langbot.app/docs/en/usage/platforms/http-bot)。
+机器可读契约：[`dev-docs/http-bot-openapi.json`](../../dev-docs/http-bot-openapi.json)。
 
-## Files
+## 文件
 
-| File | What it is |
+| 文件 | 说明 |
 |---|---|
-| `playground.py` | **Interactive browser debug console** — a single-file web app you open in a browser to chat with a running `http_bot` bot and watch signing / 202 / callbacks live. Zero extra deps. |
-| `client.py` | Python client + Flask callback receiver (`pip install flask requests`). |
-| `client.ts` | TypeScript/Node 18+ client + callback receiver, **zero deps** (`npx tsx client.ts`). |
+| `playground.py` | **交互式浏览器调试台**：在浏览器中打开的单文件 Web 应用，与正在运行的 `http_bot` 机器人聊天，并实时观察签名 / 202 响应 / 回调。无额外依赖。 |
+| `client.py` | Python 客户端及 Flask 回调接收器（`pip install flask requests`）。 |
+| `client.ts` | TypeScript/Node 18+ 客户端及回调接收器，**零依赖**（`npx tsx client.ts`）。 |
 
-All three implement the identical HMAC-SHA256 scheme
-(`sha256=hex(HMAC(secret, "{timestamp}." + body))`) — verified byte-for-byte
-against the adapter.
+三者均实现相同 HMAC-SHA256 方案（`sha256=hex(HMAC(secret, "{timestamp}." + body))`），
+已经与适配器逐字节验证一致。
 
-## Interactive playground (recommended first run)
+## 交互调试台（推荐先运行）
 
-A self-contained web console: type a message in your browser, it is signed and
-POSTed to a **running** `http_bot` bot, and the bot's replies stream back into
-the page — with a debug panel showing the signature, the `202` ack, and each
-callback's `sequence` / signature-verification.
+自包含 Web 调试台：在浏览器中输入消息，为消息签名后 POST 到**正在运行的** `http_bot` 机器人，
+机器人的回复流式返回页面；调试面板展示签名、`202` 确认及各回调的 `sequence` / 签名验证结果。
 
 ```bash
 # From the LangBot repo root, with the backend already running:
@@ -34,15 +30,13 @@ PUBLIC_IP=<your-host-ip> ./.venv/bin/python examples/http-bot/playground.py
 # then open  http://<your-host-ip>:8920/
 ```
 
-On startup it reads the LangBot API key + the `http_bot` bot from
-`data/langbot.db`, and configures that bot (inbound/outbound secret +
-`callback_url`) to point back at itself via the LangBot API — the bot reloads
-live, no restart needed. Requirements: an enabled `http_bot` bot bound to a
-working pipeline, and port `8920` reachable from your browser.
+启动时，从 `data/langbot.db` 读取 LangBot API 密钥及 `http_bot` 机器人，
+通过 LangBot API 配置该机器人（入站/出站密钥及 `callback_url`）指向调试台本身；
+机器人热加载，无须重启。前提：已启用 `http_bot` 机器人且绑定有效流水线，浏览器可访问端口 `8920`。
 
-Env knobs: `PUBLIC_IP` (default `127.0.0.1`), `PLAYGROUND_PORT` (default `8920`).
+环境变量设置：`PUBLIC_IP`（默认 `127.0.0.1`）、`PLAYGROUND_PORT`（默认 `8920`）。
 
-## Headless clients
+## 无界面客户端
 
 ```bash
 # Python — Terminal 1: callback receiver (your callback_url target)
@@ -67,9 +61,8 @@ npx tsx client.ts serve 8900 SHARED_SECRET
 npx tsx client.ts push  https://your-langbot/bots/<BOT_UUID> SHARED_SECRET ticket-1 "hello"
 ```
 
-When the bot replies, the receiver prints each part with its `sequence` and an
-`[FINAL]` marker on the last one — that's the 1→M multi-reply model in action.
+机器人回复时，接收器按段打印回复及对应 `sequence`，最后一段带有 `[FINAL]` 标记，
+即 1→M 多段回复模式的实际效果。
 
-> The bot's `callback_url` must be reachable from LangBot. For local testing,
-> expose your receiver with a tunnel (cloudflared / ngrok) and set that URL in
-> the bot config.
+> LangBot 必须能访问机器人的 `callback_url`。本地测试时可通过隧道（cloudflared / ngrok）
+> 暴露接收器，并在机器人配置中设置该 URL。

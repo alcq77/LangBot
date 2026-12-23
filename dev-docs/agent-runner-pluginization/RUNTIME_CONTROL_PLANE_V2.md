@@ -1,4 +1,4 @@
-# Agent Platform / Runtime Control Plane Decision Note
+# 智能体平台 / Runtime 控制平面决策说明
 
 本文档记录 Runner 插件化之后，LangBot 如何继续演进成 Agent Platform 基础设施层。这里讨论的是 Host capability layer，不是 `Runner Protocol v2`，也不是把某个具体 Agent Platform 产品写进 LangBot core。
 
@@ -247,7 +247,7 @@ run.finalize
 
 第一阶段可以只暴露给插件 runtime action，不一定先做公开 HTTP API。
 
-### 4.4 Result Persistence In Orchestrator
+### 4.4 编排器内的结果持久化
 
 当前 `AgentRunOrchestrator.run()` 已经处理：
 
@@ -286,9 +286,9 @@ SDK 侧 `RunnerResult` 已提供可选 `usage` 字段，用于把不同 runner /
 - binding identity
 - caller plugin identity
 - resource policy
-- allowed tools/models/files/knowledge bases/storage scopes
+- 允许的工具/模型/文件/知识库/存储范围
 - state scopes
-- conversation/thread/workspace scope
+- 对话/线程/工作区范围
 
 后续 append result、state API、history API 和 sandbox/workspace 文件访问都以这个 snapshot 校验，不重新扩大权限。
 
@@ -413,7 +413,7 @@ RunnerContext -> Runner.run(ctx) -> RunnerResult stream
 
 ## 9. 分阶段实施建议
 
-### Phase 1: Run Ledger（Foundation Implemented）
+### 阶段 1：运行账本（已实现基础能力）
 
 目标：Host 成为执行状态和结果事实源。
 
@@ -436,7 +436,7 @@ SDK: 4-8 个文件
 Tests: 8-15 个文件
 ```
 
-### Phase 2: Platform Plugin Queue On Host Run Primitives（Control Primitives Partially Implemented; Product Queue Pending）
+### 阶段 2：基于 Host 运行原语的平台插件队列（控制原语部分实现；产品队列待完成）
 
 目标：Platform 插件管理业务 queue，Host 提供 run/result/cancel 原语。
 
@@ -460,7 +460,7 @@ SDK: 8-14 个文件
 Tests: 15-25 个文件
 ```
 
-### Phase 3: Optional Host Execution Queue / Claim Lease（Claim Lease Primitive Implemented; Full Queue Pending）
+### 阶段 3：可选 Host 执行队列 / 认领租约（认领租约原语已实现；完整队列待完成）
 
 目标：当多个插件重复实现 claim/cancel/retry/recovery 时，再下沉执行队列到 Host。
 
@@ -483,19 +483,19 @@ SDK: 12-20 个文件
 Tests: 25-40 个文件
 ```
 
-### Phase 4: Optional Runtime Registry（Minimal Registry Implemented; Full Daemon Control Pending）
+### 阶段 4：可选 Runtime 注册表（最小注册表已实现；完整守护进程控制待完成）
 
 目标：当 Host 需要统一管理多个 daemon / worker 时，再引入 runtime registry。
 
 范围：
 
-- runtime register / heartbeat / deregister。
-- capability report：provider、version、login status、workspace access、slot。
+- 运行时注册/心跳/注销。
+- 能力报告：供应商、版本、登录状态、工作区访问、槽位。
 - runtime online/offline。
 - runtime scoped auth。
 - runtime audit。
 - runtime gone recovery。
-- task wakeup / long polling / websocket。
+- 任务唤醒/长轮询/WebSocket。
 - 多 Host 实例下的 relay / distributed lock。
 
 复杂度：很高。

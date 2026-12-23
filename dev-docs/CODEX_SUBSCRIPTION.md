@@ -1,60 +1,62 @@
-# ChatGPT / Codex subscription
+# ChatGPT / Codex 订阅
 
-LangBot's **OpenAI Codex** model provider uses **Sign in with ChatGPT** and the account's Codex entitlement. It is separate from the existing OpenAI API-key provider: subscribing to ChatGPT does not supply an OpenAI Platform API key, and API-key billing is unchanged.
+LangBot 的 **OpenAI Codex** 模型服务商使用 **Sign in with ChatGPT（使用 ChatGPT 登录）**及账户的 Codex 使用权益。
+它独立于现有 OpenAI API 密钥服务商：订阅 ChatGPT 不会提供 OpenAI Platform API 密钥，也不会改变 API 密钥计费方式。
 
-## Connect an account
+## 连接账户
 
-1. Open **Models**, choose **Add Provider**, and select **OpenAI Codex**.
-2. Enter a provider name and choose **Save and sign in**. This saves the provider before authorization, so an interrupted login can be retried from its settings.
-3. Open the OpenAI authorization link and enter the one-time code displayed in LangBot. Sign in on OpenAI's site, not in LangBot.
-4. If OpenAI asks you to enable device-code authorization, enable it in your ChatGPT account's security settings, or contact your workspace administrator.
-5. Keep the LangBot dialog open until it confirms the connection, then finish the form.
-6. Use the existing **Scan models** or **Add model** controls, test the model, and select it in a pipeline as usual. Only LLM models are supported by this provider.
+1. 打开**模型**，选择**添加服务商**，选择 **OpenAI Codex**。
+2. 输入服务商名称并选择**保存并登录**。授权前会先保存服务商，因此登录中断时可以从其设置重试。
+3. 打开 OpenAI 授权链接，输入 LangBot 显示的一次性验证码。在 OpenAI 网站登录，而非在 LangBot 中登录。
+4. 若 OpenAI 要求启用设备代码授权，请在 ChatGPT 账户安全设置中启用，或联系 Workspace 管理员。
+5. 保持 LangBot 对话框打开，直到确认连接成功，再完成表单。
+6. 使用现有的**扫描模型**或**添加模型**控件，测试模型并照常在流水线中选择它。该服务商只支持 LLM 模型。
 
-The device-code flow also works when LangBot runs remotely or in Docker: the browser does not need to reach a localhost OAuth callback on the server. Serve the LangBot management panel over HTTPS when accessing it remotely.
+设备代码流程也适用于在远程服务器或 Docker 中运行 LangBot：浏览器不需要访问服务器上的 localhost OAuth 回调。远程访问时，请通过 HTTPS 提供 LangBot 管理面板。
 
-The account's model catalog is authoritative. A model listed elsewhere or entered manually is not a guarantee that this account has access. Scan errors are reported rather than replaced with a fabricated available-model list.
+账户的模型目录为权威来源。其他地方列出的或手动输入的模型不代表此账户有访问权限。扫描错误会如实报告，不会替换为虚构的可用模型列表。
 
-## Reconnect and disconnect
+## 重新连接与断开连接
 
-Open the provider's existing settings to sign in again or disconnect. LangBot refreshes expiring access tokens automatically. A revoked or invalid refresh grant requires another sign-in; transient network failures are not proof that the grant was revoked.
+打开服务商的现有设置，即可重新登录或断开连接。LangBot 自动刷新即将过期的访问令牌。刷新授权被撤销或失效时需要再次登录；临时网络故障不代表授权已撤销。
 
-**Disconnect** removes this provider's locally stored authorization. It does not log the account out of other applications or revoke the account globally. Canceling a pending sign-in is separate from disconnecting an existing account. Removing a provider also removes its authorization; the normal rule that models must be removed first still applies.
+**断开连接**会移除该服务商在本地存储的授权。不会将账户从其他应用退出，也不会在全局撤销账户授权。取消待处理登录独立于断开已有账户连接。删除服务商也会删除其授权；仍需遵守先移除模型的常规规则。
 
-A saved provider can remain disconnected. Scanning or invoking it then returns a sign-in-required error; LangBot does not silently switch to paid API-key billing.
+已保存服务商可以保持断开状态。此时扫描或调用会返回需要登录的错误；LangBot 不会无声切换至付费 API 密钥计费。
 
-## Usage and deployment boundary
+## 用量及部署边界
 
-Calls consume the connected account's included Codex usage and remain subject to OpenAI's plan limits, model availability, workspace policies, and terms. Token counts recorded by LangBot are request usage, not a measurement of remaining subscription quota or an OpenAI invoice.
+调用消耗所连接账户包含的 Codex 使用额度，仍受 OpenAI 套餐限制、模型可用性、Workspace 策略及条款约束。LangBot 记录的 token 数表示请求用量，并非剩余订阅额度或 OpenAI 账单的测量值。
 
-Use this integration for your own authorized account and trusted workflows. Third-party sign-in support is not permission to pool accounts, resell subscription quota, or redistribute one subscription as a shared API service. For a public or commercial multi-user service, use the appropriate OpenAI API or separately authorized enterprise arrangement. The provider remains a Workspace resource in LangBot: consider who can invoke its models before connecting a personal account.
+将此集成用于自己已授权的账户及可信工作流程。第三方登录支持并不意味着获准汇集账户、转售订阅额度或将单个订阅作为共享 API 服务再分发。对于公开或商业多用户服务，请使用适当的 OpenAI API 或另行获授权的企业协议。
+服务商仍为 LangBot 中的 Workspace 资源：连接个人账户前，请考虑哪些人可以调用其模型。
 
-## Credential handling and API surface
+## 凭据处理及 API 接口
 
-- OAuth credentials are stored server-side separately from provider API keys. Provider and model reads do not supply OAuth access, refresh, or ID tokens.
-- Authorization uses a fixed OpenAI origin. The Codex provider does not accept a custom base URL or manually supplied API keys.
-- Authentication controls require an authenticated LangBot browser user with `provider_secret.manage` in the selected Workspace. Pending attempts are scoped to the Workspace, provider, and initiating user.
-- Browser storage must not contain OAuth tokens. Treat the server database and its backups as sensitive application data.
-- MCP and LangBot API keys do not expose the browser-only OAuth controls. Agents may inspect configured providers and models with the existing tools, but a human connects the subscription in the management panel.
+- OAuth 凭据与服务商 API 密钥分开存储于服务端。读取服务商与模型不返回 OAuth 访问、刷新或 ID 令牌。
+- 授权使用固定 OpenAI 来源。Codex 服务商不接受自定义基础 URL 或手动提供的 API 密钥。
+- 认证控件要求经过身份验证的 LangBot 浏览器用户在选定 Workspace 中拥有 `provider_secret.manage`。待处理授权尝试限定在 Workspace、服务商及发起用户范围。
+- 浏览器存储不得包含 OAuth 令牌。应将服务端数据库及备份视作敏感应用数据。
+- MCP 与 LangBot API 密钥不暴露仅浏览器可用的 OAuth 控件。Agent 可以通过现有工具检查已配置服务商和模型，但由人工在管理面板连接订阅。
 
-The provider-scoped authentication routes are under `/api/v1/provider/providers/{uuid}/codex`:
+服务商范围内的认证路由位于 `/api/v1/provider/providers/{uuid}/codex`：
 
-| Method | Suffix | Purpose |
+| 方法 | 后缀 | 用途 |
 | --- | --- | --- |
-| GET | `/status` | Read local connection state without returning credentials |
-| POST | `/device` | Start device authorization |
-| POST | `/device/poll` | Poll the initiating user's authorization attempt |
-| DELETE | `/device/{authorization_id}` | Cancel only that pending attempt |
-| DELETE | `/auth` | Remove local authorization |
+| GET | `/status` | 读取本地连接状态，不返回凭据 |
+| POST | `/device` | 开始设备授权 |
+| POST | `/device/poll` | 轮询发起用户的授权尝试 |
+| DELETE | `/device/{authorization_id}` | 仅取消该待处理尝试 |
+| DELETE | `/auth` | 删除本地授权 |
 
-Use the returned polling interval and expiration time. An expired attempt must be restarted. These routes are not a general-purpose subscription-to-API gateway.
+使用返回的轮询间隔和过期时间。过期尝试须重新开始。这些路由不是通用订阅转 API 网关。
 
-## References
+## 参考资料
 
-- [OpenAI Codex authentication](https://developers.openai.com/codex/auth): ChatGPT versus API-key access and device-code login.
-- [Hermes Agent providers](https://hermes-agent.nousresearch.com/docs/integrations/providers/): subscription device authentication and refresh recovery.
-- [OpenClaw OpenAI provider](https://docs.openclaw.ai/providers/openai): subscription and API-key route distinctions.
-- [New API](https://github.com/QuantumNous/new-api): reference for Codex protocol compatibility; its gateway/account-pooling product model is not adopted here.
+- [OpenAI Codex 认证](https://developers.openai.com/codex/auth)：ChatGPT 与 API 密钥访问及设备代码登录。
+- [Hermes Agent 服务商](https://hermes-agent.nousresearch.com/docs/integrations/providers/)：订阅设备认证及刷新恢复。
+- [OpenClaw OpenAI 服务商](https://docs.openclaw.ai/providers/openai)：订阅与 API 密钥路由的区别。
+- [New API](https://github.com/QuantumNous/new-api)：Codex 协议兼容性参考；此处不采用其网关/账户池产品模式。
 
 ## 中文快速说明
 

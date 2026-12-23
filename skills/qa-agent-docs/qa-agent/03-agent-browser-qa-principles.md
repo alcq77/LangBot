@@ -1,57 +1,57 @@
-# Agent Browser QA Principles
+# Agent 浏览器质量保证原则
 
-This document fixes the direction of LangBot agent testing so the project does not drift into a backend API smoke-test framework.
+本文明确 LangBot Agent 测试的方向，避免项目演变成后端 API 冒烟测试框架。
 
-## Primary Goal
+## 主要目标
 
-`langbot-skills` should help an agent behave like a QA engineer using the product, not like a backend curl script.
+`langbot-skills` 应帮助 Agent 像使用产品的 QA 工程师一样工作，而非像后端 curl 脚本一样。
 
-The primary path is:
+主要流程如下：
 
 ```text
 developer intent -> lbs test plan -> agent controls browser -> UI result + console + logs -> report/assets
 ```
 
-## Rules
+## 规则
 
-1. Browser/UI interaction is the source of truth for product QA cases.
-2. A backend API or curl response is never enough to mark a UI case passed.
-3. API/curl/log checks are allowed as diagnostics after a UI path is attempted or when debugging environment readiness.
-4. A case passes only when the user-visible UI result is correct.
-5. The agent should inspect browser console/network output when available.
-6. If screenshot or vision capability is available, the agent should check for blank pages, overlap, hidden actions, broken layout, and error toasts.
-7. If no visual model is available, use DOM/accessibility snapshots and console output instead.
-8. New stable UI paths should be added as `cases/*.yaml`.
-9. New recurring failure modes should be added as `troubleshooting/*.yaml`.
-10. Secrets, tokens, API keys, and localStorage token values must never be printed.
+1. 浏览器/界面交互是产品质量保证用例的事实依据。
+2. 后端 API 或 curl 响应始终不足以将界面用例标记为通过。
+3. 仅在尝试界面路径之后，或调试环境就绪情况时，允许将 API/curl/日志检查用于诊断。
+4. 只有用户可见的界面结果正确，用例才算通过。
+5. 可用时，Agent 应检查浏览器控制台和网络输出。
+6. 如果支持截图或视觉能力，应检查空白页面、重叠、隐藏的操作、布局异常和错误提示。
+7. 如果没有视觉模型，则使用 DOM/无障碍快照及控制台输出。
+8. 新增稳定的界面路径应纳入 `cases/*.yaml`。
+9. 新出现的重复故障模式应纳入 `troubleshooting/*.yaml`。
+10. 绝不打印密钥、令牌、API 密钥或 localStorage 令牌值。
 
-## Command Semantics
+## 命令语义
 
-`lbs` manages assets and produces plans. It does not replace the agent's browser-control ability.
+`lbs` 管理资源并生成计划，不取代 Agent 的浏览器控制能力。
 
 ```bash
 bin/lbs test plan pipeline-debug-chat
 ```
 
-This command outputs:
+该命令会输出：
 
-- environment variables to use
-- required skills
-- browser steps
-- UI/console/visual/log checks
-- diagnostic options
-- related troubleshooting patterns
-- report template
+- 应使用的环境变量
+- 所需技能
+- 浏览器操作步骤
+- 界面/控制台/视觉/日志检查
+- 诊断选项
+- 相关故障排查模式
+- 报告模板
 
-The active agent then executes the plan with Computer Use, Playwright MCP, or another available browser-control tool.
+随后由当前 Agent 使用计算机使用能力、Playwright MCP 或其他可用的浏览器控制工具执行计划。
 
-## Diagnostics
+## 诊断
 
-Diagnostics can include:
+诊断可以包括：
 
 - `bin/lbs env doctor`
-- browser console/network inspection
-- backend logs
-- targeted API/curl checks
+- 浏览器控制台/网络检查
+- 后端日志
+- 有针对性的 API/curl 检查
 
-Diagnostics answer "where did it fail?" They do not replace "did the user-visible UI work?"
+诊断用来回答“在哪里失败？”，而不能替代“用户可见的界面是否正常工作？”。

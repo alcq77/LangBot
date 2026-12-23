@@ -1,20 +1,19 @@
-# Development SQLite repeat smoke
+# 开发环境 SQLite 重复冒烟测试
 
-Executed on 2026-11-17 in the new Linux development environment, Python 3.12,
-checkout-local editable SDK. Start: `2026-11-17T06:51:00.739347+00:00`.
+于 2026-11-17 在新的 Linux 开发环境执行，使用 Python 3.12 及当前检出目录的可编辑模式 SDK。
+开始时间：`2026-11-17T06:51:00.739347+00:00`。
 
-**Result: 8 rounds, 24 case executions passed, 0 skipped, 0 failed.**
-The harness exited 0. Requested duration was 60 seconds, with a 1-second interval;
-the final complete round ended after approximately 64.3 seconds. The deadline
-stops new rounds but never truncates an otherwise healthy in-flight round.
+**结果：8 轮、24 次用例执行通过、0 跳过、0 失败。**
+测试框架退出码为 0。请求执行 60 秒，间隔为 1 秒；最后完整一轮约在 64.3 秒时结束。
+达到截止时间后不启动新一轮，但不会截断正常进行中的轮次。
 
-This ran against the **dirty development checkout** based on
-`83b6b0607b426db3a35f8dbe22e556dfe96d0938`. Changes were still being assembled.
-It is not evidence for a final immutable candidate SHA; rerun after committing.
-It is repeated fresh pytest processes with real SQLite, not a long-lived Core,
-PostgreSQL/S3, Runtime, model-understanding or one-hour endurance claim.
+本次针对基于 `83b6b0607b426db3a35f8dbe22e556dfe96d0938`、
+**含未提交修改的开发检出目录**运行。变更尚在整合。
+这并非最终不可变候选 SHA 的证据；提交后需重新运行。
+本次为真实 SQLite 上反复启动全新 pytest 进程的测试，并不证明长时间 Core、PostgreSQL/S3、
+Runtime、模型理解或一小时耐久测试通过。
 
-Command with the current runner path:
+采用当前运行器路径的命令：
 
 ```sh
 .venv/bin/python -m tools.runners.skill_artifact_soak \
@@ -24,23 +23,21 @@ Command with the current runner path:
   'tests/integration/storage/test_skill_artifacts.py::test_skill_artifact_read_lease_cancel_releases_pin[sqlite-database]'
 ```
 
-| Round | Wall seconds including pytest startup | Tests | Result |
+| 轮次 | 含 pytest 启动时间的实际秒数 | 测试数 | 结果 |
 | --- | ---: | ---: | --- |
-| 1 | 8.562 | 3 | passed |
-| 2 | 6.947 | 3 | passed |
-| 3 | 6.556 | 3 | passed |
-| 4 | 8.149 | 3 | passed |
-| 5 | 6.454 | 3 | passed |
-| 6 | 6.648 | 3 | passed |
-| 7 | 6.643 | 3 | passed |
-| 8 | 7.353 | 3 | passed |
+| 1 | 8.562 | 3 | 通过 |
+| 2 | 6.947 | 3 | 通过 |
+| 3 | 6.556 | 3 | 通过 |
+| 4 | 8.149 | 3 | 通过 |
+| 5 | 6.454 | 3 | 通过 |
+| 6 | 6.648 | 3 | 通过 |
+| 7 | 6.643 | 3 | 通过 |
+| 8 | 7.353 | 3 | 通过 |
 
-Raw round logs/XML and `rounds.ndjson` were produced in the command's output
-directory. Attach those sanitized files to the review delivery; this relative
-workspace location alone is not a recipient-accessible evidence link.
+各轮原始日志/XML 及 `rounds.ndjson` 生成于命令的输出目录。
+随审查交付提供脱敏文件；仅提供此工作区的相对位置，不构成接收者可以访问的证据链接。
 
-Harness checks: `python -m unittest tools.tests.test_skill_artifact_soak -v`
-passed 3 tests. Ruff check/format and documentation diff whitespace checks passed.
-MCP skill `lbs index` and `lbs validate` completed successfully. Public docs were
-updated in English, Chinese and Japanese; their full site build was not run in
-this task.
+测试框架检查：`python -m unittest tools.tests.test_skill_artifact_soak -v` 通过 3 项测试。
+Ruff 检查/格式化及文档差异空白检查已通过。
+MCP 技能 `lbs index` 与 `lbs validate` 成功完成。
+公开文档已更新英文、中文和日文版；本任务未执行完整站点构建。

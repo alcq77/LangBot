@@ -200,6 +200,29 @@ async def test_export_pages_every_members_turns_for_admins_only(stack):
         await records.export(admin(), after='garbage')
 
 
+async def test_export_and_retention_are_workspace_local(stack, monkeypatch):
+    service, records, ap, provider, execute = stack
+    ctx_a = admin()
+    ctx_b = dataclasses.replace(ctx_a, workspace=dataclasses.replace(ctx_a.workspace, workspace_uuid='workspace-b'))
+    for ctx, label in ((ctx_a, 'only-a'), (ctx_b, 'only-b')):
+        script(provider, Message(role='assistant', content=label))
+        conversation_id = await begin(service, ctx)
+        await ended(service, conversation_id)
+    rows = await turns(execute)
+    assert {row['workspace_uuid'] for row in rows} == {'workspace-a', 'workspace-b'}
+    ids = {row['workspace_uuid']: row['uuid'] for row in rows}
+    for ctx in (ctx_a, ctx_b):
+        exported = await records.export(ctx)
+        assert [row['uuid'] for row in exported['records']] == [ids[ctx.workspace_uuid]]
+    old = datetime.datetime.now(datetime.UTC).replace(tzinfo=None) - datetime.timedelta(days=40)
+    await execute(sa.update(AssistantTurn).values(started_at=old))
+    await execute(sa.update(AssistantConversation).values(updated_at=old))
+    monkeypatch.setattr(records, 'retention_days', AsyncMock(return_value=30))
+    assert await records.cleanup(ctx_a.workspace_uuid) == {'turns': 1, 'conversations': 1}
+    assert (await records.export(ctx_a))['records'] == []
+    assert [row['uuid'] for row in (await records.export(ctx_b))['records']] == [ids[ctx_b.workspace_uuid]]
+
+
 async def test_export_operation_takes_iso_times(stack, monkeypatch):
     service, records, ap, provider, execute = stack
     monkeypatch.setattr(assistant_records, 'shared_records', lambda _: records)

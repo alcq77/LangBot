@@ -61,6 +61,7 @@ jobs:
           python-version: '3.12'
       - uses: astral-sh/setup-uv@v4
       - run: uv sync --dev --frozen
+      - uses: ./.github/actions/start-test-kafka
       - id: lbctl
         uses: ./.github/actions/build-lbctl
         with:
@@ -158,6 +159,7 @@ jobs:
         with:
           python-version: '3.12'
       - uses: astral-sh/setup-uv@v4
+      - uses: ./.github/actions/start-test-kafka
       - run: uv sync --dev --frozen
       - name: Exercise scale, contention and sustained cleanup
         run: |

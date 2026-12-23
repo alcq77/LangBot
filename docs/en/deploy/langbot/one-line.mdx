@@ -1,44 +1,44 @@
 ---
-title: "One-Line Install (Recommended)"
-description: "Install lbctl and deploy LangBot with one command: Python set up automatically, native or Docker deployment, start on boot, one-command upgrades."
+title: "一行命令安装（推荐）"
+description: "一行命令安装 lbctl 并部署 LangBot：自动准备 Python、支持原生或 Docker 部署、开机自启、一键升级。"
 ---
 
 <Info>
-This is the recommended way to self-host LangBot on Windows, macOS and Linux. Prefer not to self-host? Use [LangBot Cloud](https://cloud.langbot.app).
+这是自部署 LangBot 的推荐方式，支持 Windows、macOS、Linux。不想自己部署？可以直接使用 [LangBot Cloud](https://cloud.langbot.app)。
 </Info>
 
-## Install
+## 安装 [#install]
 
-macOS / Linux:
+macOS / Linux：
 
 ```bash
 curl -fsSL https://langbot.app/install.sh | bash
 ```
 
-Windows (PowerShell):
+Windows（PowerShell）：
 
 ```powershell
 irm https://langbot.app/install.ps1 | iex
 ```
 
-The script installs [lbctl](https://github.com/langbot-app/langbot-cli), the LangBot CLI, which then deploys LangBot:
+脚本会先安装 [lbctl](https://github.com/langbot-app/langbot-cli)（LangBot 命令行工具），再由它部署 LangBot：
 
-- **Native (default, recommended)**: Python is downloaded and set up automatically — no prerequisites, no admin rights.
-- **Docker**: offered when Docker is available, or force it with `--driver docker`.
-- LangBot starts automatically on boot/login, and a "LangBot is ready" panel is shown at the end.
+- **原生部署（默认推荐）**：自动下载并配置 Python，不需要提前安装任何依赖，也不需要管理员权限。
+- **Docker 部署**：检测到 Docker 时可以选择，也可以用 `--driver docker` 指定。
+- 安装完成后默认开启开机/登录自启，并显示「LangBot 已就绪」面板。
 
-Then open `http://localhost:5300` and create the administrator account.
+完成后访问 `http://localhost:5300`，创建管理员账号即可开始使用。
 
-### Common options
+### 常用参数 [#common-options]
 
 ```bash
 # Pick the driver and port and skip every prompt
 curl -fsSL https://langbot.app/install.sh | bash -s -- --driver native --port 5300 --yes
 ```
 
-On Windows pass options as environment variables, e.g. `$env:LANGBOT_DRIVER="docker"`, `$env:LANGBOT_PORT="5300"`, `$env:LANGBOT_YES="1"`.
+Windows 下通过环境变量传参，例如 `$env:LANGBOT_DRIVER="docker"`、`$env:LANGBOT_PORT="5300"`、`$env:LANGBOT_YES="1"`。
 
-## Everyday management
+## 日常管理 [#everyday-management]
 
 ```bash
 lbctl status              # status and versions
@@ -47,15 +47,15 @@ lbctl doctor              # diagnose problems
 lbctl upgrade --yes       # upgrade to the latest LangBot
 ```
 
-`lbctl` follows your system language (English or Chinese); override it with `--lang en` / `--lang zh-Hans`.
+`lbctl` 默认按系统语言输出中文或英文，可用 `--lang en` / `--lang zh-Hans` 指定。
 
-For the full guide (upgrade details, adopting an existing Docker deployment, multiple instances, managing resources from the command line) see [Manage LangBot with lbctl](/en/deploy/lbctl).
+完整用法（升级细节、接入已有 Docker 部署、多实例、命令行管理资源等）见[使用 lbctl 管理 LangBot](/en/deploy/lbctl)。
 
-## Other deployment options
+## 其他部署方式 [#other-deployment-options]
 
-- [Docker Compose](/en/deploy/langbot/docker) — when you manage containers yourself
-- [BT Panel](/en/deploy/langbot/one-click/bt), [1Panel](/en/deploy/langbot/one-click/1panel) and [fnOS](/en/deploy/langbot/one-click/fnos) — graphical install on a panel or NAS
+- [Docker Compose](/en/deploy/langbot/docker)：适合需要自行管理容器编排的场景
+- [宝塔](/en/deploy/langbot/one-click/bt)、[1Panel](/en/deploy/langbot/one-click/1panel)、[飞牛 fnOS](/en/deploy/langbot/one-click/fnos)：面板 / NAS 图形化安装
 - [Kubernetes](/en/deploy/langbot/kubernetes)
-- [Package manager (uvx)](/en/deploy/langbot/package) — for development and quick experiments, not recommended for everyday use
-- [Manual deployment](/en/deploy/langbot/manual) — run from a release archive
-- [Community deployment scripts](/en/deploy/community-scripts) — community-maintained, not official
+- [包管理器（uvx）](/en/deploy/langbot/package)：适合开发调试，不推荐日常部署
+- [手动部署](/en/deploy/langbot/manual)：从 Release 压缩包运行
+- [社区部署脚本](/en/deploy/community-scripts)：社区维护，非官方

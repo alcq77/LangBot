@@ -285,22 +285,31 @@ async def test_aggregator_delayed_flush_handles_cancel_and_stale_workspace(monke
 
 @pytest.mark.asyncio
 async def test_controller_consumer_claims_steering_then_waits_for_more_work():
+    from langbot.pkg.pipeline.pool import QueryPool
+    from tests.unit_tests.pipeline.test_scheduling_reservations import register
+
     app = FakeApp()
-    app.query_pool = MagicMock()
-    app.query_pool.queries = [text_query()]
-    app.query_pool.__aenter__ = AsyncMock(return_value=app.query_pool)
-    app.query_pool.__aexit__ = AsyncMock(return_value=False)
-    app.query_pool.remove_query_locked = Mock()
-    app.query_pool.condition.wait = AsyncMock(side_effect=asyncio.CancelledError)
-    session = SimpleNamespace(_semaphore=SimpleNamespace(locked=Mock(return_value=True)))
+    app.query_pool = QueryPool()
+    query = await register(app.query_pool, 'workspace-a')
+    session = SimpleNamespace(_semaphore=asyncio.Semaphore(0))
     app.sess_mgr.get_scheduling_session = Mock(return_value=session)
     controller = Controller(app)
-    controller._try_claim_steering_before_session_slot = AsyncMock(side_effect=[True, False])
+    controller._try_claim_steering_before_session_slot = AsyncMock(return_value=True)
     controller._settle_telemetry_handoff = Mock()
-
-    with pytest.raises(asyncio.CancelledError):
-        await controller.consumer()
-    app.query_pool.remove_query_locked.assert_called_once_with(app.query_pool.queries[0])
+    task = asyncio.create_task(controller.consumer())
+    try:
+        async with asyncio.timeout(2):
+            while app.query_pool.cached_queries:
+                await asyncio.sleep(0)
+        assert not app.query_pool.queries
+        assert not app.query_pool.steering_reservations
+        assert not task.done()
+        controller._try_claim_steering_before_session_slot.assert_awaited_once()
+        controller._settle_telemetry_handoff.assert_called_once_with(query, '', merged=True)
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
 
 
 @pytest.mark.asyncio
@@ -345,18 +354,14 @@ async def test_controller_consumer_cleans_up_when_task_creation_fails(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_controller_consumer_drops_query_when_global_slot_acquire_is_cancelled():
+async def test_controller_consumer_keeps_unclaimed_query_when_global_slot_acquire_is_cancelled():
+    from langbot.pkg.pipeline.pool import QueryPool
+    from tests.unit_tests.pipeline.test_scheduling_reservations import register
+
     app = FakeApp()
-    app.query_pool = MagicMock()
-    app.query_pool.remove_query = AsyncMock()
-    query = text_query()
-    app.query_pool.queries = [query]
-    app.query_pool.__aenter__ = AsyncMock(return_value=app.query_pool)
-    app.query_pool.__aexit__ = AsyncMock(return_value=False)
-    app.query_pool.condition.notify_all = Mock()
-    session = SimpleNamespace(
-        _semaphore=SimpleNamespace(locked=Mock(return_value=False), acquire=AsyncMock(), release=Mock())
-    )
+    app.query_pool = QueryPool()
+    query = await register(app.query_pool, 'workspace-a')
+    session = SimpleNamespace(_semaphore=asyncio.Semaphore(1))
     app.sess_mgr.get_scheduling_session = Mock(return_value=session)
     controller = Controller(app)
     controller.semaphore.acquire = AsyncMock(side_effect=asyncio.CancelledError)
@@ -364,8 +369,12 @@ async def test_controller_consumer_drops_query_when_global_slot_acquire_is_cance
     with pytest.raises(asyncio.CancelledError):
         await controller.consumer()
 
-    app.query_pool.remove_query.assert_awaited_once_with(query)
-    session._semaphore.release.assert_called_once()
+    # In the new scheduler, partial acquisition precedes the atomic claim:
+    # do not lose a query that never obtained both slots.
+    assert app.query_pool.queries == [query]
+    assert await app.query_pool.get_query('workspace-a', query.query_uuid) is query
+    assert session._semaphore._value == 1
+    assert controller.semaphore._value == 10
 
 
 @pytest.mark.asyncio

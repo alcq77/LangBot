@@ -83,6 +83,7 @@ dependencies = [
     "filelock>=4.2.1", # GHSA-v4x8-3wr5-3wq8 and the rest of the 4.2.0 set
     "webauthn>=3.0.0",
     "httpx[socks]>=0.28.1",
+    "aiokafka>=0.13,<0.14",
 ]
 keywords = [
     "bot",

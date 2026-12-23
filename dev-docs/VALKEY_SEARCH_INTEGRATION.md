@@ -1,47 +1,41 @@
-# Valkey Search Vector Database Integration
+# Valkey Search 向量数据库集成
 
-This document describes how to use **Valkey Search** (the search/vector module bundled in
-`valkey/valkey-bundle`) as the vector database backend for LangBot's knowledge base (RAG)
-feature.
+本文档描述如何使用 **Valkey Search**（`valkey/valkey-bundle` 内置的搜索/向量模块），作为 LangBot 知识库（RAG）功能的向量数据库后端。
 
-## What is Valkey Search?
+## 什么是 Valkey Search？
 
-**Valkey Search** is a module that adds vector similarity search and full-text search to
-[Valkey](https://valkey.io/), the open-source, BSD-licensed in-memory data store forked from
-Redis OSS. It is distributed in the `valkey/valkey-bundle` image alongside other modules
-(JSON, Bloom, LDAP).
+**Valkey Search** 为 [Valkey](https://valkey.io/) 增加向量相似度搜索与全文搜索。
+Valkey 是从 Redis OSS 分叉的 BSD 许可证开源内存数据存储。
+该模块在 `valkey/valkey-bundle` 镜像中与其他模块（JSON、Bloom、LDAP）一同分发。
 
-LangBot talks to Valkey through the official [`valkey-glide`](https://pypi.org/project/valkey-glide/)
-client (Rust core + async Python wrapper), using its native `ft` (search) command namespace.
+LangBot 通过官方 [`valkey-glide`](https://pypi.org/project/valkey-glide/)
+客户端（Rust 核心 + 异步 Python 包装器）与 Valkey 通信，使用其原生 `ft`（搜索）命令命名空间。
 
-### Key Features
+### 关键功能
 
-- **Vector search**: ANN via HNSW or exact via FLAT, with COSINE / L2 / IP distance metrics
-- **Full-text search**: term, prefix and phrase matching over indexed text fields
-- **Hybrid search**: a metadata/text filter pre-selects candidates, then KNN ranks them
-- **In-memory speed**: vectors and documents are stored as Valkey HASH keys
-- **Auth + TLS**: optional username/password and TLS for production (toB / SaaS) deployments
+- **向量搜索**：通过 HNSW 进行 ANN 近似搜索，或通过 FLAT 精确搜索，使用 COSINE / L2 / IP 距离度量
+- **全文搜索**：在索引文本字段上匹配词项、前缀及短语
+- **混合搜索**：元数据/文本过滤先选择候选，再由 KNN 排序
+- **内存速度**：向量与文档存为 Valkey HASH 键
+- **认证 + TLS**：面向生产（toB / SaaS）部署提供可选用户名/密码及 TLS
 
-### Licensing
+### 许可证
 
-- Valkey core and the Search module are **BSD-3-Clause**.
-- The `valkey-glide` client is **Apache-2.0**.
+- Valkey 核心与 Search 模块为 **BSD-3-Clause**。
+- `valkey-glide` 客户端为 **Apache-2.0**。
 
-Both are compatible with LangBot.
+两者均与 LangBot 兼容。
 
-## Installation
+## 安装
 
-Valkey Search support is included automatically on Linux and macOS. The official `valkey-glide`
-client does not currently publish a Windows package, so LangBot skips this optional dependency on
-Windows; LangBot remains usable there, but the Valkey Search backend is unavailable. To install the
-client manually on a supported platform:
+Linux 及 macOS 自动包含 Valkey Search 支持。官方 `valkey-glide` 客户端当前不发布 Windows 包，因此 LangBot 在 Windows 上跳过此可选依赖。LangBot 在该平台仍可使用，但 Valkey Search 后端不可用。
+在受支持平台手动安装客户端：
 
 ```bash
 pip install 'valkey-glide>=2.5.2,<3.0.0'
 ```
 
-You also need a running Valkey server with the Search module loaded. The simplest way is the
-bundled image:
+另需一个运行中且已加载 Search 模块的 Valkey 服务器。最简单的方式是使用捆绑镜像：
 
 ```bash
 # Run valkey-bundle (includes the Search module) on host port 6380
@@ -49,13 +43,12 @@ podman run -d --name valkey-test-langbot -p 6380:6379 valkey/valkey-bundle:9.1.0
 # (docker run ... works identically)
 ```
 
-`valkey-bundle` ships multi-arch images (linux/amd64 + linux/arm64), so it runs on both CI
-(x86_64) and Apple-silicon dev machines.
+`valkey-bundle` 提供多架构镜像（linux/amd64 + linux/arm64），因此 CI（x86_64）及 Apple Silicon 开发机均可运行。
 
-## Configuration
+## 配置
 
-Valkey Search is **opt-in and disabled by default** — the default `vdb.use` stays `chroma`,
-so existing single-process deployments are unaffected. To enable it, edit your `config.yaml`:
+Valkey Search **需要显式选择加入，默认禁用**。默认 `vdb.use` 保持 `chroma`，已有单进程部署不受影响。
+启用时编辑 `config.yaml`：
 
 ```yaml
 vdb:
@@ -72,76 +65,68 @@ vdb:
     request_timeout: 5000     # per-request timeout in ms
 ```
 
-| Option | Default | Description |
+| 选项 | 默认值 | 说明 |
 |--------|---------|-------------|
-| `host` | `localhost` | Valkey host |
-| `port` | `6379` | Valkey port |
-| `db` | `0` | Logical database id |
-| `password` | `''` | Optional auth password (empty = no auth). Never logged. |
-| `username` | `''` | Optional ACL username. Configuring a username without a password fails closed (raises) rather than connecting unauthenticated. |
-| `tls` | `false` | Enable TLS for the connection |
-| `index_algorithm` | `HNSW` | `HNSW` (approximate) or `FLAT` (exact) |
-| `distance_metric` | `COSINE` | `COSINE`, `L2`, or `IP` |
-| `request_timeout` | `5000` | Per-request timeout in milliseconds. The valkey-glide default (250ms) is too low for vector KNN under load; raise it further for remote/cross-AZ Valkey. |
+| `host` | `localhost` | Valkey 主机 |
+| `port` | `6379` | Valkey 端口 |
+| `db` | `0` | 逻辑数据库 ID |
+| `password` | `''` | 可选认证密码（空 = 无认证）。绝不记录日志。 |
+| `username` | `''` | 可选 ACL 用户名。配置用户名但没有密码时按失败即关闭处理（抛出异常），而非无认证连接。 |
+| `tls` | `false` | 为连接启用 TLS |
+| `index_algorithm` | `HNSW` | `HNSW`（近似）或 `FLAT`（精确） |
+| `distance_metric` | `COSINE` | `COSINE`、`L2` 或 `IP` |
+| `request_timeout` | `5000` | 每请求超时，单位毫秒。valkey-glide 默认值（250 毫秒）在负载下执行向量 KNN 时过低；远程/跨可用区 Valkey 可进一步提高。 |
 
-### Connection behavior
+### 连接行为
 
-The backend uses a **lazy** connection (`lazy_connect=True`): the client is created on first
-use and the connection is deferred to the first command. A misconfigured or unreachable Valkey
-server therefore does **not** block LangBot from booting — knowledge-base operations will error
-at call time instead, and you can recover by switching `vdb.use` back to another backend.
+后端使用**惰性**连接（`lazy_connect=True`）：首次使用时创建客户端，连接延迟至第一个命令。
+因此 Valkey 服务器配置不正确或不可达**不会**阻止 LangBot 启动，知识库操作会在调用时出错；可将 `vdb.use` 切回其他后端恢复。
 
-The connection sets a fixed `client_name` of `langbot_vector_client` so it is identifiable in
-`CLIENT LIST` and monitoring dashboards.
+连接将固定 `client_name` 设为 `langbot_vector_client`，以便在 `CLIENT LIST` 及监控仪表盘中识别。
 
-## Supported search types
+## 支持的搜索类型
 
-| Type | Behavior |
+| 类型 | 行为 |
 |------|----------|
-| `vector` | Pure KNN over the embedding field |
-| `full_text` | Term/phrase match over the indexed `document` text field |
-| `hybrid` | Metadata/text filter **pre-selects** candidates, then KNN ranks them |
+| `vector` | 对嵌入字段进行纯 KNN |
+| `full_text` | 对索引的 `document` 文本字段进行词项/短语匹配 |
+| `hybrid` | 元数据/文本过滤**预选**候选，再由 KNN 对其排序 |
 
-### ⚠️ Important: `vector_weight` is NOT honored
+### ⚠️ 重要：不遵循 `vector_weight`
 
-Valkey Search hybrid queries follow a **filter-then-KNN** model: the filter (and/or full-text
-clause) narrows the candidate set, and the KNN stage ranks the survivors by vector distance.
-There is **no native weighted score fusion** (unlike, e.g., SeekDB's RRF boost).
+Valkey Search 混合查询采用**先过滤再 KNN** 模型：过滤（及/或全文子句）缩小候选集，KNN 阶段再按向量距离为剩余候选排序。
+**不具备原生加权分数融合**（与 SeekDB 的 RRF boost 等不同）。
 
-For interface compatibility the backend still accepts a `vector_weight` argument, but it is
-**ignored** — passing different weights does not change result ordering. The first time a
-non-default weight is supplied, the backend logs a one-time warning.
+为保证接口兼容性，后端仍接受 `vector_weight` 参数，但**忽略**它。传入不同权重不改变结果排序。
+首次提供非默认权重时，后端记录一次警告。
 
-If weighted hybrid ranking is needed in the future, it can be added **application-side** (run
-vector KNN and full-text search separately and blend the scores). That is intentionally out of
-scope for this integration.
+若未来需要加权混合排序，可在**应用侧**添加（分别进行向量 KNN 及全文搜索，再融合分数）。本次集成刻意不包含该范围。
 
-## Metadata & filtering
+## 元数据与过滤
 
-Documents are stored as Valkey HASH keys under the prefix `kb:{collection}:{id}` with fields:
+文档作为 Valkey HASH 键存储于前缀 `kb:{collection}:{id}` 下，包含：
 
-- `vector` — the embedding, packed as little-endian FLOAT32
-- `document` — the raw text (indexed as TEXT for full-text/hybrid search)
-- `file_id` — promoted to an indexed TAG field so it is filterable
-- `metadata_json` — the full metadata dict, preserved verbatim as JSON
+- `vector`：嵌入，以小端 FLOAT32 打包
+- `document`：原始文本（索引为 TEXT 以支持全文/混合搜索）
+- `file_id`：提升为索引 TAG 字段，使其可过滤
+- `metadata_json`：完整元数据 dict，按 JSON 原样保留
 
-Only **indexed** fields are filterable. Currently that is `file_id`. Filters referencing
-non-indexed metadata keys are dropped with a warning (the same pragmatism used by the Milvus
-and pgvector backends). All other metadata still round-trips intact via `metadata_json`.
+只有**已索引**字段可过滤，当前为 `file_id`。
+引用未索引元数据键的过滤器被丢弃，并记录警告（与 Milvus 及 pgvector 后端采用相同务实做法）。
+所有其他元数据仍经 `metadata_json` 完整往返。
 
-Supported filter operators (canonical Chroma-style `where` syntax): `$eq`, `$ne`, `$gt`,
-`$gte`, `$lt`, `$lte`, `$in`, `$nin`. Multiple top-level keys are AND-ed.
+支持的过滤运算符（规范 Chroma 风格 `where` 语法）：`$eq`、`$ne`、`$gt`、
+`$gte`、`$lt`、`$lte`、`$in`、`$nin`。多个顶层键以 AND 连接。
 
-## Testing
+## 测试
 
-Unit tests (filter mapping, float32 packing, reply parsing, import guard) run in the fast lane
-with no server:
+单元测试（过滤映射、float32 打包、回复解析、导入守卫）在快速通道运行，无须服务器：
 
 ```bash
 uv run pytest tests/unit_tests/vector/test_valkey_search_filter.py -q
 ```
 
-Integration tests are **slow-gated** on `TEST_VALKEY_URL` and require a running server:
+集成测试为受 `TEST_VALKEY_URL` 控制的**慢速门禁**，需要运行中的服务器：
 
 ```bash
 podman run -d --name valkey-test-langbot -p 6380:6379 valkey/valkey-bundle:9.1.0
@@ -149,23 +134,19 @@ TEST_VALKEY_URL=valkey://localhost:6380 \
     uv run pytest tests/integration/vector/test_valkey_search.py -m slow -q
 ```
 
-The default upstream fast CI lane (`-m "not slow"`) skips these, matching the existing
-PostgreSQL migration-test precedent.
+上游默认快速 CI 通道（`-m "not slow"`）跳过这些测试，与现有 PostgreSQL 迁移测试的先例一致。
 
-## Troubleshooting
+## 故障排查
 
-| Symptom | Cause / fix |
+| 症状 | 原因 / 修复 |
 |---------|-------------|
-| Tests skip with "Valkey Search module not available" | The server is plain Valkey without the Search module. Use the `valkey/valkey-bundle` image. |
-| `ConnectionError` at call time | Check `host`/`port`/auth; remember `lazy_connect` defers errors to first use. |
-| Empty search results right after insert | The Search indexer is asynchronous; results become visible within a short delay. The integration tests poll/retry to account for this. |
-| Hybrid ranking ignores `vector_weight` | Expected — see the caveat above. |
+| 测试以“Valkey Search module not available”跳过 | 服务器为不含 Search 模块的普通 Valkey。使用 `valkey/valkey-bundle` 镜像。 |
+| 调用时发生 `ConnectionError` | 检查 `host`/`port`/认证；注意 `lazy_connect` 会将错误延迟至首次使用。 |
+| 插入后立即搜索无结果 | Search 索引器异步工作，结果短暂延迟后可见。集成测试通过轮询/重试适应此行为。 |
+| 混合排序忽略 `vector_weight` | 预期行为，参见上文注意事项。 |
 
-## Production considerations
+## 生产考虑事项
 
-- **Cluster mode**: Valkey Search in cluster mode uses an additional coordination port. This
-  integration targets standalone mode; cluster support is a future consideration.
-- **Persistence**: configure Valkey RDB/AOF persistence if the knowledge base must survive
-  restarts; otherwise an in-memory store is ephemeral.
-- **Security**: set `password`/`username` and `tls: true` for any non-local deployment.
-  Credentials are never written to logs.
+- **集群模式**：集群模式中的 Valkey Search 使用额外协调端口。本集成面向独立模式，集群支持为未来考虑事项。
+- **持久化**：若知识库须在重启后保留，配置 Valkey RDB/AOF 持久化；否则内存存储是临时的。
+- **安全**：任何非本地部署应设置 `password`/`username` 及 `tls: true`。凭据绝不写入日志。

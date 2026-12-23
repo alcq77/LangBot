@@ -1,49 +1,40 @@
-# Shared runtime source candidate
+# 共享运行时源码候选版本
 
-This source declares shared-runtime-v1 and stateless-v1. It is not certified or a claim of live vendor acceptance.
-The exact archive requires independent review, signer approval, and two-Workspace invocation acceptance.
+本源码声明 shared-runtime-v1 和 stateless-v1。尚未认证，也不声称通过真实服务商验收。
+具体归档包需要独立审查、签名方批准及两个工作区的调用验收。
 
-- Configuration and credentials are read per invocation. No SDK process-global
-  settings are modified.
-- Host-managed state and the SDK connection binding supply authority. User config
-  strings and adapter business parameters are not tenant identity.
-- Explicit HTTP(S) self-hosted endpoints remain supported, including private service
-  addresses. Endpoint validation is syntax validation, NOT an SSRF/network sandbox.
-  Shared deployments MUST enforce their own egress policy against metadata/control
-  endpoints and foreign tenant services. Do not certify a deployment without that
-  network-policy evidence. Environment HTTP proxies are no longer implicitly inherited.
-- Redirects are not followed by HTTP clients. Configure the final endpoint/attachment
-  URL; redirect-dependent workflows must update their URL rather than forwarding
-  credentials to an unreviewed destination.
-- Tests use installed SDK types and actual local transports/processes, with explicitly
-  simulated vendor replies. They are not paid/live vendor-account tests.
+- 每次调用读取配置和凭据。不修改 SDK 进程全局设置。
+- Host 管理的状态以及 SDK 连接绑定提供授权依据。用户配置字符串与适配器业务参数并不代表租户身份。
+- 仍支持显式配置的自托管 HTTP(S) 端点，包括私有服务地址。端点校验只是语法校验，
+  **并非 SSRF/网络沙箱**。共享部署**必须**自行实施出站访问策略，以防访问元数据/控制端点或其他租户服务。
+  缺少相关网络策略证据的部署不得认证。不再隐式继承环境 HTTP 代理。
+- HTTP 客户端不跟随重定向。配置最终端点/附件 URL；依赖重定向的工作流必须更新 URL，
+  而不是将凭据转发到未经审查的目的地。
+- 测试采用已安装的 SDK 类型和真实本地传输机制/进程，并明确模拟服务商回复；
+  并非付费或真实服务商账户测试。
 
-## Optional asset gateway
+## 可选资源网关
 
-The listener belongs to the SDK-created Runner component (one per artifact), not
-a process-global SDK singleton. Concurrent runs with identical host/port/timeout
-share the component listener, with distinct revocable invocation capabilities and expiring tokens. Last release
-closes the listener and drains accepted tasks. Conflicting fixed-port settings fail
-instead of silently reusing or mutating an active listener. Separate installations require an explicit ingress route to their individual run tokens.
-Limits: 16 accepted connections, 16 KiB headers, 1 MiB request/response, 32-message
-MCP batches, finite request timeout <=120s and token TTL <=3600s. Tool RPC cancellation
-does not promise rollback of an already-dispatched Host operation.
+监听器归 SDK 创建的 Runner 组件所有（每个制品一个），而不是 SDK 的进程全局单例。
+主机、端口和超时相同的并发运行共享组件监听器，但拥有各自可撤销的调用权限和有期限的令牌。
+最后一次释放会关闭监听器并等待已受理任务结束。固定端口配置冲突时会失败，
+而不是悄悄复用或修改活跃监听器。不同安装需要显式入口路由以访问各自运行的令牌。
+限制：16 个受理连接、16 KiB 请求头、1 MiB 请求/响应、32 条消息的 MCP 批次、
+有限的请求超时 <=120 秒以及令牌有效期 <=3600 秒。取消工具 RPC 不保证回滚已经分发的 Host 操作。
 
-## Identity and per-invocation scope
+## 身份与单次调用作用域
 
-This plugin derives no upstream user identity. Unlike `coze`/`dify`/`n8n`/`tbox`/
-`weknora` there is no `pkg/scoped_identity.py` here and no user id is sent upstream.
-The dead, uncalled `_get_user_tag` helper was removed: it returned an unscoped
-`{actor_type}_{actor_id}` and fell back to a per-run `user_{run_id}`, and that
-per-run fallback is exactly what the shared-runtime identity rule forbids.
+此插件不派生上游用户身份。与 `coze`/`dify`/`n8n`/`tbox`/`weknora` 不同，
+此处没有 `pkg/scoped_identity.py`，也不向上游发送用户 ID。
+无调用的废弃辅助函数 `_get_user_tag` 已移除：它原本返回无作用域的
+`{actor_type}_{actor_id}`，并回退为每次运行的 `user_{run_id}`；
+这种按次运行的回退恰是共享运行时身份规则禁止的。
 
-Read per invocation from `ctx.config` (never cached on the shared component):
-`base-url`, `api-key`, `flow-id`, `input-type`/`output-type`, `tweaks`, `timeout`
-and the asset-gateway settings. Each run builds its own `AsyncLangflowClient`
-with its own `x-api-key` header; `external.session_id` comes from Host-managed
-run state.
+每次调用从 `ctx.config` 读取（绝不在共享组件上缓存）：
+`base-url`、`api-key`、`flow-id`、`input-type`/`output-type`、`tweaks`、`timeout`，
+以及资源网关设置。每次运行都构建自己的 `AsyncLangflowClient` 并使用自己的 `x-api-key` 请求头；
+`external.session_id` 来自 Host 管理的运行状态。
 
-Nothing is binding-keyed: the runner keeps no process cache, no detached
-tenant-bearing tasks and no module-level mutable tenant state, so
-`on_installation_revoked` has nothing to release. The asset-gateway listener is
-owned by the SDK-created component and not by any installation.
+没有按绑定标识维护的状态：Runner 不保存进程缓存、不创建携带租户数据的分离式后台任务，
+也不保留模块级可变租户状态，因此 `on_installation_revoked` 无须释放任何内容。
+资源网关监听器归 SDK 创建的组件所有，而非任何安装。

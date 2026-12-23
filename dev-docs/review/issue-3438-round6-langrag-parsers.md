@@ -1,23 +1,41 @@
-# Issue 3438, Round 6A — LangRAG fallback parsing and chunking
+# 问题 3438，第 6A 轮 — LangRAG 回退解析和分块
 
-Valid UTF-16 Markdown and HTML lost text because their parsers decoded bytes as UTF-8 and discarded decoding errors. Both now use the same BOM-aware decoder as TXT before interpreting markup. Regression cases check the extracted heading or paragraph, including Chinese and Japanese text.
+有效的 UTF-16 Markdown 及 HTML 曾因解析器使用 UTF-8 解码字节并丢弃解码错误而丢失文本。
+现在两者均先使用与 TXT 相同、识别 BOM 的解码器，然后解释标记。
+回归用例检查提取的标题或段落，包括中文和日文文字。
 
-The plain-text chunker could exceed the character limit when the retained overlap and the incoming piece were individually small enough but too large together. It also carried stale text across a recursively split piece, and discarded repeated whitespace separators. It now limits overlap to the space left by the incoming piece, clears buffered text before recursion, and keeps separators. Nonpositive sizes raise `ValueError`. The existing overlap clamp remains in effect for positive sizes.
+纯文本分块器在保留的重叠部分与新输入片段各自大小均符合限制，但合并后过大时，可能超出字符限额。
+它还会将旧文本带入递归拆分片段，并丢弃重复的空白分隔符。
+现在将重叠限制在新输入片段留下的空间内，递归前清空缓冲文本，并保留分隔符。
+非正数大小抛出 `ValueError`。对于正数大小，原有重叠值限制仍有效。
 
-## Evidence
+## 证据
 
-The new tests call the installed document libraries through `FileParser.parse`. A PDF and DOCX created in memory must yield exact text. Empty, truncated and non-document inputs with those extensions must yield `None`, and the designated temporary directory must be empty after each call. Other cases cover unfinished HTML, UTF-8 BOM and UTF-16 text, GBK, Shift-JIS, embedded NUL, mixed bytes and a surrogate byte sequence. EPUB and CSV have no dedicated parser in this plugin. Empty EPUB and textual CSV exercise the fallback decoder.
+新测试通过 `FileParser.parse` 调用实际安装的文档库。
+在内存中创建的 PDF 及 DOCX 必须生成准确文本。使用这些扩展名的空、截断和非文档输入必须返回 `None`，
+并且每次调用后指定临时目录均应为空。其他用例包括未完成 HTML、UTF-8 BOM 和 UTF-16 文本、GBK、Shift-JIS、
+嵌入 NUL、混合字节和代理项字节序列。此插件没有专用 EPUB 和 CSV 解析器。
+空 EPUB 及文本 CSV 用于测试回退解码器。
 
-Hypothesis checks signed Unicode round trips and verifies that every chunk is UTF-8 encodable, fits the character limit, and can be aligned in order to cover the entire input within the overlap allowance. With zero overlap this requires exact reconstruction, including whitespace. Three concurrent same-filename parses through one parser check isolation, including an 8,192-character single token. These tests cover ordinary malformed documents and finite generated inputs. Archive traversal, deeply nested HTML and a hard per-call termination guarantee remain unverified.
+Hypothesis 检查带符号的 Unicode 往返，并验证每个分块都能编码为 UTF-8、符合字符上限，
+且在允许的重叠范围内可按顺序对齐并覆盖整个输入。零重叠要求准确重建原文，包括空白。
+通过同一解析器并发解析三个同名文件，检验隔离，包括一个 8,192 字符的单独 token。
+这些测试覆盖一般格式错误的文档及有限的生成输入。归档路径穿越、深度嵌套 HTML
+以及单次调用的强制终止保证仍未验证。
 
-## Local verification
+## 本地验证
 
-The checkout was at `24af163`, whose parent identifies the imported master as `5e9ecf7fd7`. Tests ran on Linux with Python 3.14, the in-tree SDK 0.7.33, Hypothesis 6.170.27 and PyPDF2 3.0.1. The missing PyPDF2 dependency was supplied from a local installation. The sandbox denied asyncio wakeup-socket writes. Both completed test runs used an external Python startup hook capping selector sleeps at 10 ms while retaining the real worker threads.
+检出目录位于 `24af163`，其父提交将导入的 master 标识为 `5e9ecf7fd7`。
+测试在 Linux 上运行，使用 Python 3.14、仓库内 SDK 0.7.33、Hypothesis 6.170.27 和 PyPDF2 3.0.1。
+缺失的 PyPDF2 依赖由本地安装补充。沙箱拒绝 asyncio 唤醒 socket 写入。
+两次已完成的测试均使用外部 Python 启动钩子，将选择器休眠时间限制为 10 毫秒，
+同时保留真实工作线程。
 
-| Command | Result |
+| 命令 | 结果 |
 | --- | --- |
-| `.venv/bin/pytest plugins/KnowledgeEngine/LangRAG/tests/ -q` | 36 passed, 1 warning, 54 subtests passed in 2.70s. PyPDF2 emitted its deprecation warning. |
-| Plugin-local `python -m unittest discover -s tests -v` | 36 tests passed in 1.965s |
-| `.venv/bin/ruff check` and `.venv/bin/ruff format --check` on the three changed Python files | Both passed |
+| `.venv/bin/pytest plugins/KnowledgeEngine/LangRAG/tests/ -q` | 2.70 秒内 36 通过、1 条警告、54 个子测试通过。PyPDF2 产生弃用警告。 |
+| 插件本地 `python -m unittest discover -s tests -v` | 36 项测试在 1.965 秒内通过。 |
+| 对三个变更 Python 文件执行 `.venv/bin/ruff check` 和 `.venv/bin/ruff format --check` | 两者均通过。 |
 
-The manual and shared PR workflows install Hypothesis in their LangRAG test environments. Both use unittest discovery. The local run verifies discovery with the checkout environment. The hosted Python 3.11 and released-SDK workflow was not run.
+手动及共享 PR 工作流均在 LangRAG 测试环境中安装 Hypothesis，均使用 unittest 发现模式。
+本地运行验证了检出环境中的发现流程。未运行托管 Python 3.11 及已发布 SDK 的工作流。

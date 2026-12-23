@@ -1,9 +1,22 @@
-# Shared runtime
+# 共享运行时
 
-HandoffBridge declares `shared-runtime-v1` and `stateless-v1`. The customer-side EventListener and staff reply Runner retain no invocation data. Both share the plugin's storage and installation lock. The plugin reads configuration and the active installation binding only inside event invocations, not during initialization. The Runner receives a fresh RunnerContext per invocation and uses the plugin configuration rather than processor instance configuration.
+HandoffBridge 声明 `shared-runtime-v1` 和 `stateless-v1`。
+客户侧 EventListener 与客服回复 Runner 均不保留调用数据。二者共享插件存储及安装锁。
+插件仅在事件调用期间读取配置及当前安装绑定，不在初始化时读取。
+Runner 每次调用都接收新的 RunnerContext，并使用插件配置而非处理器实例配置。
 
-Storage keys include the stable `instance_uuid:workspace_uuid:installation_uuid` scope. Runtime revision is excluded so upgrades preserve mappings. Session rows additionally include Official Account bot UUID and full openid; thread lookup rows include Slack bot UUID, channel ID, and root message timestamp. Each row is written separately. A shared worker without a binding refuses storage access; dedicated placement uses a dedicated scope.
+存储键包含稳定的 `instance_uuid:workspace_uuid:installation_uuid` 作用域。
+运行时修订版本不包含在键内，因此升级会保留映射。
+会话记录还包括公众号机器人 UUID 和完整 openid；话题查询记录包括 Slack 机器人 UUID、
+频道 ID 和根消息时间戳。各记录分别写入。
+共享工作进程缺少绑定时会拒绝访问存储；专属运行使用专属作用域。
 
-One process-local lock per installation serializes session creation, updates, and staff sends. This prevents concurrent messages from creating two roots in the same worker and prevents `/close` from racing a send. It deliberately serializes that installation's conversations while allowing other installations to proceed independently. Persistent rows are read on demand, never cached across invocations. Revocation removes only the affected lock and makes no Host calls; destruction releases all locks. No background tasks are created.
+每个安装有一把进程内锁，用于串行化会话创建、更新以及客服发送操作。
+这既防止同一工作进程中的并发消息创建两个根话题，也防止 `/close` 与发送操作发生竞争。
+安装内会话有意串行执行，而其他安装可以独立运行。
+持久记录按需读取，不跨调用缓存。撤销安装仅移除受影响的锁，不进行 Host 调用；
+销毁时释放全部锁。不创建后台任务。
 
-The tests run one plugin/listener/Runner object graph across separate installation and Workspace bindings over a flat mock Host storage namespace. They verify that identical user/thread IDs do not cross installation boundaries, runtime revision changes and 0.1.0 storage rows preserve routing, and revocation does not delete persistent data or sibling locks. The Host remains responsible for enforcing Workspace-scoped bot and storage authorization.
+测试在扁平的 Mock Host 存储命名空间上，让同一插件/监听器/Runner 对象图跨不同安装及工作区绑定运行。
+测试验证相同用户或话题 ID 不跨安装边界、运行时修订变化和 0.1.0 版存储记录仍可保留路由，
+且撤销安装不会删除持久数据或其他安装的锁。Host 仍负责执行工作区范围的机器人及存储授权。

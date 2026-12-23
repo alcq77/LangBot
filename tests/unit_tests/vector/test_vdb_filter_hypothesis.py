@@ -306,7 +306,6 @@ def test_pg_scoped_query_and_delete(sql_engine, workspace, file_id):
 
 
 @pytest.mark.parametrize('op', ['$ne', '$nin'])
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='SQL NULL is excluded by != and NOT IN')
 def test_pg_missing_negative_predicate(sql_engine, op):
     with sql_engine.begin() as conn:
         conn.execute(delete(PgVectorEntry))

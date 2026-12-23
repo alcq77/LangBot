@@ -1,133 +1,105 @@
-# Box network file transfer
+# Box 网络文件传输
 
-Issue #3010 adds file transport and an explicit Core attachment network mode. The SDK client uses the existing authenticated action RPC connection over
-WebSocket or stdio. Core and Runtime need no shared directory for these calls.
+Issue #3010 增加文件传输与显式 Core 附件网络模式。SDK 客户端通过 WebSocket 或 stdio 使用现有已认证操作 RPC 连接。
+Core 与 Runtime 无须共享目录即可进行这些调用。
 
-## Client contract
+## 客户端契约
 
 `ActionRPCBoxClient.upload_file(session_id, path, content, action_context)`
-accepts bytes and returns `path`, byte `size`, and a SHA-256 receipt.
-`download_file(session_id, path, action_context)` returns bytes after checking
-the receipt. Both require an existing session and an explicit trusted Workspace
-context.
+接受字节并返回 `path`、字节 `size` 与 SHA-256 回执。
+`download_file(session_id, path, action_context)` 检查回执后返回字节。
+两者均要求现有会话及显式可信 Workspace 上下文。
 
-Paths must be normalized absolute POSIX file paths below the session's workspace
-mount. Additional mounts, paths outside that workspace, links and non-regular
-files are rejected. Uploading to a read-only workspace is rejected. This initial
-contract does not read container-local files outside the workspace.
+路径必须为会话 Workspace 挂载之下的规范化绝对 POSIX 文件路径。
+拒绝额外挂载、该 Workspace 外的路径、链接及非普通文件。
+拒绝向只读 Workspace 上传。此初始契约不读取 Workspace 外部的容器本地文件。
 
-The Runtime enforces `box.limits.max_rpc_file_bytes` (default 20 MiB) per file.
-A call transfers one file. Core's run-bound callers remain responsible for
-attachment count, aggregate byte budgets and run authorization. ActionContext
-binds instance, Workspace and placement generation; it does not carry a run ID.
+Runtime 对每文件强制 `box.limits.max_rpc_file_bytes`（默认 20 MiB）。
+一次调用传输一个文件。Core 的运行绑定调用方仍负责附件数量、聚合字节预算及运行授权。
+ActionContext 绑定实例、Workspace 及部署代次；不携带运行 ID。
 
-## Transport and completion
+## 传输与完成
 
-Files use the existing 16 KiB FILE_CHUNK protocol. A high-entropy transfer key is
-known before sending so cancellation can remove partial staging on the same
-connection. Completed uploads are consumed by `box_upload_file`; downloads use
-`box_download_file`. `box_delete_file_transfer` removes only staging owned by
-the supplied context, including partial uploads. Cleanup accepts an old generation
-without advancing the generation fence, so a handoff cannot strand its staging.
+文件使用现有 16 KiB FILE_CHUNK 协议。发送前即知高熵传输键，使取消能在相同连接上移除部分暂存数据。
+已完成上传由 `box_upload_file` 消费；下载使用 `box_download_file`。
+`box_delete_file_transfer` 仅移除所提供上下文拥有的暂存数据，包括部分上传。
+清理接受旧代次且不推进代次隔离，因此交接不会使其暂存数据搁置。
 
-Workspace-scoped FILE_CHUNK requests retain their context and pass admission and
-generation checks. Legacy context-free transfers remain supported, but cannot be
-consumed by the new Workspace-scoped upload action.
+Workspace 范围的 FILE_CHUNK 请求保留其上下文，并通过准入与代次检查。
+无上下文的旧版传输仍受支持，但无法被新的 Workspace 范围上传操作消费。
 
-The receiver keeps partial payloads private. Upload verifies size and SHA-256,
-then publishes a complete workspace file through an atomic replacement. Retrying
-the same path and bytes is safe. A timeout or cancellation after publication can
-leave the complete new file, so callers must treat an interrupted acknowledgement
-as an unknown outcome and may retry. Downloads do not delete the source.
+接收方将部分载荷保持私有。上传验证大小及 SHA-256，再通过原子替换发布完整 Workspace 文件。
+使用相同路径及字节重试是安全的。发布后超时或取消可能留下完整新文件，因此调用方必须将中断的确认视为未知结果，可以重试。下载不删除源文件。
 
-Each chunk uses the existing 15-second RPC timeout. Upload publication and the
-complete download RPC have 60-second timeouts. Cancellation requests peer cleanup;
-local filesystem commits finish before their session lock is released. File IO
-serializes with session execution and deletion, and holds a lease against idle
-expiry. Temporary transfer payloads are deleted on completion/cancellation or
-connection close. Cleanup failures are reported through the action or client log.
+每个块使用现有 15 秒 RPC 超时。上传发布及完整下载 RPC 具有 60 秒超时。
+取消请求对端清理；本地文件系统提交在释放会话锁之前完成。
+文件 I/O 与会话执行及删除串行化，并持有防止空闲过期的租约。
+临时传输载荷在完成/取消或连接关闭时删除。清理失败通过操作或客户端日志报告。
 
-Transport is chunked, but these bounded SDK methods assemble one file in memory.
-They are not an unbounded streaming API.
+传输采用分块，但这些有界 SDK 方法在内存中组装一个文件，并非无界流式 API。
 
-## Backends and rollout
+## 后端与推出
 
-Docker/Podman and nsjail use the Runtime's own workspace mapping. When a
-Docker/Podman workspace file is inaccessible to the Runtime user, the existing
-container's default user runs a bounded file helper. Upload bytes use stdin and
-downloads use binary stdout with a separate size cap. The helper validates upload
-length and digest before publication, and finishes cleanup before cancellation
-releases the session lock. The explicit
-unsafe host backend uses its managed workspace. These local backends require
-descriptor-relative no-follow filesystem operations and a Runtime-visible
-workspace. E2B transfers bytes with its native files API and uses private staging
-plus bounded remote commands for safe workspace publication and download snapshots.
+Docker/Podman 以及 nsjail 使用 Runtime 自己的 Workspace 映射。
+当 Runtime 用户无法访问某个 Docker/Podman Workspace 文件时，由现有容器默认用户运行有界文件辅助程序。
+上传字节使用 stdin，下载使用具有独立大小上限的二进制 stdout。
+辅助程序在发布前验证上传长度及摘要，并在取消释放会话锁前完成清理。
+显式不安全 host 后端使用其受管理 Workspace。
+这些本地后端需要描述符相对路径的不跟随链接文件系统操作及 Runtime 可见的 Workspace。
+E2B 使用其原生文件 API 传输字节，并使用私有暂存及受限远程命令安全发布 Workspace 文件及下载快照。
 
-Core attachment and export operations always use these actions. A caller using
-these methods needs a Runtime SDK containing the Box file transfer actions; an
-older Runtime reports an unsupported action or fails the INIT handshake.
+Core 附件及导出操作始终使用这些操作。
+使用这些方法的调用方需要包含 Box 文件传输操作的 Runtime SDK；旧 Runtime 报告不支持操作或 INIT 握手失败。
 
-## Opt-in live verification
+## 可选加入的真实验证
 
-Run `sdk/tests/e2e/test_box_file_transfer_live.py` with
-`LANGBOT_FILE_TRANSFER_BACKEND=docker`, `nsjail`, or `e2b`, one at a time.
-Each invocation creates one sandbox, transfers at most 64 KiB per file, runs a
-five-second checksum/copy command, and verifies cancellation and size rejection.
-E2B creation is bounded to a 120-second lifetime. Docker requires an existing
-`python:3.12-alpine` image. nsjail requires an authorized execution environment
-and ancestor directories traversable by its mapped UID.
+运行 `sdk/tests/e2e/test_box_file_transfer_live.py`，每次使用
+`LANGBOT_FILE_TRANSFER_BACKEND=docker`、`nsjail` 或 `e2b` 中一种。
+每次调用创建一个沙箱，每文件最多传输 64 KiB，运行五秒校验和/复制命令，并验证取消及大小拒绝。
+E2B 创建限制于 120 秒生命周期。Docker 要求现有 `python:3.12-alpine` 镜像。
+nsjail 要求获授权执行环境，且其映射 UID 可遍历祖先目录。
 
-For self-hosted E2B, supply the existing `E2B_API_URL`, `E2B_SANDBOX_URL`,
-`E2B_API_KEY` and optional `E2B_TEMPLATE`. The smoke uses a Docker-default Runtime
-with one explicitly configured E2B session and clears the global E2B variables
-after constructing that session's connection config. File transfer must retain
-the session's backend, custom endpoints and reconnect routing headers.
+对于自托管 E2B，提供现有 `E2B_API_URL`、`E2B_SANDBOX_URL`、
+`E2B_API_KEY` 及可选 `E2B_TEMPLATE`。
+冒烟测试使用默认 Docker 的 Runtime，配置一个显式 E2B 会话，并在构建该会话连接配置后清除全局 E2B 变量。
+文件传输必须保留该会话的后端、自定义端点及重连路由头部。
 
-Linux acceptance passed for Docker, nsjail and self-hosted E2B. Cleanup checks
-query the exact Docker container, the nsjail session directory, or the exact E2B
-sandbox across both running and paused states. The E2B query must first find the
-created sandbox and then confirm its absence after deletion. This avoids
-mistaking an unsupported detail endpoint's 404 for successful cleanup.
+Docker、nsjail 及自托管 E2B 的 Linux 验收均通过。
+清理检查查询确切的 Docker 容器、nsjail 会话目录或 E2B 沙箱，覆盖运行及暂停两种状态。
+E2B 查询必须先找到创建的沙箱，再确认删除后不存在。
+这避免误将不支持的详情端点 404 视为清理成功。
 
+## Core 仅网络模式
 
-## Core network-only mode
+网络 RPC 为 Core↔Box 唯一文件契约。
+启动要求兼容 SDK 及 Runtime，并直接报告传输失败。Core 绝不读取、写入或清理 Box 主机目录，已弃用的
+`file_transfer_mode` / `workspace_mode` / `local_mounts` / `local.host_root` 键均记录警告并忽略。
 
-Network RPC is the sole Core↔Box file contract. Startup requires a compatible
-SDK and Runtime and reports transfer failures directly. Core never reads,
-writes, or purges Box host directories, and deprecated `file_transfer_mode` /
-`workspace_mode` / `local_mounts` / `local.host_root` keys are logged as
-warnings and ignored.
+入站文件使用 Workspace 范围的上传调用。
+每个输入引用保留自身目录。
+失败或取消的批次仅在文件内容仍匹配提交字节时移除尝试传输的文件。
 
-Inbound files use Workspace-scoped upload calls. Each input reference retains its
-own directory. A failed or cancelled batch removes attempted files only when their
-content still matches the submitted bytes.
+针对显式选取的输出，小型沙箱命令准备不可变 Workspace 快照，并仅返回有界元数据。
+然后文件字节使用下载 RPC。
+如此支持 Workspace 外的源文件，而不授予 Runtime 主机任意路径访问权。
+有界日志使清理可在准备工作终止后恢复快照。
+元数据将每个快照绑定到其请求位置，因此后端路径重写不会改变文件标识。
 
-For explicitly selected outputs, a small sandbox command prepares immutable
-workspace snapshots and returns only bounded metadata. File bytes then use
-download RPC. This supports source files outside the workspace without granting
-the Runtime host arbitrary path access. A bounded journal lets cleanup recover
-snapshots after preparation is terminated. Metadata binds each snapshot to its
-request position, so backend path rewriting does not change file identity.
+Core 在注册输出句柄前验证完整批次。
+已验收文件使用现有摘要检查的清理确认；清理警告仍保持已验收句柄有效。
 
-Core verifies the complete batch before registering output handles. Accepted
-files use the existing digest-checked cleanup acknowledgement; a cleanup warning
-keeps the accepted handles valid.
+临时快照消耗 Workspace 磁盘空间。
+Cloud 启动仍执行其共享 Workspace 就绪挑战，其迁移在第五阶段跟踪。
 
-Temporary snapshots consume workspace disk space. Cloud startup still performs
-its shared-workspace readiness challenge, with its migration tracked in stage 5.
+OSS 网络模式中，E2B 规格禁用可写主 Workspace 宿主镜像，因此后续命令无法复活已验收输出或导出快照。
+只读制品挂载及旧版模式保持原行为。
+输出快照准备要求可写 Workspace；只读 Workspace 的网络导出在任何传输前失败，要求可写配置档或旧版模式。
+命令超时/取消仍使沙箱退役；容器本地未提交文件无法在该退役后保持持久。
 
-In OSS network mode, E2B specs disable the writable main-workspace host mirror, so later
-commands cannot resurrect accepted outputs or export snapshots. Read-only artifact
-mounts and the legacy mode retain their existing behavior. Output snapshot
-preparation requires a writable workspace; network exports from a read-only workspace fail before any transfer and require
-a writable profile or legacy mode. Command timeouts/cancellation still retire the
-sandbox; container-local uncommitted files are not durable across that retirement.
+## 持久 Workspace
 
-## Durable workspaces
-
-A session with `durable_workspace` uses a directory that belongs to a Workspace and a
-name. It is not removed with the session, on Runtime shutdown or by the idle reaper;
-`box_delete_durable_workspace` removes it and `box_get_durable_workspace` reports its
-size. They need network workspaces without admission, announced as the
-`durable_workspace` feature in the Runtime status. A workspace over its quota stays
-usable to tidy up until twice the quota. See `box/assistant.py` for the only user.
+带 `durable_workspace` 的会话使用归属某 Workspace 及名称的目录。
+该目录不会随会话移除，也不会在 Runtime 关闭或空闲回收时删除；
+`box_delete_durable_workspace` 移除它，`box_get_durable_workspace` 报告其大小。
+它们需要无准入的网络 Workspace，Runtime 状态中将其公布为 `durable_workspace` 功能。
+Workspace 超过自身配额后，在两倍配额前仍可用于整理。唯一使用方见 `box/assistant.py`。

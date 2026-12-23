@@ -1,34 +1,34 @@
 ---
-title: "Using Langflow with LangBot"
-description: "Use Langflow with LangBot. Bring your Langflow flows to Discord, Telegram, WeChat and other IM platforms as AI bots."
+title: "将 Langflow 与 LangBot 结合使用"
+description: "将 Langflow 与 LangBot 结合使用，将 Langflow 流程作为 AI 机器人接入 Discord、Telegram、微信等即时通信平台。"
 ---
 
-[Langflow](https://langflow.com/) is an open-source project for building and deploying AI-based Agents and Workflows. It supports local and cloud deployment, and provides APIs for other applications to integrate.
+[Langflow](https://langflow.com/) 是用于构建和部署基于 AI 的 Agent 与工作流的开源项目。它支持本地部署和云部署，并提供 API 供其他应用集成。
 
-LangBot currently supports using Langflow as the runner.
+LangBot 目前支持将 Langflow 用作运行器。
 
-## Creating a Workflow in Langflow
+## 在 Langflow 中创建工作流 [#creating-a-workflow-in-langflow]
 
-Please follow the [Langflow documentation](https://langflow.com/docs/introduction) to deploy Langflow instance.
+请按照 [Langflow 文档](https://langflow.com/docs/introduction) 部署 Langflow 实例。
 
-As an example of the default template's Simple Agent:
+以默认模板中的 Simple Agent 为例：
 
 ![create_flow](/images/zh/deploy/pipelines/langflow/create_flow.png)
 
-You can modify the workflow according to your needs:
+你可以根据需求修改工作流：
 
 ![edit_flow](/images/zh/deploy/pipelines/langflow/edit_flow.png)
 
-## Configuring LangBot
+## 配置 LangBot [#configuring-langbot]
 
-Open the LangBot WebUI page, add a new Chat or switch to the AI capability configuration page in an existing Chat, and select `Langflow API` as the runner.
+打开 LangBot WebUI，添加新聊天或切换到现有聊天的 AI 能力配置页面，选择 `Langflow API` 作为运行器。
 
 ![set_langflow_runner](/images/zh/deploy/pipelines/langflow/set_langflow_runner.png)
 
-Fill in the other settings according to the prompts, including `Base URL` (fill in according to actual network conditions), `API Key`, `Flow ID`, etc. The API Key can be obtained from Langflow's Settings:
+按提示填写其他配置项，包括 `Base URL`（按实际网络情况填写）、`API Key`、`Flow ID` 等。可从 Langflow 的 Settings 中获取 API Key：
 
 ![get_api_key](/images/zh/deploy/pipelines/langflow/get_api_key.png)
 
-Flow ID can be obtained by clicking the `Share` -> `API access` button in the top right corner of the edit page and obtaining it from the example code:
+点击编辑页面右上角的 `Share` → `API access` 按钮，可从示例代码中获得 Flow ID：
 
 ![get_flow_id](/images/zh/deploy/pipelines/langflow/get_flow_id.png)

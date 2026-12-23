@@ -1,305 +1,282 @@
-# Multi-tenant implementation decisions
+# 多租户实现决策
 
-This log records implementation choices made while delivering the Workspace architecture. It is intended to make trade-offs auditable without interrupting implementation for routine decisions.
+本日志记录交付工作区架构期间做出的实现选择，旨在让取舍可审计，而不因日常决策中断实现。
 
-> Architecture decisions, activation gates, and still-open follow-ups are tracked in
-> [pending-architecture-decisions.md](./pending-architecture-decisions.md). Sections marked as decided there are authoritative;
-> this file records the concrete implementation choices and compatibility names used to realize them.
+> 架构决策、激活门槛及尚未完成的后续事项记录于
+> [pending-architecture-decisions.md](./pending-architecture-decisions.md)。其中标记为已决定的章节具有权威性；
+> 本文件记录落实这些决策所使用的具体实现选择及兼容性名称。
 
 ## 2026-07-18
 
-### OSS remains a singleton Workspace with multiple Accounts
+### OSS 保持单例工作区，支持多个账户
 
-- Decision: Community builds create exactly one Workspace per LangBot instance and allow multiple Accounts through invitations.
-- Reason: This preserves a simple self-hosted deployment while making authorization and ownership explicit. Creating a second Workspace is an edition error, not a hidden fallback.
-- SaaS boundary: Multi-Workspace directory, execution ownership, entitlement, and billing are the responsibility of a separate closed SaaS Control Plane. Core consumes a validated projection and remains the final isolation and authorization enforcement point; it does not become the SaaS system of record or billing engine.
-- Deployment boundary: Cloud v2 is a greenfield deployment design. The previous per-account instance/pod scheme is not migrated or extended and remains available only for existing subscriptions. Existing OAuth, marketplace, and payment rails are reused through explicit adapters where they still fit; new Workspace, subscription, entitlement, directory, and usage modules live alongside the legacy Pod flow in `langbot-space`.
+- 决策：社区版每个 LangBot 实例恰好创建一个工作区，并通过邀请允许多个账户。
+- 原因：这保留了简单的自托管部署，同时明确授权及所有权。创建第二个工作区属于版本错误，而非隐藏回退。
+- SaaS 边界：多工作区目录、执行所有权、权益及计费由独立闭源 SaaS 控制平面负责。Core 消费经过验证的投影，并仍是最终隔离与授权执行点；不成为 SaaS 事实记录系统或计费引擎。
+- 部署边界：Cloud v2 是全新部署设计。之前的每账户实例/pod 方案不迁移、不扩展，仅对既有订阅保留。现有 OAuth、市场及支付链路在仍适用时通过显式适配器复用；新的工作区、订阅、权益、目录及用量模块在 `langbot-space` 中与旧 Pod 流程并存。
 
-### Workspace selection is trusted only after authentication
+### 工作区选择仅在认证后受信任
 
-- Decision: Browser requests carry `X-Workspace-Id`, but the server resolves it against the authenticated Account membership. API keys, public Bot routes, webhooks, jobs, and plugin calls derive Workspace from their trusted owning resource or binding instead of trusting the header.
-- Reason: A selector is routing input, not authorization evidence.
-- Compatibility: Community builds may select the singleton Workspace when the header is omitted. A multi-Workspace-capable build must reject an omitted selector.
+- 决策：浏览器请求携带 `X-Workspace-Id`，但服务端对照已认证账户的成员身份解析。API key、公开机器人路由、webhook、作业及插件调用从受信任的所属资源或绑定推导工作区，而非信任请求头。
+- 原因：选择器是路由输入，不是授权证据。
+- 兼容性：社区版可在省略请求头时选择单例工作区。支持多工作区的构建必须拒绝缺失选择器的请求。
 
-### Stable Account UUID is the token subject
+### 稳定账户 UUID 作为令牌主体
 
-- Decision: New JWTs use the stable Account UUID as `sub`; a bounded compatibility path accepts legacy email-subject tokens and rotates them when checked.
-- Reason: Email can change and therefore cannot be a durable authorization identity.
+- 决策：新的 JWT 使用稳定账户 UUID 作为 `sub`；有界兼容路径接受旧版以电子邮件为主体的令牌，并在核验时轮换。
+- 原因：电子邮件可变，因此不能作为持久授权身份。
 
-### Fixed roles are authoritative in Core
+### Core 中的固定角色具有权威性
 
-- Decision: `owner`, `admin`, `developer`, `operator`, and `viewer` map to a fixed permission matrix in LangBot Core. The last owner cannot be removed or demoted, and invitations cannot create an owner directly.
-- Reason: Core must remain the final authorization boundary in both OSS and SaaS deployments.
+- 决策：`owner`、`admin`、`developer`、`operator` 及 `viewer` 映射到 LangBot Core 中的固定权限矩阵。最后一位所有者不能被移除或降级，邀请不能直接创建所有者。
+- 原因：Core 必须在 OSS 与 SaaS 部署中保持最终授权边界。
 
-### Cross-Workspace access is indistinguishable from absence
+### 跨工作区访问与资源不存在无法区分
 
-- Decision: Resource lookups always include Workspace UUID. A guessed UUID belonging to another Workspace returns 404; a visible resource with insufficient same-Workspace permission returns 403.
-- Reason: This avoids leaking resource existence across tenants while preserving actionable same-tenant errors.
+- 决策：资源查找始终包含工作区 UUID。猜测的 UUID 若属于其他工作区，则返回 404；同工作区可见资源权限不足时返回 403。
+- 原因：避免向其他租户泄漏资源存在性，同时保留可处理的同租户错误。
 
-### Plugin Runtime is shared; every plugin process is single-Workspace
+### Plugin Runtime 共享；每个插件进程只属于一个工作区
 
-- Decision: One instance-scoped Plugin Runtime control plane serves all Workspaces in the logical LangBot instance. Each running plugin installation has its own nsjail worker with an immutable binding containing `instance_uuid`, `workspace_uuid`, `execution_generation` (stored as the compatibility field `placement_generation` until the schema rename), `installation_uuid`, `runtime_revision`, and verified artifact digest; enabled-resident is the desired semantic. A worker never routes actions for another Workspace or installation, and plugin-supplied scope fields are stripped.
-- Isolation: Plugin code is mounted read-only. Home, tmp, and data paths are installation-scoped; process, file-descriptor, file-size, CPU, memory, and PID limits come only from `data/config.yaml` (including native environment overrides), never from a plugin manifest. Cloud requires nsjail and delegated cgroup v2 hard limits or fails closed.
-- Cost boundary: Identical verified package bytes share one digest-addressed code cache. A dependency environment is keyed by the artifact and requirements digests, Python ABI, Runtime profile, and installer schema (not the Runtime SDK version: plugin trees never contain the Runtime-provided SDK, see LANG-901), then atomically published read-only for reuse; its ready marker is the "already installed" flag, so only a cache miss enters the install limiter. Installations and processes are not merged, even for the same plugin and version. Registration creates database desired state only; a worker is launched only for an enabled installation.
-- Recovery: PostgreSQL installation desired state and durable binary storage are authoritative. Runtime reconnect performs an instance-wide full reconciliation, removes stale workers, and can replay a verified package after Runtime-local cache loss. Dependency preparation failure is recorded per installation with `dependency_prepare_failed`; it prevents that worker launch without blocking recovery of other desired installations, and the same revision can be retried. The installation Supervisor now restores an unexpectedly exited enabled worker through a completion callback with bounded exponential backoff. Jitter, global restart concurrency limits, and a Runtime-wide circuit breaker are still required to prove that an infrastructure-wide failure cannot create a cross-tenant restart storm.
-- Compatibility: Older SDK payloads and legacy `data/plugins` remain an OSS-only bridge. Shared mode requires complete bindings and rejects incomplete context.
-- Reason: Sharing the supervisor and immutable code cache removes per-Workspace service cost without turning an untrusted plugin process into a cross-tenant router.
+- 决策：一个实例范围的 Plugin Runtime 控制平面服务逻辑 LangBot 实例中的所有工作区。每个运行中的插件安装有独立 nsjail 工作进程，其不可变绑定包含 `instance_uuid`、`workspace_uuid`、`execution_generation`（模式重命名前作为兼容字段 `placement_generation` 存储）、`installation_uuid`、`runtime_revision` 及已验证的资产摘要；已启用即驻留是期望语义。工作进程永不为其他工作区或安装路由 action；插件提供的范围字段被剥离。
+- 隔离：插件代码以只读方式挂载。Home、tmp、data 路径限定于安装范围；进程、文件描述符、文件大小、CPU、内存及 PID 限制仅来自 `data/config.yaml`（包括原生环境变量覆盖），绝不来自插件 manifest。Cloud 要求 nsjail 及委托 cgroup v2 硬限制，否则关闭式失败。
+- 成本边界：相同已验证包字节共享一个按摘要寻址的代码缓存。依赖环境由资产及需求摘要、Python ABI、Runtime 配置档、安装器模式作为键（而非 Runtime SDK 版本：插件目录树永不包含 Runtime 提供的 SDK，参见 LANG-901），随后以原子方式发布为只读以供复用；其 ready 标记即「已安装」标志，因此仅缓存未命中进入安装限流器。即使插件和版本相同，安装与进程也不合并。注册仅创建数据库期望状态；仅为已启用安装启动工作进程。
+- 恢复：PostgreSQL 安装期望状态及持久二进制存储具有权威性。Runtime 重连执行实例级完整对账，移除陈旧工作进程，可在 Runtime 本地缓存丢失后重放已验证包。依赖准备失败以每安装的 `dependency_prepare_failed` 记录；会阻止该工作进程启动，不阻塞其他期望安装的恢复，可重试同一修订版本。安装 Supervisor 现在通过完成回调及有界指数退避恢复意外退出的已启用工作进程。仍需要抖动、全局重启并发限制及 Runtime 级熔断器，以证明全基础设施故障不会造成跨租户重启风暴。
+- 兼容性：旧版 SDK 载荷与旧版 `data/plugins` 保留为仅 OSS 使用的桥接。共享模式要求完整绑定，拒绝不完整上下文。
+- 原因：共享监督器及不可变代码缓存消除每工作区服务成本，而不将不可信插件进程变成跨租户路由器。
 
-### Invitation delivery does not require SMTP
+### 邀请投递不要求 SMTP
 
-- Decision: Core returns an invitation secret once for copy-and-share, persists only its hash, and supports expiry, revocation, and one-time acceptance.
-- Reason: Self-hosted OSS must support adding users without an email service while avoiding recoverable invitation secrets at rest.
-- Browser handling: The copyable invitation URL carries the secret in its fragment, which browsers do not send in HTTP requests or Referer headers. The acceptance page immediately removes the fragment and keeps the secret only in `sessionStorage` until login or acceptance completes; it is never placed in a path, query string, analytics event, or persistent local storage.
+- 决策：Core 一次性返回邀请密钥供复制和分享，仅持久化其哈希，并支持过期、撤销及一次接受。
+- 原因：自托管 OSS 必须支持不依赖电子邮件服务添加用户，同时避免静态存储可恢复邀请密钥。
+- 浏览器处理：可复制的邀请 URL 在 fragment 中携带密钥，浏览器不会将 fragment 发送至 HTTP 请求或 Referer 请求头。接受页面立即移除 fragment，并仅在 `sessionStorage` 保留密钥，直至登录或接受完成；绝不放在路径、查询字符串、分析事件或持久本地存储中。
 
-### Schema rollout is additive before enforcement
+### 模式推广在强制执行前采用增量变更
 
-- Decision: Add Account/Workspace directory tables first, then add non-null Workspace ownership to every tenant resource with a deterministic default-Workspace backfill. Runtime and service enforcement is enabled only with matching migration and isolation tests.
-- Reason: A Workspace column alone is not isolation, and enforcing queries before data backfill would break upgraded installations.
+- 决策：先添加账户/工作区目录表，再向每项租户资源添加非空工作区所有权，通过确定性默认工作区回填。只有具备配套迁移及隔离测试后，才能启用运行时和服务层强制执行。
+- 原因：仅有工作区列不等于隔离；在数据回填前强制查询会破坏升级后的安装。
 
-### Login capability discovery is instance-scoped, not account-scoped
+### 登录能力发现限定于实例而非账户
 
-- Decision: The unauthenticated login bootstrap endpoint reports only which login mechanisms the instance supports. It does not inspect the first Account or expose whether that Account has a password. Both password and Space OAuth entry points are available on a multi-user instance; the submitted identity determines which mechanism is valid.
-- Reason: This avoids projecting the original owner's authentication type onto invited users and removes a public Account-state disclosure.
+- 决策：未经认证的登录引导端点仅报告实例支持哪些登录机制。不检查首个账户或公开该账户是否有密码。多用户实例中密码及 Space OAuth 入口均可用；提交的身份决定哪个机制有效。
+- 原因：避免将原始所有者认证类型投影到受邀用户，并消除公开账户状态披露。
 
-### Space OAuth identity does not choose a SaaS Workspace
+### Space OAuth 身份不选择 SaaS 工作区
 
-- Decision: Space OAuth tokens remain Account credentials. In OSS singleton mode, an OAuth refresh may update the singleton Workspace's Space provider only when that Account's role can manage provider secrets. In SaaS multi-Workspace mode an OAuth callback without an authenticated Workspace selector never guesses which Workspace to mutate; explicit Workspace configuration or the closed control plane owns that linkage.
-- Reason: An Account may belong to several Workspaces, and authentication must not silently mutate a shared tenant secret.
+- 决策：Space OAuth 令牌仍是账户凭据。在 OSS 单例模式中，仅当该账户角色可以管理供应商密钥时，OAuth 刷新才可更新单例工作区的 Space 供应商。在 SaaS 多工作区模式下，不含已认证工作区选择器的 OAuth 回调永不猜测应变更哪个工作区；显式工作区配置或闭源控制平面负责该关联。
+- 原因：一个账户可属于多个工作区，认证不应静默变更共享租户密钥。
 
-### SaaS execution state is a validated Core projection
+### SaaS 执行状态是 Core 中经验证的投影
 
-- Decision: Core can resolve both local and `cloud_projection` Workspaces, but only from an explicit Workspace UUID and an active, unfenced `WorkspaceExecutionState` for the current instance and matching source. OSS-only bootstrap paths additionally require `source=local`.
-- Reason: The closed control plane owns execution ownership and generation decisions, while Core remains the enforcement point for instance binding, generation, and write fences.
+- 决策：Core 可解析本地及 `cloud_projection` 工作区，但仅可依据显式工作区 UUID 及当前实例中来源匹配、活跃且不受隔离标记限制的 `WorkspaceExecutionState`。仅 OSS 引导路径额外要求 `source=local`。
+- 原因：闭源控制平面拥有执行所有权及代际决策，Core 仍是实例绑定、代际及写入隔离标记的执行点。
 
-### API-key secrets are one-time and Workspace-bound
+### API key 密钥一次性提供并绑定工作区
 
-- Decision: Database API keys persist only a globally unique SHA-256 hash, an opaque UUID, one Workspace UUID, explicit fixed-permission scopes, status, expiry, creator, and last-used time. The raw secret is returned once. Authentication derives Workspace and generation from the key record and ignores Workspace selectors. Legacy plaintext keys are hashed during migration and receive a compatibility `*` scope. The plaintext config key works only for the OSS singleton Workspace and is disabled in multi-Workspace mode.
-- Reason: A bearer key is an identity and routing credential, not merely a password layered on top of caller-controlled tenant selection.
+- 决策：数据库 API key 仅持久化全局唯一 SHA-256 哈希、不透明 UUID、一个工作区 UUID、显式固定权限范围、状态、过期时间、创建者及最后使用时间。原始密钥仅返回一次。认证从 key 记录推导工作区及代际，忽略工作区选择器。旧版明文 key 在迁移中进行哈希，赋予兼容 `*` 范围。明文配置 key 仅适用于 OSS 单例工作区，在多工作区模式禁用。
+- 原因：bearer key 是身份和路由凭据，而不只是由调用者控制租户选择之上的密码。
 
-### MCP tools inherit the authenticated API-key context
+### MCP 工具继承已认证的 API key 上下文
 
-- Decision: The MCP ASGI mount authenticates the API key once, binds an immutable per-request `RequestContext`, and every tool checks a fixed permission before calling tenant services with that same context.
-- Reason: Authenticating the transport without propagating Workspace identity into tool calls would leave the direct service path globally scoped.
+- 决策：MCP ASGI 挂载对 API key 认证一次，绑定不可变的每请求 `RequestContext`；每个工具使用相同上下文调用租户服务前检查固定权限。
+- 原因：只认证传输、不向工具调用传播工作区身份，会令直接服务路径仍处于全局范围。
 
-### Unreleased SDK protocol is pinned reproducibly without publishing
+### 未发布 SDK 协议无需发布即可复现地锁定
 
-- Decision: The SDK tenancy protocol is versioned as 0.4.18. This task does not create a GitHub release or publish PyPI because the user authorized pushing code, not a package release. After the SDK feature branch is final, LangBot's feature branch temporarily pins the exact pushed SDK Git commit. Before merging to master, the release gate is to publish `langbot-plugin==0.4.18` and replace the Git pin with the registry pin.
-- Reason: The current registry release does not contain the complete tenant action context and shared Runtime hardening. An exact Git commit is reproducible and keeps the feature branch testable without expanding release authority.
+- 决策：SDK 租户协议版本为 0.4.18。本任务不创建 GitHub release 或发布 PyPI，因为用户只授权推送代码，未授权包发布。SDK 功能分支最终确定后，LangBot 功能分支临时锁定已推送的精确 SDK Git commit。合并 master 之前的发布门槛是发布 `langbot-plugin==0.4.18` 并将 Git 锁定替换为注册表锁定。
+- 原因：当前注册表发布版本不含完整租户 action 上下文及共享 Runtime 加固。精确 Git commit 可复现，并在不扩大发布权限的情况下保持功能分支可测试。
 
-### Cloud directory writes stay outside Core
+### Cloud 目录写入留在 Core 外部
 
-- Decision: The open-source Core startup always installs `SingleWorkspacePolicy`, creates or repairs one local Workspace, and permits local membership/invitation workflows. Changing mutable configuration such as `system.edition` cannot activate multi-Workspace routing. The future closed Cloud bootstrap will install `CloudWorkspacePolicy` only after verifying a signed `InstanceManifest`; that policy requires an explicit projected Workspace selector, does not create Workspaces, and rejects invitation or membership mutations with `control_plane_required`; member reads use the versioned local projection.
-- Ownership split: The closed Control Plane owns the global Account/Workspace/Membership/Invitation directory, execution ownership and generation, entitlements, subscription state, usage aggregation, and billing decisions. Core owns request authorization, resource scoping, execution-generation validation, and fail-closed enforcement. Provisioning and invoice computation do not belong in open-source Core.
-- Reason: The closed control plane is authoritative for SaaS Account, Workspace, Membership, and Invitation state. Allowing Core to mutate the same directory would create split-brain ownership and would make an ownerless compatibility Workspace a dangerous fallback.
-- Release gate: Multi-Workspace activation is deliberately unavailable in the open-source bootstrap. Production Cloud v2 must implement the signed `InstanceManifest` verifier and closed bootstrap described in the architecture document before it can inject `CloudWorkspacePolicy`; `edition=cloud`, an environment variable, or any unsigned local configuration is never a valid activation credential.
+- 决策：开源 Core 启动始终安装 `SingleWorkspacePolicy`，创建或修复一个本地工作区，并允许本地成员/邀请工作流。更改 `system.edition` 等可变配置无法激活多工作区路由。未来闭源 Cloud 引导仅在验证签名的 `InstanceManifest` 之后安装 `CloudWorkspacePolicy`；该策略要求显式投影工作区选择器，不创建工作区，以 `control_plane_required` 拒绝邀请或成员变更；成员读取使用带版本的本地投影。
+- 所有权划分：闭源控制平面拥有全局账户/工作区/成员/邀请目录、执行所有权及代际、权益、订阅状态、用量汇总及计费决策。Core 负责请求授权、资源范围、执行代际验证及关闭式执行。供应资源及发票计算不属于开源 Core。
+- 原因：闭源控制平面对 SaaS 账户、工作区、成员及邀请状态具有权威性。允许 Core 变更同一目录会造成双主所有权，并使无所有者的兼容工作区成为危险回退。
+- 发布门槛：开源引导故意不提供多工作区激活。生产 Cloud v2 必须实现架构文档中的签名 `InstanceManifest` 验证器及闭源引导，才能注入 `CloudWorkspacePolicy`；`edition=cloud`、环境变量或任何未签名本地配置永远不是有效激活凭据。
 
-### Workspace bootstrap is reactive and ordered before browser resource calls
+### 工作区引导具有响应性，且先于浏览器资源调用
 
-- Decision: The web application blocks Workspace-owned pages until Account and current Workspace bootstrap completes. A `useSyncExternalStore` Workspace store publishes permission changes to React consumers; direct mutation-only routes and controls are hidden or disabled when the fixed role lacks the required permission.
-- Reason: Mutating a module-level variable after the initial React render did not reliably re-render permission controls, and mounting resource pages before the selector was established could issue tenant requests without `X-Workspace-Id`.
+- 决策：Web 应用在账户及当前工作区引导完成前阻止工作区拥有的页面。使用 `useSyncExternalStore` 的工作区存储向 React 消费者发布权限变化；固定角色缺少 required 权限时，隐藏或禁用仅用于直接变更的路由及控件。
+- 原因：初始 React 渲染后改变模块级变量未能可靠地重渲染权限控件，而在选择器建立前挂载资源页面可能发出缺少 `X-Workspace-Id` 的租户请求。
 
-### JWTs are bound to one LangBot instance
+### JWT 绑定一个 LangBot 实例
 
-- Decision: New Core JWTs require `iss=langbot-core`, an audience derived from the immutable instance UUID, and an expiry. Legacy community tokens are accepted only when they have the historical issuer, carry no audience, and the active policy is the OSS singleton policy.
-- Reason: A token issued by one instance must not authenticate against another instance that happens to share a secret, and a compatibility decoder must not become an alternate path around the SaaS trust boundary.
+- 决策：新 Core JWT 要求 `iss=langbot-core`、由不可变实例 UUID 派生的受众及过期时间。仅当旧社区版令牌具有历史签发者、不携带受众，且活跃策略为 OSS 单例策略时才接受。
+- 原因：一个实例签发的令牌不能认证到恰好共享密钥的另一实例；兼容解码器不能成为绕过 SaaS 信任边界的替代路径。
 
-### Runtime control transports support opt-in shared-secret authentication
+### Runtime 控制传输支持可选共享密钥认证
 
-- Decision: OSS external Plugin Runtime and Box WebSocket control channels preserve tokenless standalone compatibility when the corresponding control token is unset. When a Runtime configures a token, it validates the independent shared secret in the handshake before protocol dispatch. Locally managed child processes still receive ephemeral secrets through their environment; secrets are not placed in URLs, process arguments, request payloads, or logs. Box additionally pins the first control channel to one declared instance identity. Plugin Runtime debug and control credentials remain separate.
-- Reason: Local OSS development must remain backward compatible, while exposed or shared Runtime endpoints can opt into transport authentication. Separating control and debug credentials also limits accidental privilege reuse.
-- Deployment consequence: Docker Compose and Kubernetes should wire one strong shared secret to each host/runtime pair. Both sides must use the same value for protection to be effective; a Runtime configured with a token rejects clients that omit it or send a different value.
+- 决策：当相应控制令牌未设置时，OSS 外部 Plugin Runtime 和 Box WebSocket 控制通道保留无需令牌的独立部署兼容性。Runtime 配置令牌后，在协议分发之前的握手中验证独立共享密钥。本地管理的子进程仍通过环境接收短期密钥；密钥不放在 URL、进程参数、请求载荷或日志中。Box 还将首个控制通道锁定到一个声明的实例身份。Plugin Runtime 调试与控制凭据保持分离。
+- 原因：本地 OSS 开发必须保持向后兼容，而公开或共享 Runtime 端点可选择启用传输认证。分离控制及调试凭据也限制意外权限复用。
+- 部署影响：Docker Compose 及 Kubernetes 应为每个 Host/Runtime 对配置一个强共享密钥。双方必须使用相同值才可有效保护；配置令牌的 Runtime 拒绝省略令牌或发送不同值的客户端。
 
-### Dashboard WebSocket sessions are tenant runtime objects
+### 仪表板 WebSocket 会话是租户运行时对象
 
-- Decision: A dashboard WebSocket sends an authentication frame immediately after upgrade. The server validates Account, Membership, permission, Pipeline ownership, instance, Workspace, and execution generation before registering the connection. Connection indexes, sessions, broadcasts, attachments, and resets include the complete execution scope.
-- Reason: Browser WebSocket APIs cannot attach the normal authorization headers, and a process-global `pipeline_uuid` or `session_type` index can collide across Workspaces.
+- 决策：仪表板 WebSocket 在升级后立即发送认证帧。服务端在注册连接前验证账户、成员身份、权限、流水线归属、实例、工作区及执行代际。连接索引、会话、广播、附件及重置均包含完整执行范围。
+- 原因：浏览器 WebSocket API 无法附加常规授权请求头，而进程全局 `pipeline_uuid` 或 `session_type` 索引可能跨工作区碰撞。
 
-### Read permissions never imply secret permissions
+### 读取权限永不意味着密钥权限
 
-- Decision: `resource.view` responses recursively redact Bot, Plugin, MCP, and provider credentials. Provider secrets require `provider_secret.manage`; Bot and Plugin configuration writes require `resource.manage`. Masked Plugin values can be round-tripped by a manager without overwriting the stored secret. Plugin Runtime debug credentials require `resource.manage`, not the operator-only `runtime.operate` permission.
-- Reason: A multi-user Workspace needs useful viewer access without turning every visible configuration endpoint into credential export. Plugin debug attachment can register executable code and is therefore a resource-management operation.
+- 决策：`resource.view` 响应递归脱敏机器人、插件、MCP 及供应商凭据。供应商密钥要求 `provider_secret.manage`；机器人与插件配置写入要求 `resource.manage`。管理者可往返传递脱敏插件值而不覆盖已存密钥。Plugin Runtime 调试凭据要求 `resource.manage`，而非仅操作员的 `runtime.operate` 权限。
+- 原因：多用户工作区需让查看者有实用访问权，而不将每个可见配置端点变成凭据导出。插件调试附加可注册可执行代码，因此属于资源管理操作。
 
-### Temporary credential exchanges are bound to their initiator
+### 临时凭据交换绑定发起者
 
-- Decision: Lark, Weixin, DingTalk, WeComBot, and QQOfficial one-click registration sessions require `resource.manage` and store the initiating instance, Workspace, execution generation, and principal. Status and cancellation by any other scope return the same 404 as an unknown session.
-- Reason: Random session IDs reduce guessing probability but do not authorize access to credentials returned by a completed exchange.
+- 决策：Lark、Weixin、DingTalk、WeComBot、QQOfficial 一键注册会话要求 `resource.manage`，并存储发起实例、工作区、执行代际及主体。任何其他范围查询状态或取消都返回与未知会话相同的 404。
+- 原因：随机会话 ID 降低猜测概率，但不能授权访问已完成交换返回的凭据。
 
-### Uploaded images and documents use different storage capabilities
+### 上传图片与文档使用不同存储能力
 
-- Decision: Browser images use the scoped `upload_image` owner type and may be resolved only through the opaque public-image route. RAG documents use `upload_document` and can be read, sized, or deleted only by an exact instance, Workspace, generation, and owner-type match. Legacy `upload` objects are cleanup-only.
-- Reason: Treating every upload as a public image made a leaked document key sufficient to bypass authenticated RAG access.
+- 决策：浏览器图片使用限定范围的 `upload_image` 所有者类型，仅通过不透明公开图片路由解析。RAG 文档使用 `upload_document`，仅在实例、工作区、代际及所有者类型精确匹配时读取、查询大小或删除。旧版 `upload` 对象仅可清理。
+- 原因：将每项上传都视为公开图片，会让泄漏的文档 key 足以绕过已认证 RAG 访问。
 
 ## 2026-07-19
 
-### Space OAuth state is server-issued and single-use
+### Space OAuth state 由服务端签发且单次使用
 
-- Decision: Core issues an opaque, cryptographically random OAuth state for each Space login or Account-binding attempt, stores only its digest, and consumes it exactly once within a short expiry. Login and binding states are different capabilities; a binding state is additionally bound to the authenticated Account. Caller-supplied state, including a LangBot JWT, is rejected.
-- Redirect boundary: Callback redirects are accepted only for the known callback path and an origin declared by the server-side `api.webui_url` or `api.webhook_prefix`. Request `Host` and `Origin` headers never expand this allowlist.
-- Current deployment: The OSS state store is bounded and process-local, so a Core restart safely invalidates outstanding attempts. A horizontally scaled SaaS deployment must move this exchange to an atomic, shared Control Plane store before enabling the closed Cloud bootstrap.
-- Reason: OAuth state is a narrow, one-time CSRF and flow-binding capability. Reusing a bearer JWT or trusting caller-controlled Host or Origin data would turn an authorization redirect into an Account-token theft or open-redirect primitive.
+- 决策：Core 为每次 Space 登录或账户绑定签发不透明、密码学随机的 OAuth state，仅存其摘要，并在短期过期时间内恰好消费一次。登录与绑定 state 是不同能力；绑定 state 还绑定已认证账户。拒绝调用方提供的 state，包括 LangBot JWT。
+- 重定向边界：仅接受已知回调路径及服务端 `api.webui_url` 或 `api.webhook_prefix` 声明的 origin 的回调重定向。请求 `Host` 和 `Origin` 请求头永不扩大此允许列表。
+- 当前部署：OSS state 存储有界且位于进程本地，所以 Core 重启安全地使待完成尝试失效。横向扩展的 SaaS 部署必须在启用闭源 Cloud 引导之前，将此次交换移至原子、共享控制平面存储。
+- 原因：OAuth state 是窄范围、单次使用的 CSRF 及流程绑定能力。复用 bearer JWT 或信任调用方控制的 Host 或 Origin 数据会使授权重定向成为账户令牌窃取或开放重定向的基础手段。
 
-### OAuth provider subjects, not email addresses, bind Accounts
+### OAuth 供应商主体而非电子邮件地址绑定账户
 
-- Decision: A known Space `account_uuid` may refresh the credentials of its already-bound local Account. An unknown provider subject that presents an email belonging to an existing Account is rejected, even when the normalized emails match. The Account owner must authenticate locally and use the one-time, account-bound binding flow.
-- Reason: Email is contact and display data, not a stable federated identity key. Email-only auto-linking would let provider verification drift or identity reassignment become a local Account takeover.
+- 决策：已知 Space `account_uuid` 可刷新已经绑定的本地账户凭据。未知供应商主体呈现属于现有账户的电子邮件时，即使规范化邮件匹配也拒绝。账户所有者必须本地认证，并使用单次使用、绑定账户的绑定流程。
+- 原因：电子邮件是联系及显示数据，而非稳定联合身份键。仅以邮件自动关联会使供应商验证漂移或身份重新分配变成本地账户接管。
 
-### Workspace discovery is an account-only bootstrap capability
+### 工作区发现是仅账户可用的引导能力
 
-- Decision: `ACCOUNT_TOKEN` validates the active Account JWT but intentionally cannot resolve a Workspace, receive `RequestContext`, or declare Workspace permissions. Its narrow bootstrap endpoint returns only active Workspace memberships belonging to that Account and never chooses the first Workspace when several exist. All tenant resource routes still require the explicit selector in multi-Workspace mode.
-- Reason: Requiring a Workspace header to discover the Account's Workspaces creates an authentication deadlock; allowing the bootstrap route to perform tenant actions would create an authorization bypass. Separating the two capabilities resolves the cycle without weakening tenant routes.
+- 决策：`ACCOUNT_TOKEN` 验证活跃账户 JWT，但特意不能解析工作区、接收 `RequestContext` 或声明工作区权限。其窄范围引导端点只返回该账户所属的活跃工作区成员身份；存在多个工作区时永不选择第一个。多工作区模式下所有租户资源路由仍需要显式选择器。
+- 原因：要求工作区请求头才能发现账户的工作区会造成认证死锁；允许引导路由执行租户操作会造成授权绕过。分离两种能力可解除循环而不削弱租户路由。
 
-### SQLite tenancy migrations have a verified recovery boundary
+### SQLite 租户迁移具有经验证的恢复边界
 
-- Decision: Before each destructive tenant-schema boundary, a file-backed SQLite installation creates an online-consistent backup with its source and target revisions, runs `PRAGMA quick_check`, writes a durable manifest, and fsyncs restrictive-permission files and directories. A failed boundary disposes the engine, removes stale journal sidecars, atomically restores the verified source revision, and verifies the restored database before startup continues.
-- Compatibility: In-memory SQLite cannot provide this recovery guarantee and is rejected for destructive production migration boundaries; it remains usable in tests that create the final schema directly.
-- Reason: SQLite batch table rebuilds can leave an installation between schemas if a process or migration fails. A verified pre-boundary image makes retry behavior recoverable instead of merely idempotent in the happy path.
+- 决策：每个破坏性租户模式边界之前，基于文件的 SQLite 安装创建在线一致备份，记录来源及目标修订版本，运行 `PRAGMA quick_check`，写入持久 manifest，并对权限受限的文件及目录 fsync。边界失败则销毁引擎、移除陈旧日志伴随文件、以原子方式恢复已验证源修订版本，并在继续启动前验证恢复数据库。
+- 兼容性：内存 SQLite 无法提供此恢复保证，在破坏性生产迁移边界被拒绝；直接创建最终模式的测试中仍可使用。
+- 原因：SQLite 批量重建表时，进程或迁移失败可能使安装处于两个模式之间。经验证的边界前镜像让重试行为可恢复，而非仅在顺利路径中幂等。
 
-### Execution generation is an execution revocation capability
+### 执行代际是一种执行撤销能力
 
-- Decision: RuntimeBot, RuntimePipeline, background tasks, object storage, Plugin Runtime, MCP, RAG, and Box operations carry the complete instance, Workspace, and execution-generation scope. The current schema and wire compatibility field remains `placement_generation` until a coordinated rename. They revalidate the active execution binding before accessing a provider or transport; long-running calls validate again before accepting results. A stale generation is fenced before it can read, write, or reuse a cached object.
-- Plugin boundary: Each locally launched plugin receives a short-lived, one-use registration capability bound to the expected manifest identity and execution scope. The production child environment does not inherit the reusable debug credential, and Host APIs derive scope from the trusted connection and action context.
-- Box boundary: Persistent skill content remains Workspace-scoped, while session/process state and relay requests also include execution generation. A generation change retires matching live sessions and closes a stale relay before further stdin, stdout, or file operations.
-- Transaction boundary: Request admission and runtime side effects are fenced in this branch, but ordinary tenant database mutations do not yet hold a generation-aware lock through commit. The closed Cloud bootstrap must remain disabled until Core provides the shared-write/exclusive-cutover transaction primitive and a generation-stamped outbox (or an equivalent atomic publish fence). The OSS singleton policy has a fixed local generation and cannot trigger an execution-owner cutover.
-- Durable-object boundary: Current opaque storage keys include generation and therefore fail closed after a generation change. That is safe for OSS's fixed generation, but a Cloud cutover must not strand durable KB files, images, or plugin references. Cloud v2 must publish stable final object identities from generation-scoped staging, or perform an atomic object-and-reference migration before activating the new generation.
-- Reason: Workspace UUID prevents cross-tenant collisions, but it cannot revoke work after execution ownership changes or is fenced. Execution generation is the monotonic revocation value that makes old runtimes unusable; it does not express membership in a product-level deployment entity.
+- 决策：RuntimeBot、RuntimePipeline、后台任务、对象存储、Plugin Runtime、MCP、RAG 及 Box 操作均携带完整的实例、工作区及执行代际范围。当前模式及线协议兼容字段在协同重命名前仍为 `placement_generation`。访问供应商或传输前重新验证活跃执行绑定；长时间调用在接受结果前再次验证。在旧代际能够读取、写入或复用缓存对象前设置隔离标记。
+- 插件边界：每个本地启动插件接收短期、单次使用的注册能力，绑定预期 manifest 身份及执行范围。生产子进程环境不继承可复用调试凭据；Host API 从可信连接及 action 上下文推导范围。
+- Box 边界：持久技能内容仍限定于工作区，而会话/进程状态与中继请求还包含执行代际。代际改变会退役匹配的活跃会话，并在进一步 stdin、stdout 或文件操作之前关闭陈旧中继。
+- 事务边界：此分支隔离请求准入及运行时副作用，但普通租户数据库变更尚未持有代际感知锁直至提交。闭源 Cloud 引导必须保持禁用，直到 Core 提供共享写入/独占切换事务原语及带代际标记的 outbox（或等效原子发布屏障）。OSS 单例策略具有固定本地代际，无法触发执行所有者切换。
+- 持久对象边界：当前不透明存储键含代际，因此代际变化后关闭式失败。这对 OSS 固定代际安全，但 Cloud 切换不可使持久知识库文件、图片或插件引用无法访问。Cloud v2 必须从带代际范围的暂存发布稳定最终对象身份，或在激活新代际前执行原子对象及引用迁移。
+- 原因：工作区 UUID 防止跨租户碰撞，但不能在执行所有权改变或被隔离之后撤销工作。执行代际是使旧运行时不可用的单调撤销值；不代表产品级部署实体中的成员身份。
 
-### Long-lived WebSockets continuously revalidate authority
+### 长期 WebSocket 持续重新验证权限
 
-- Decision: Dashboard WebSockets re-authenticate the Account, Membership, permission, resource ownership, instance, Workspace, and execution generation for every inbound message, not only during the initial frame. A changed role, removed Membership, or fenced execution binding takes effect without waiting for reconnect.
-- Public embed boundary: The embed connection re-resolves its Bot before every message and rejects a Bot that was disabled, deleted, moved, or rebound. The public connection may identify a Bot, but it cannot make the initial Bot object an indefinite authorization capability.
-- Reason: Authorization and resource state can change while a socket remains open. Connection-time validation alone leaves a revocation gap.
+- 决策：仪表板 WebSocket 在每条入站消息时重新认证账户、成员身份、权限、资源归属、实例、工作区及执行代际，而非仅在初始帧。角色改变、成员身份移除或执行绑定被隔离无需等待重连即可生效。
+- 公开嵌入边界：嵌入连接在每条消息前重新解析机器人，并拒绝被禁用、删除、移动或重新绑定的机器人。公开连接可识别机器人，但不能将初始机器人对象变成无限期授权能力。
+- 原因：套接字保持打开时，授权及资源状态可能改变。仅在连接时验证会留下撤销缺口。
 
-### Legacy vector migration is an OSS-local compatibility path
+### 旧版向量迁移是仅 OSS 本地兼容路径
 
-- Decision: Status, backup, execute, dismiss, and background entry points for legacy global vector collections require an active local Workspace binding under `SingleWorkspacePolicy`. A `cloud_projection` Workspace cannot observe or migrate the old global collection, even when it carries a legacy marker.
-- Reason: The legacy collection predates tenant ownership. Treating it as a SaaS fallback would expose one installation's historical vectors to an arbitrary projected Workspace.
+- 决策：旧版全局向量集合的状态、备份、执行、解除及后台入口要求 `SingleWorkspacePolicy` 下活跃本地工作区绑定。`cloud_projection` 工作区无法观察或迁移旧全局集合，即使携带旧版标记。
+- 原因：旧版集合早于租户所有权。将其视为 SaaS 回退会向任意投影工作区暴露一个安装的历史向量。
 
-### External errors and persisted URLs are redacted centrally
+### 外部错误与持久化 URL 在中心位置脱敏
 
-- Decision: Unhandled HTTP and webhook failures return a stable `internal_error` response and request ID, and expose that ID in `X-Request-Id`; the detailed exception is retained only in server logs correlated by the same ID. Explicit domain and validation errors keep their documented status and code.
-- Secret boundary: Shared sanitization removes URL user information and masks sensitive query parameters before provider or MCP configuration is serialized, logged, or shown to a reader. Masked placeholders can be round-tripped by an authorized manager without replacing the stored secret.
-- Reason: Tenant isolation is incomplete if framework exceptions, connection URLs, or configuration reads can export credentials across otherwise authorized interfaces.
+- 决策：未处理的 HTTP 及 webhook 失败返回稳定 `internal_error` 响应及请求 ID，并在 `X-Request-Id` 公开该 ID；详细异常仅保留在通过相同 ID 关联的服务端日志中。显式领域及验证错误保留文档规定的状态与代码。
+- 密钥边界：共享脱敏在供应商或 MCP 配置序列化、记录日志或向读取者展示前移除 URL 用户信息，并掩码敏感查询参数。获授权的管理者可往返传递掩码占位符而不替换已存密钥。
+- 原因：如果框架异常、连接 URL 或配置读取可从其他已授权接口导出凭据，则租户隔离不完整。
 
-### Box is one shared control plane with one admitted sandbox per Workspace
+### Box 是共享控制平面，每工作区准入一个沙箱
 
-- Decision: The logical instance has one shared Box Runtime control plane, implemented by one Runtime replica in M0. A closed entitlement adapter projects generic `managed_sandbox` capability and `managed_sandbox_sessions` limit; Core and Runtime never branch on a plan name. An eligible Workspace receives at most one persistent logical `global` session, while each ordinary command remains a one-shot nsjail process. Managed processes and network are disabled in the first Cloud release.
-- Storage boundary: Core and Runtime prove they see the same durable volume with an authenticated random-marker challenge. Attachments use opaque query UUID directories and link-free dirfd operations. Skill packages remain in the Runtime-owned Workspace store and enter a sandbox only as a read-only logical-name mount; Python environments and caches live in the tenant's writable Workspace.
-- Resource boundary: Cloud readiness requires cgroup v2 plus hard byte and inode limits for Workspace files, Skill storage, root, tmp, and home. The existing directory scan is only a compatibility soft check. Plain nsjail reports these storage capabilities as unavailable, so Cloud Box intentionally cannot start until the greenfield deployment supplies and verifies a real quota provider.
-- Archive boundary: Skill ZIP processing is bounded by compressed input, entry count, per-entry size, total uncompressed size, and compression ratio, and rejects links, non-regular entries, duplicates, and path escape before streaming extraction.
-- Reason: A shared supervisor removes per-Workspace services and idle control-plane cost, but storage and process admission must still fail closed at the untrusted execution boundary.
+- 决策：逻辑实例具有一个共享 Box Runtime 控制平面，在 M0 中由一个 Runtime 副本实现。闭源权益适配器投影通用 `managed_sandbox` 能力及 `managed_sandbox_sessions` 限制；Core 和 Runtime 永不按套餐名分支。符合资格的工作区最多获得一个持久逻辑 `global` 会话，而每个普通命令仍为一次性 nsjail 进程。首个 Cloud 发布版本禁用托管进程及网络。
+- 存储边界：Core 与 Runtime 通过已认证的随机标记挑战证明能看到相同的持久卷。附件使用不透明查询 UUID 目录及不含链接的 dirfd 操作。技能包保留于 Runtime 所有的工作区存储，仅以只读逻辑名称挂载进入沙箱；Python 环境与缓存位于租户可写工作区。
+- 资源边界：Cloud 就绪要求 cgroup v2，以及工作区文件、技能存储、root、tmp 及 home 的硬字节及 inode 限制。现有目录扫描仅是兼容性软检查。普通 nsjail 报告这些存储能力不可用，因此 Cloud Box 故意无法启动，直到全新部署提供并验证真正配额供应商。
+- 归档边界：技能 ZIP 处理受压缩输入、条目数量、每条目大小、总解压大小及压缩比限制；流式解压前拒绝链接、非普通条目、重复项及路径逃逸。
+- 原因：共享监督器消除每工作区服务及空闲控制平面成本，但存储及进程准入在不可信执行边界仍须关闭式失败。
 
-### Cloud business data and vectors share one PostgreSQL schema
+### Cloud 业务数据与向量共享一个 PostgreSQL 模式
 
-- Decision: SaaS uses one PostgreSQL business database and shared schema. Every tenant row has an explicit Workspace key; application scope is the first boundary and precise `ENABLE` plus `FORCE ROW LEVEL SECURITY` policies are the second. The Cloud runtime role must be non-owner and have neither superuser nor `BYPASSRLS`.
-- Vector boundary: pgvector is the Cloud default in the same business database. Vectors use `(workspace_uuid, knowledge_base_uuid, vector_id)` identity, an untyped vector column with explicit checked dimension, and release-created partial expression indexes for the enabled dimensions. Cloud never falls back to Chroma or performs vector DDL at runtime.
-- Transaction boundary: A tenant UoW binds `SET LOCAL` and SQL to one transaction. Long-running pipeline and streaming MCP execution carry a trusted transaction-free tenant scope; each database helper opens a short scoped transaction, avoiding a held pool connection during LLM or network waits. Detached tasks start only after commit and create their own short UoW; rollback cancels them.
-- Schema boundary: The first release has exactly one business schema, `public`. Both migrator and runtime sessions must report `current_schema() = 'public'` and `current_schemas(false) = ARRAY['public']`; the runtime role and business database must not carry a `search_path` override. Runtime startup validates this before using the prepared schema and reruns the complete catalog and privilege validation on every process start; it never runs DDL.
-- Session boundary: Both Cloud modes require `session_replication_role = 'origin'`, `row_security = 'on'`, and `lo_compat_privileges = 'off'`. Every persistent setting applicable to the runtime role or current business database in `pg_db_role_setting` is rejected, even if its present value appears safe; tenant context remains transaction-local application state rather than a persistent role/database override.
-- Grant boundary: The migrator grants the runtime role direct `CONNECT` on the dedicated business database and `USAGE` on `public`; exact `SELECT, INSERT, UPDATE, DELETE` on every allowlisted business table; `SELECT` only on `alembic_version`; and exact `USAGE, SELECT` on business-owned sequences. It grants neither `CREATE`, `TRUNCATE`, `REFERENCES`, `TRIGGER`, sequence `UPDATE`, nor any privilege with `WITH GRANT OPTION`, and grants nothing on other relations or schemas.
-- Role boundary: The runtime identity is a `LOGIN` role with no superuser, `BYPASSRLS`, `CREATEDB`, `CREATEROLE`, or replication attribute; no role membership in any direction, including acting as grantor; no ownership of the business database, `public` schema, relations, sequences, routines, or extensions; no column ACLs; and no use, create, or ownership in another non-system schema. Neither the runtime role nor `PUBLIC` may have an explicit routine or parameter ACL, and the runtime role may not effectively execute any `SECURITY DEFINER` routine, including an extension-owned one. PostgreSQL's default `TEMP` privilege inherited from `PUBLIC` is an explicit first-release compatibility decision for this dedicated business database, not a direct runtime-role grant.
-- Catalog boundary: The business database must contain `vector` and may contain no extension other than `plpgsql` and `vector`; the runtime role owns neither. It contains no foreign data wrapper, foreign server, or user mapping. These checks remove catalog-level escape paths without forbidding the ordinary implicit execution of non-`SECURITY DEFINER` built-in routines.
-- Migration boundary: In the first release, the migrator and runtime URLs must name the same normalized PostgreSQL host, port, and database while using different roles. The migrator owns the application schema, establishes the exact allowlist above, and validates both required access and every prohibited escalation path before releasing the advisory lock. An exact Alembic head, RLS checks, and pgvector table/index/constraint validation remain mandatory; concurrent Jobs fail explicitly and are retried by orchestration.
-- Deployment boundary: PostgreSQL roles are cluster-wide, while the in-database audit proves only the target business database contract. SaaS production must therefore use a dedicated PostgreSQL cluster or endpoint that exposes only this business database to the runtime credential, or enforce and test an HBA/proxy policy proving that the credential cannot connect to any other database. This external connectivity proof is still an incomplete SaaS activation gate.
-- Endpoint evolution: A future deployment may use a direct endpoint for migrations and a pooler endpoint for runtime traffic. That topology may relax literal host/port equality only after both endpoints are proven to reach the same database through a database-internal, migrator-owned cluster identity that the runtime role can read but cannot create, alter, or spoof.
-- Legacy pgvector boundary: Revision 0013 records the exact `ENABLE` and `FORCE ROW LEVEL SECURITY` state of each RLS-protected source table, temporarily suspends those source policies as their table owner inside the migration transaction, and restores every table to its recorded state in `finally`. The migrator does not require superuser or `BYPASSRLS` for this data move.
-- Activation gate: The shared schema, pgvector adapter, and database-local runtime audit are implemented, but the external cluster/endpoint or HBA/proxy connectivity proof remains deployment work. Ordinary business writes also do not yet hold a generation-aware fence through commit; a generation-stamped outbox (or equivalent atomic publish fence) and stable durable-object references across generation cutover remain required before SaaS activation.
-- Reason: Sharing one database and pool keeps marginal Workspace cost low, while transaction-local context and RLS prevent that shared storage from becoming shared authority.
+- 决策：SaaS 使用一个 PostgreSQL 业务数据库与共享模式。每个租户行有显式工作区键；应用范围是第一边界，精确 `ENABLE` 及 `FORCE ROW LEVEL SECURITY` 策略是第二边界。Cloud 运行时角色必须非所有者，既不是 superuser，也无 `BYPASSRLS`。
+- 向量边界：pgvector 是 Cloud 默认方案，位于同一业务数据库。向量以 `(workspace_uuid, knowledge_base_uuid, vector_id)` 为身份，采用未指定类型维度的 vector 列并显式检查维度，使用发布阶段为启用维度创建的部分表达式索引。Cloud 永不回退 Chroma，也不在运行时执行向量 DDL。
+- 事务边界：租户 UoW 将 `SET LOCAL` 与 SQL 绑定到同一事务。长时间流水线及流式 MCP 执行携带可信无事务租户范围；各数据库助手打开短范围事务，避免在 LLM 或网络等待期间占用池连接。分离任务仅在提交后开始并创建自己的短 UoW；回滚取消它们。
+- 模式边界：首个发布版本恰好一个业务模式 `public`。迁移器及运行时会话均需报告 `current_schema() = 'public'` 与 `current_schemas(false) = ARRAY['public']`；运行时角色及业务数据库不能含 `search_path` 覆盖。运行时启动在使用已准备模式前验证此项，每次进程启动重新执行完整目录及权限验证；永不运行 DDL。
+- 会话边界：两种 Cloud 模式均要求 `session_replication_role = 'origin'`、`row_security = 'on'` 及 `lo_compat_privileges = 'off'`。拒绝 `pg_db_role_setting` 中适用于运行时角色或当前业务数据库的任何持久设置，即使当前值看似安全；租户上下文仍为事务本地应用状态而非持久角色/数据库覆盖。
+- 授权边界：迁移器向运行时角色授予专用业务数据库的直接 `CONNECT` 与 `public` 的 `USAGE`；每张允许列表中业务表的精确 `SELECT, INSERT, UPDATE, DELETE`；`alembic_version` 的仅 `SELECT`；业务所有序列的精确 `USAGE, SELECT`。不授予 `CREATE`、`TRUNCATE`、`REFERENCES`、`TRIGGER`、序列 `UPDATE` 或任何带 `WITH GRANT OPTION` 的权限，其他关系或模式完全不授权。
+- 角色边界：运行时身份是无 superuser、`BYPASSRLS`、`CREATEDB`、`CREATEROLE` 或复制属性的 `LOGIN` 角色；不存在任何方向的角色成员身份，包括充当授权者；不拥有业务数据库、`public` 模式、关系、序列、例程或扩展；无列 ACL；在其他非系统模式中无使用、创建或所有权。运行时角色和 `PUBLIC` 均不可具有显式例程或参数 ACL，运行时角色不可实际执行任何 `SECURITY DEFINER` 例程，包括扩展所拥有的例程。PostgreSQL 从 `PUBLIC` 继承的默认 `TEMP` 权限，是针对此专用业务数据库的显式首发兼容性决策，不是直接运行时角色授权。
+- 目录边界：业务数据库必须包含 `vector`，除 `plpgsql` 及 `vector` 外不允许任何扩展；运行时角色不拥有两者。数据库不包含外部数据包装器、外部服务或用户映射。这些检查移除目录级逃逸路径，不禁止正常隐式执行非 `SECURITY DEFINER` 内置例程。
+- 迁移边界：首发中迁移器与运行时 URL 必须指定相同规范化 PostgreSQL 主机、端口及数据库，但使用不同角色。迁移器拥有应用模式，建立上述精确允许列表，并在释放 advisory lock 前验证所需访问及所有禁止的提权路径。精确 Alembic head、RLS 检查及 pgvector 表/索引/约束验证仍为必需；并发 Job 显式失败并由编排器重试。
+- 部署边界：PostgreSQL 角色是集群级的，而数据库内审计只能证明目标业务数据库契约。SaaS 生产因此必须使用专用 PostgreSQL 集群或仅向运行时凭据公开此业务数据库的端点，或者执行并测试 HBA/代理策略，证明凭据不能连接任何其他数据库。该外部连接性证明仍是未完成的 SaaS 激活门槛。
+- 端点演进：未来部署可能使用直接端点进行迁移、连接池端点承载运行时流量。只有通过数据库内部、迁移器拥有、运行时角色可读取但无法创建、更改或伪造的集群身份，证明两个端点到达同一数据库后，该拓扑才可放宽主机/端口字面相等要求。
+- 旧版 pgvector 边界：修订 0013 记录每张受 RLS 保护源表的精确 `ENABLE` 及 `FORCE ROW LEVEL SECURITY` 状态，在迁移事务中作为其表所有者临时暂停源策略，并在 `finally` 中将每张表恢复到所记录状态。此次数据迁移不要求迁移器有 superuser 或 `BYPASSRLS`。
+- 激活门槛：共享模式、pgvector 适配器及数据库本地运行时审计已实现，但外部集群/端点或 HBA/代理连接性证明仍是部署工作。普通业务写入尚未持有代际感知隔离标记直至提交；SaaS 激活前仍需带代际标记的 outbox（或等效原子发布屏障），以及跨代际切换的稳定持久对象引用。
+- 原因：共享一个数据库及池使工作区边际成本较低，而事务本地上下文及 RLS 防止该共享存储成为共享权限。
 
-### stdio MCP has an independent deployment gate
+### stdio MCP 有独立部署门槛
 
-- Decision: `mcp.stdio.enabled` is independent of Box availability and entitlement. OSS defaults it on for compatibility; Cloud requires it off at bootstrap and enforces the same gate on create, update, test, startup loading, and final runtime execution.
-- Reason: Treating Box availability as stdio permission would silently create another persistent `mcp-shared` sandbox for each Workspace and bypass the one-sandbox subscription and cost boundary.
+- 决策：`mcp.stdio.enabled` 独立于 Box 可用性和权益。OSS 默认启用以兼容；Cloud 要求引导期间关闭，并在创建、更新、测试、启动加载及最终运行时执行上执行相同门槛。
+- 原因：若将 Box 可用性当作 stdio 权限，会为每工作区静默创建另一个持久 `mcp-shared` 沙箱，绕过单沙箱订阅及成本边界。
 
 ## 2026-07-20
 
-### The tenant UoW owns its task, root transaction, bind, and scope
+### 租户 UoW 拥有任务、根事务、绑定及范围
 
-- Decision: A tenant UoW creates one task-owned `TenantScopedAsyncSession` and one root transaction. Public commit, rollback, close, connection, bind, nested-transaction, synchronous-Session, live-streaming, raw SQL, public execution options, and public `set_config` paths fail closed and mark the transaction rollback-only. ORM objects cannot expose a usable synchronous Session, captured methods cannot run in child tasks, an explicit foreign bind is rejected, and a captured Session is permanently retired when its UoW exits rather than being reset for reuse. Tenant scope is installed only through a private UoW capability; pgvector index-plan `SET LOCAL`/`EXPLAIN` diagnostics use a test/operator connection rather than the business Session API.
-- SQL boundary: Public UoW calls accept only structured SQLAlchemy query and DML trees. `TextClause`, literal SQL columns, textual labels, prefixes/suffixes/hints, statement execution options, `VALUES` roots, `INSERT FROM SELECT`, `EXTRACT`, literal-execute parameters, unknown/custom AST nodes, forced-unquoted identifiers, named `ON CONFLICT` constraints, unknown dialect post-values clauses, and untrusted casts/types fail closed. PostgreSQL/SQLite `ON CONFLICT DO UPDATE` and batch-insert containers are traversed explicitly because SQLAlchemy's standard visitor omits their executable values. Function classes are exactly allowlisted as `count`, `coalesce`, `sum`, `now`, `length`, and `nullif`; the only custom operator/cast admitted is the validated pgvector cosine operator and `Vector` cast.
-- Legacy migration boundary: The local-only RAG backup restore uses explicit table and column objects, never raw SQL, but deliberately leaves legacy values untyped. This preserves SQLite's string-valued `DATETIME` rows and both the historical PostgreSQL `TEXT` and fresh-schema `JSON` settings columns while keeping every value bound rather than interpolated.
-- ORM boundary: SQLAlchemy `SessionEvents` are unsupported on a tenant-scoped Session. If a listener is registered before or during a UoW, the operation fails before the callback executes and cleanup proceeds against an empty dispatch surface. Public `get`, `get_one`, `refresh`, and `merge` reject caller-supplied loader, bind, lock, shard, and execution options. Flush, implicit autoflush, and commit reject a SQL expression assigned to a mapped attribute before it can reach the compiler. Tenant code uses the async Session directly; relationships use eager loading or explicit `await session.refresh(entity, [attribute])`. LangBot's persistence base does not expose `AsyncAttrs.awaitable_attrs` as a supported tenant API.
-- Compiler trust boundary: This guard prevents accidental scope/transaction escape by trusted LangBot Core code; it is not an in-process Python sandbox. Registered SQLAlchemy compilers and mapped schema metadata are trusted boot-time code. The fail-closed traversal of dialect containers necessarily covers SQLAlchemy private fields, so dependency upgrades require the regression suite and remain pinned until verified. Untrusted plugins cannot import or call this Session because they remain isolated in Plugin Runtime child processes.
-- Result boundary: A caught database or boundary failure rolls back the root transaction and cancels after-commit work. Buffered results contain only already-authorized rows and no live connection; live database results cannot escape the UoW operation.
-- Reason: `SET LOCAL` plus RLS protects a tenant only while every statement stays on the same owned connection and callers cannot end the transaction, replace the GUC, recover the synchronous proxy, or route a statement through another bind.
+- 决策：租户 UoW 创建一个任务拥有的 `TenantScopedAsyncSession` 及一个根事务。公开 commit、rollback、close、connection、bind、嵌套事务、同步 Session、实时流式、原始 SQL、公开执行选项及公开 `set_config` 路径关闭式失败，并将事务标记为仅回滚。ORM 对象不能公开可用同步 Session，捕获的方法不能在子任务中运行，显式外部 bind 被拒绝，捕获的 Session 在其 UoW 退出时永久退役而非重置复用。租户范围仅通过私有 UoW 能力安装；pgvector 索引计划 `SET LOCAL`/`EXPLAIN` 诊断使用测试/操作员连接而非业务 Session API。
+- SQL 边界：公开 UoW 调用只接受结构化 SQLAlchemy 查询与 DML 树。`TextClause`、字面 SQL 列、文本标签、前缀/后缀/提示、语句执行选项、`VALUES` 根、`INSERT FROM SELECT`、`EXTRACT`、literal-execute 参数、未知/自定义 AST 节点、强制不带引号标识符、命名 `ON CONFLICT` 约束、未知方言 post-values 子句及不可信转换/类型关闭式失败。PostgreSQL/SQLite `ON CONFLICT DO UPDATE` 及批量插入容器显式遍历，因为 SQLAlchemy 标准 visitor 省略其中可执行值。函数类精确允许列表为 `count`、`coalesce`、`sum`、`now`、`length` 及 `nullif`；仅允许已验证的 pgvector 余弦运算符及 `Vector` 转换这一自定义运算符/转换。
+- 旧版迁移边界：仅本地 RAG 备份恢复使用显式表和列对象，绝不用原始 SQL，但故意保留旧版值不带类型。这样保留 SQLite 字符串值 `DATETIME` 行以及历史 PostgreSQL `TEXT` 与新模式 `JSON` 设置列，同时使每个值保持绑定而非插值。
+- ORM 边界：租户范围 Session 不支持 SQLAlchemy `SessionEvents`。如果在 UoW 之前或期间注册监听器，操作在回调执行前失败，并在空分发接口上进行清理。公开 `get`、`get_one`、`refresh` 及 `merge` 拒绝调用方提供的加载器、bind、锁、分片及执行选项。Flush、隐式 autoflush 及 commit 拒绝赋给映射属性的 SQL 表达式，避免其到达编译器。租户代码直接使用异步 Session；关系使用预加载或显式 `await session.refresh(entity, [attribute])`。LangBot 持久化基类不将 `AsyncAttrs.awaitable_attrs` 公开为受支持租户 API。
+- 编译器信任边界：该防护防止可信 LangBot Core 代码意外逃逸范围/事务；并非进程内 Python 沙箱。注册的 SQLAlchemy 编译器及映射模式元数据是可信启动时代码。关闭式遍历方言容器必然涉及 SQLAlchemy 私有字段，因此依赖升级要求运行回归套件，验证前保持锁定。不可信插件不能导入或调用该 Session，因为它们仍在 Plugin Runtime 子进程中隔离。
+- 结果边界：捕获数据库或边界失败时回滚根事务并取消提交后工作。缓冲结果仅包含已授权行，不含活跃连接；实时数据库结果不得逃逸 UoW 操作。
+- 原因：`SET LOCAL` 加 RLS 仅在每条语句保持同一拥有的连接，且调用方无法结束事务、替换 GUC、恢复同步代理或通过其他 bind 路由语句时保护租户。
 
-### Parallel request work re-enters tenant scope explicitly
+### 并行请求工作显式重新进入租户范围
 
-- Decision: Child coroutines created by request-level `asyncio.gather` open their own explicit transaction-free tenant scope before calling persistence-backed Plugin, MCP, or Skill operations. They never inherit the parent's active database Session.
-- Reason: Python copies ContextVars into child tasks, but SQLAlchemy Sessions are not task-safe and task identity is part of the tenant UoW boundary.
+- 决策：请求级 `asyncio.gather` 创建的子协程在调用依赖持久化的 Plugin、MCP 或 Skill 操作前打开自己显式无事务租户范围。它们永不继承父级活跃数据库 Session。
+- 原因：Python 将 ContextVars 复制到子任务，但 SQLAlchemy Session 不具任务安全性，且任务身份属于租户 UoW 边界。
 
-### Ordinary monitoring is readable; audit and export remain privileged
+### 普通监控可读取；审计和导出仍为高权限
 
-- Decision: Workspace monitoring dashboards, Bot logs, sessions, messages, calls, errors, and feedback require `resource.view`. Monitoring export requires `data.export`; system/runtime audit logs keep `audit.view`. Frontend tabs and controls use the same split.
-- Reason: A Viewer needs useful read-only product observability, while bulk data extraction and privileged runtime/system logs are separate capabilities.
+- 决策：工作区监控仪表板、机器人日志、会话、消息、调用、错误及反馈要求 `resource.view`。监控导出要求 `data.export`；系统/运行时审计日志保留 `audit.view`。前端标签及控件采用相同划分。
+- 原因：查看者需要有用的只读产品可观测能力，而批量数据提取与高权限运行时/系统日志是独立能力。
 
-### Invitation failures survive login without contradictory success state
+### 邀请失败在登录后保留，不产生矛盾成功状态
 
-- Decision: Invitation terminal codes map to stable browser states. A login-mediated email mismatch preserves the fragment-captured secret only in session storage, returns to the acceptance page with the stable error code, and suppresses the generic login-success toast. A transient acceptance failure retains the authenticated session and offers the same one-time invitation for retry. Invalid Bearer tokens on acceptance map to the normal authentication error instead of an internal failure.
-- Reason: Invitation acceptance crosses signed-out and authenticated states; losing or masking the domain error makes recovery ambiguous and can present contradictory UI feedback.
+- 决策：邀请终止代码映射到稳定浏览器状态。经登录处理的电子邮件不匹配仅在会话存储中保留从 fragment 捕获的密钥，以稳定错误代码返回接受页面，并抑制通用登录成功提示。临时接受失败保留已认证会话，并提供同一单次邀请供重试。接受时无效 Bearer 令牌映射至正常认证错误，而非内部故障。
+- 原因：邀请接受跨越退出登录与认证状态；丢失或掩盖领域错误会使恢复含糊，并可能产生矛盾 UI 反馈。
 
-### Shared Plugin Runtime starts only from verified desired state
+### 共享 Plugin Runtime 仅从已验证期望状态启动
 
-- Decision: SDK shared mode waits for immutable runtime configuration before inspecting plugin state, never scans or launches legacy `data/plugins`, and rejects legacy install/restart/delete/upgrade control actions. Worker RPC files use installation-private directories with aggregate size enforcement, and resident nsjail workers explicitly disable the default 600-second wall-time limit.
-- Remaining gate: completion-callback recovery, jittered per-installation backoff, globally bounded restart launch admission, Runtime-level circuit breaking, one half-open probe, and worker ready timeout are implemented. Production cross-tenant fault injection must still prove the restart-storm controls. Hard installation disk quota and production egress policy remain Cloud activation requirements; Linux nsjail/cgroup CPU, memory-plus-swap, PID, namespace, and cgroup-reaping behavior have real-container evidence.
-- Reason: A shared supervisor reduces per-Workspace services only if legacy global paths, writable transfer state, and lifecycle defaults cannot bypass installation isolation.
+- 决策：SDK 共享模式等待不可变运行时配置，再检查插件状态；永不扫描或启动旧版 `data/plugins`，拒绝旧版安装/重启/删除/升级控制 action。工作进程 RPC 文件使用安装私有目录，并执行总大小限制；驻留 nsjail 工作进程显式禁用默认 600 秒墙钟时间限制。
+- 剩余门槛：完成回调恢复、带抖动的每安装退避、全局有界重启启动准入、Runtime 级熔断、单个半开探针及工作进程 ready 超时已实现。生产跨租户故障注入仍需证明重启风暴控制。安装硬磁盘配额及生产出站策略仍是 Cloud 激活要求；Linux nsjail/cgroup CPU、内存加 swap、PID、命名空间及 cgroup 回收行为有真实容器证据。
+- 原因：只有旧版全局路径、可写传输状态及生命周期默认值不能绕过安装隔离时，共享监督器才能减少每工作区服务。
 
 ## 2026-07-24
 
-### Cloud v2 remains a modular monolith with one closed adapter
+### Cloud v2 保持模块化单体，仅有一个闭源适配器
 
-- Decision: Workspace directory, plans, subscriptions, payment fulfillment, entitlements, usage, and signed runtime feeds are implemented as modules in the existing Space service and PostgreSQL database. The only separately packaged closed component is the thin Core bootstrap/control-plane adapter; it verifies signed data and owns no business state.
-- Compatibility: The legacy Pod card and fulfillment path remain visible only to accounts with old subscriptions. New purchases create Workspace subscriptions and never provision a per-user LangBot Pod.
-- Reason: A separate tenancy or billing service would add deployment, queue, network, and consistency cost without providing an isolation boundary. The signed adapter keeps SaaS logic closed while Core retains the ORM, RLS, authorization, and runtime enforcement boundary.
+- 决策：工作区目录、套餐、订阅、支付履约、权益、用量及签名运行时数据源作为模块在现有 Space 服务及 PostgreSQL 数据库中实现。唯一独立打包的闭源组件是薄层 Core 引导/控制平面适配器；其验证签名数据，不拥有业务状态。
+- 兼容性：旧版 Pod 卡及履约路径仅对具有旧订阅的账户可见。新购买创建工作区订阅，永不为每个用户供应 LangBot Pod。
+- 原因：独立租户或计费服务会增加部署、队列、网络及一致性成本，却不提供隔离边界。签名适配器让 SaaS 逻辑维持闭源，同时 Core 保留 ORM、RLS、授权及运行时执行边界。
 
-### Registration creates data, not infrastructure
+### 注册创建数据而非基础设施
 
-- Decision: Account registration and personal Workspace creation share one transaction and include an active owner membership, Free subscription, entitlement snapshot, and outbox notifications. Repair is idempotent for older accounts. Empty Workspace creation starts no Plugin worker, Box sandbox, database, queue, bucket, or tenant service.
-- Activation: This automatic Cloud v2 transaction is enabled only when Space has an explicit valid `CLOUD_V2_INSTANCE_UUID`. A legacy marketplace-only Space deployment with no Cloud v2 instance configured keeps its existing Account registration path; Cloud v2 internal endpoints still fail closed instead of inventing an instance identity.
-- Billing boundary: Core and runtimes consume only generic capability and numeric-limit entitlements. They never branch on `free` or `pro`; plan names, prices, payment providers, and fulfillment stay in Space.
-- Reason: This keeps the marginal cost of a new user close to a few PostgreSQL rows while preserving an immediate, usable Workspace.
+- 决策：账户注册与个人工作区创建共享一个事务，包括活跃所有者成员身份、Free 订阅、权益快照及 outbox 通知。对旧账户的修复是幂等的。空工作区创建不启动 Plugin 工作进程、Box 沙箱、数据库、队列、存储桶或租户服务。
+- 激活：仅当 Space 具有显式有效的 `CLOUD_V2_INSTANCE_UUID` 时启用此自动 Cloud v2 事务。未配置 Cloud v2 实例的旧版仅市场 Space 部署保持现有账户注册路径；Cloud v2 内部端点仍关闭式失败，不虚构实例身份。
+- 计费边界：Core 及运行时仅消费通用能力与数字限制权益。永不按 `free` 或 `pro` 分支；套餐名称、价格、支付供应商及履约留在 Space。
+- 原因：这使每个新用户的边际成本接近几行 PostgreSQL 数据，同时保留即时可用的工作区。
 
-### Directory bootstrap is full; steady-state projection is per Workspace
+### 目录引导为全量；稳定状态投影按工作区进行
 
-- Decision: Space generates the initial signed directory snapshot and its outbox high-water mark in one read-only PostgreSQL `REPEATABLE READ` transaction. After bootstrap, each event page names affected Workspaces and Core fetches one signed `directory.delta` for that set. Missing requested Workspaces are tombstones; unrelated Workspaces are untouched.
-- Cursor boundary: A delta carries no event cursor. Each signed event page carries the transaction-consistent current high-water mark, while Core advances only to the final event it actually consumed, even when the authoritative delta already contains a later revision. Event payload Workspace and revision fields must exactly match the signed event envelope; readiness is renewed only after the replica-local cursor reaches the signed high-water and the shared projection is not ahead.
-- Replica boundary: Every Core replica owns a process-local consumer cursor because its verified entitlement cache is process-local. Replicas share the PostgreSQL projection high-water mark and inbox. The state separately records which cursor range was atomically subsumed by a full snapshot, so a lagging replica can add missing receipts within that coverage and refresh its local caches without repeating tenant mutations; a missing receipt beyond snapshot coverage fails closed.
-- Reason: A shared consumer cursor would let one replica starve another replica's local cache, while a full snapshot on every change would make steady-state cost grow with every registered Workspace.
+- 决策：Space 在一个只读 PostgreSQL `REPEATABLE READ` 事务中生成签名的初始目录快照及其 outbox 高水位。引导之后，每个事件页指定受影响工作区，Core 获取针对该集合的一个签名 `directory.delta`。请求中缺失的工作区为墓碑记录；无关工作区不变。
+- 游标边界：delta 不携带事件游标。每个签名事件页携带事务一致的当前高水位，而 Core 只推进至实际消费的最后事件，即使权威 delta 已包含后续修订。事件载荷中的工作区及修订字段必须与签名事件封装精确匹配；仅当副本本地游标达到签名高水位，且共享投影未领先时，才续期就绪状态。
+- 副本边界：每个 Core 副本拥有进程本地消费者游标，因为其经验证权益缓存位于进程本地。副本共享 PostgreSQL 投影高水位及 inbox。状态另行记录哪些游标范围被全量快照原子覆盖，使落后副本可在覆盖范围内补充缺失收据并刷新本地缓存，而不重复租户变更；超出快照覆盖范围的缺失收据关闭式失败。
+- 原因：共享消费者游标会让一个副本使另一个副本本地缓存得不到更新，而每次变化均取全量快照会使稳态成本随所有已注册工作区增长。
 
-### Cloud OAuth can authenticate only an existing projected Account
+### Cloud OAuth 只能认证现有投影账户
 
-- Decision: In multi-Workspace Cloud mode, Space OAuth may refresh tokens only for an active `cloud_projection` Account whose Space subject UUID and normalized email exactly match. It cannot create an Account, relink by email, mutate directory identity, or choose a Workspace.
-- Redirect boundary: When Cloud v2 configures its Core public URL, Space issues authorization codes only to that exact callback origin or the explicitly retained legacy managed-Pod domain. Community installations remain dynamic OAuth clients because they cannot pre-register with the public Space service: the consent screen displays their hostname, and only HTTPS or loopback HTTP with the fixed callback path is accepted. Remote HTTP, userinfo, fragments, arbitrary callback paths, and unrecognized query parameters always fail closed.
-- Reason: Space is the SaaS identity and directory authority, but Core remains the authentication enforcement point. Projected-only matching avoids split-brain identities; redirect allowlisting prevents bearer authorization-code exfiltration.
+- 决策：多工作区 Cloud 模式下，Space OAuth 只能刷新活跃 `cloud_projection` 账户的令牌，且其 Space 主体 UUID 及规范化邮件完全匹配。不能创建账户、按邮件重新关联、变更目录身份或选择工作区。
+- 重定向边界：Cloud v2 配置其 Core 公开 URL 时，Space 仅向该精确回调 origin 或明确保留的旧托管 Pod 域名签发授权码。社区安装仍为动态 OAuth 客户端，因为无法在公开 Space 服务预注册：同意界面显示其主机名，仅接受使用固定回调路径的 HTTPS 或回环 HTTP。远程 HTTP、userinfo、fragment、任意回调路径及无法识别的查询参数均关闭式失败。
+- 原因：Space 是 SaaS 身份及目录权威，而 Core 保持认证执行点。仅投影匹配避免双主身份；重定向允许列表防止 bearer 授权码外泄。
 
 ## 2026-07-29
 
-### Directory capacity is one instance-level admission contract
+### 目录容量是统一的实例级准入契约
 
-- Decision: Space and Core share an explicitly configured operational ceiling for active
-  Workspace and snapshot membership cardinality. Space serializes new personal-Workspace
-  creation across replicas with a PostgreSQL transaction advisory lock and rejects the
-  registration transaction before the limit is crossed. Core independently counts the
-  projected active Workspace set while holding the per-instance directory projection row
-  lock. Exceeding any limit rolls back the complete projection and does not advance its
-  cursor; neither side truncates authoritative data.
-- Snapshot boundary: A full snapshot is current desired state and contains active
-  Workspaces only. Archived Workspace revisions are retained as bounded, targeted deltas
-  so Core can validate and apply monotonic tombstones without every bootstrap carrying
-  unbounded history.
-- Memory boundary: Space bounds database result cardinality before signing. The closed
-  adapter bounds decompressed response bytes before JSON/JWS parsing and validates
-  Workspace/membership cardinality before entitlement-cache fan-out. Core schema models
-  have absolute list ceilings, validate duplicates in one pass, and bulk-read Accounts in
-  bounded chunks rather than issuing two serial queries per Account. Manifest and
-  entitlement responses have smaller endpoint-specific byte ceilings; entitlement refresh
-  validates and releases batches of at most 16 raw responses instead of retaining the
-  entire directory fan-out.
-- Operations boundary: Core health exposes aggregate active/max directory cardinality and
-  PostgreSQL pool occupancy/timeouts. The default active Workspace ceiling is 1,000, with
-  a hard code ceiling of 5,000; this is a safety stop, not a production capacity claim.
-  Space and Core configuration must match, and the approved production value comes from
-  the real V-08 capacity curve plus the V-09 24-hour soak.
-- Reason: One LangBot instance should admit new tenants at the cheapest data-only boundary,
-  while still preventing legitimate registration growth or a malformed control-plane
-  response from causing an unbounded startup allocation, database connection storm, or
-  CPU spike.
+- 决策：Space 与 Core 共享显式配置的活跃工作区及快照成员基数运行上限。Space 使用 PostgreSQL 事务 advisory lock 跨副本串行化新个人工作区创建，并在超过限制之前拒绝注册事务。Core 在持有每实例目录投影行锁时独立计算投影活跃工作区集合数量。超出任何限制则回滚整个投影，不推进游标；双方均不截断权威数据。
+- 快照边界：全量快照为当前期望状态，仅含活跃工作区。归档工作区修订以有界定向 delta 保留，让 Core 验证并应用单调墓碑记录，而不需要每次引导携带无界历史。
+- 内存边界：Space 签名前限制数据库结果基数。闭源适配器在 JSON/JWS 解析之前限制解压响应字节数，并在权益缓存扇出之前验证工作区/成员基数。Core 模式模型具有绝对列表上限，一遍验证重复项，并对账户进行有界分块批量读取，而非为每个账户发出两次串行查询。Manifest 及权益响应具有更小的端点专用字节上限；权益刷新以最多 16 个原始响应为一批进行验证和释放，而不保留整个目录扇出。
+- 运维边界：Core 健康状态公开汇总的活跃/最大目录基数及 PostgreSQL 池占用/超时。默认活跃工作区上限为 1,000，代码硬上限为 5,000；这是安全停止条件，不是生产容量声明。Space 与 Core 配置必须匹配，获批准的生产值来自真实 V-08 容量曲线及 V-09 24 小时浸泡测试。
+- 原因：一个 LangBot 实例应在成本最低、仅数据的边界准入新租户，同时防止合法注册增长或格式错误的控制平面响应导致无界启动分配、数据库连接风暴或 CPU 峰值。

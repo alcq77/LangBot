@@ -1,82 +1,42 @@
-# Message routing acceptance
+# 消息路由验收
 
-Use an isolated worktree, data directory, ports and Plugin Runtime. Preserve the
-member's database and bot configuration. Back up SQLite with its backup API before
-repairing data; do not copy a live WAL database with a plain file copy.
+使用隔离的工作树、数据目录、端口及 Plugin Runtime。保留成员数据库和机器人配置。
+修复数据前使用 SQLite 备份 API 备份；不要用普通文件复制方式复制运行中的 WAL 数据库。
 
-## Reproduction and repair
+## 复现与修复
 
-The product processor form sends `POST /api/v1/agents` with `kind=pipeline`.
-Previously `AgentService` forwarded `config={}`, bypassing the Pipeline service's
-default-config branch. The row was inserted, then stage initialization raised
-`KeyError: safety`. Repeated failed creates could leave empty-config rows.
+产品处理器表单发送 `POST /api/v1/agents`，参数为 `kind=pipeline`。
+此前 `AgentService` 转发 `config={}`，绕过流水线服务的默认配置分支。数据行已插入，但随后阶段初始化抛出 `KeyError: safety`。多次创建失败可能留下空配置行。
 
-Pipeline creation now omits this empty override and the Pipeline service also
-handles explicit `{}` as a request for defaults. Existing non-empty configs are
-not replaced. For affected historical rows, back up first, inspect their config,
-and repair only rows whose entire config is exactly `{}` with the version's
-default Pipeline template. Preserve UUID, name and all other columns. Do not
-silently reset partial or non-empty configurations.
+现在流水线创建省略此空覆盖，流水线服务也将显式 `{}` 视为请求默认配置。现有非空配置不替换。
+对受影响的历史行，先备份，检查其配置，仅对整个配置完全等于 `{}` 的行使用当前版本默认流水线模板修复。保留 UUID、名称及全部其他列。不要无声重置部分配置或非空配置。
 
-New bots previously had no routes if there was no Pipeline. First-bot setup now
-creates one default Pipeline and reuses it, serialized within the instance.
-Existing bots are never rewritten. The old message preset added one unfiltered
-route; it now adds separate private and group-mention routes, with an explicit
-boolean mention condition in the editor. Reapplying preserves manual targets and
-disabled routes.
+此前不存在流水线时，新机器人没有路由。现在首次机器人设置创建一条默认流水线并复用它，在实例内串行执行。现有机器人绝不改写。
+旧消息预设添加一条无过滤路由；现在添加独立的私聊及群聊提及路由，并在编辑器中显式提供布尔提及条件。重复应用保留手动目标及禁用的路由。
 
-## Acceptance sequence
+## 验收顺序
 
-1. Use the real WebUI to create a Pipeline, verify success, refresh its page, and
-   inspect persisted `trigger`, `safety`, `ai`, `output` sections. Correlate the
-   creation request with the HTTP access log.
-2. Create a separate test bot. Confirm that the two message routes already
-   exist. Expand conditions and verify the private/group split and boolean
-   `is_at_bot=true`.
-3. On the test bot only, remove the generated routes, use the message template,
-   save, wait for success, then refresh. Click the template again and check that
-   it neither duplicates conditions nor replaces manual targets.
-4. Connect a local OneBot Universal protocol simulator using its own token and
-   fake bot/group/user IDs. Never attach the simulator to a real QQ account.
-5. Send a bounded sequence: unmentioned group, mention of another user, private,
-   mention of the bot. Capture per-case task counters, Core logs, and the WebUI
-   bot log/matching records. The first two must create no Pipeline tasks; the
-   latter two must route to the selected Pipeline.
-6. Verify actual replies separately with an authorized model. A matched route
-   followed by a missing-model error proves routing, not successful AI replies.
-   Label local protocol simulation separately from real-platform acceptance.
-7. Confirm original member rows/configs are unchanged, capture service ownership
-   and health, and keep the isolated dev services available for manual review.
+1. 使用真实 WebUI 创建流水线，确认成功，刷新页面，检查已持久化的 `trigger`、`safety`、`ai`、`output` 部分。将创建请求与 HTTP 访问日志关联。
+2. 创建独立的测试机器人。确认两条消息路由均已存在。展开条件并验证私聊/群聊区分及布尔条件 `is_at_bot=true`。
+3. 仅在测试机器人上删除生成的路由，使用消息模板，保存并等待成功，再刷新。再次点击模板，检查是否没有重复条件或替换手动目标。
+4. 使用独立令牌及虚构的机器人/群/用户 ID，连接本地 OneBot Universal 协议模拟器。绝不要将模拟器连接到真实 QQ 账号。
+5. 发送有界序列：未提及群消息、提及另一用户、私聊、提及机器人。收集每用例任务计数、Core 日志及 WebUI 机器人日志/匹配记录。前两种不得创建流水线任务，后两种必须路由到选定流水线。
+6. 使用已授权模型单独验证实际回复。路由匹配后出现缺失模型错误只证明路由正确，并不证明 AI 回复成功。将本地协议模拟与真实平台验收分别标注。
+7. 确认原成员数据行及配置未改变，记录服务所有权与健康状态，保持隔离开发服务可供人工审核。
 
-Use existing `skills/.env` conventions for machine-specific URLs. Apply resource
-stop thresholds before bounded tests; do not treat a short idle sample as a soak
-test or a health endpoint as feature acceptance.
+针对机器特定 URL，使用已有 `skills/.env` 约定。有界测试前应用资源停止阈值；不要将短暂空闲采样当作浸泡测试，也不要将健康端点视为功能验收。
 
-## Wizard regression coverage
+## 向导回归覆盖
 
-The Wizard creates a dedicated Pipeline before creating its disabled Bot, and
-passes the same explicit private/group-mention template used by manual setup.
-Returning to the same platform reuses the Bot and retains unsaved form values.
-A successful Pipeline remains in the in-page draft if Bot creation fails, so a
-retry reuses it. Create/save operations have a synchronous reentry guard.
-Saving adapter settings reads the current Bot and only initializes routes when
-none exist; it never replaces nonempty custom rules or re-enables disabled ones.
+向导在创建禁用的机器人前先创建专用流水线，并传入与手动设置相同的显式私聊/群聊提及模板。返回同一平台时复用机器人并保留尚未保存的表单值。
+机器人创建失败时，成功创建的流水线保留在页面草稿中，以便重试复用。创建/保存操作具有同步重入保护。
+保存适配器设置时读取当前机器人，仅在没有路由时初始化路由；绝不替换非空自定义规则或重新启用已禁用规则。
 
-For real UI acceptance, use a separate empty data directory and ports; never
-reset the member's database or Wizard progress. Complete registration, platform
-selection, save/enable, receipt of an isolated protocol message, AI choice and
-finish. Refresh the completion page and compare persisted Bot/Pipeline UUIDs.
-Return to the platform step and submit again; assert one Bot, one Pipeline and
-unchanged route IDs. Remove/reapply the message template through the Bot UI and
-repeat the private/unmentioned-group/other-mention/bot-mention protocol probes.
-Disable a rule through the UI, restore a QA-only step-1 Wizard draft pointing to
-the existing Bot/Pipeline, save through the UI, and compare every binding field.
-Verify the disabled rule also stays inactive at runtime.
+真实 UI 验收使用独立空数据目录及端口；绝不要重置成员数据库或向导进度。
+完成注册、平台选择、保存/启用、接收隔离协议消息、AI 选择及结束。刷新完成页面并比较持久化的机器人/流水线 UUID。
+返回平台步骤再次提交；断言只有一个机器人、一条流水线且路由 ID 不变。通过机器人 UI 移除并重新应用消息模板，重复私聊/未提及群聊/提及他人/提及机器人的协议探测。
+通过 UI 禁用一条规则，恢复只供 QA 使用的、指向已有机器人/流水线的第 1 步向导草稿，通过 UI 保存并比较全部绑定字段。验证禁用规则在运行时也保持不活跃。
 
-The 2026-10-20 Mac run completed this flow against real Core/RT using native
-Codex Computer Use. Both default and manual templates created tasks only for
-private messages and mentions of this bot. After custom group-route disablement
-and Wizard resave, even a mention created no task. Model execution failed with
-missing credentials; successful AI replies and real long-running busy model
-sessions are not certified by this run. Busy-session controller/response-rule
-unit tests are a separate regression result, not a substitute for that evidence.
+2026-10-20 的 Mac 运行使用原生 Codex Computer Use 对真实 Core/RT 完成此流程。默认及手动模板仅对私聊和提及本机器人创建任务。
+禁用自定义群路由并重新保存向导后，即使提及机器人也未创建任务。
+模型执行因缺失凭据失败；成功的 AI 回复及真实长时间繁忙模型会话未获得本轮认证。繁忙会话控制器/响应规则单元测试属于独立回归结果，不可替代这些证据。

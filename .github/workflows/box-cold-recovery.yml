@@ -18,6 +18,7 @@ on:
       - 'scripts/probes/box_workspace_fixture.py'
       - 'dev-docs/review/box-lazy-workspace-probe.md'
   workflow_dispatch:
+  workflow_call:
   schedule:
     - cron: '23 2 * * 2'
 
@@ -42,6 +43,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v6
+      - uses: ./.github/actions/start-test-kafka
       - name: Prepare real FUSE and disposable storage services
         env:
           GH_TOKEN: ${{ github.token }}

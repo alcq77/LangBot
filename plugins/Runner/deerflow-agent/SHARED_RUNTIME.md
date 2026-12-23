@@ -1,38 +1,31 @@
-# Shared runtime candidate
+# 共享运行时候选版本
 
-This source declares the SDK shared-runtime contract. That declaration is not a
-certificate or a claim of live vendor acceptance. Exact archives require a separate
-independent review, signer approval, and two-Workspace acceptance.
+本源码声明 SDK 共享运行时约定。该声明既非证书，也不代表通过真实服务商验收。
+具体的归档包需要单独独立审查、签名方批准及两个工作区验收。
 
-- Configuration and credentials are read per invocation. No SDK process-global
-  settings are modified.
-- Host-managed state and the SDK connection binding supply authority. User config
-  strings and adapter business parameters are not tenant identity.
-- Explicit HTTP(S) self-hosted endpoints remain supported, including private service
-  addresses. Endpoint validation is syntax validation, NOT an SSRF/network sandbox.
-  Shared deployments MUST enforce their own egress policy against metadata/control
-  endpoints and foreign tenant services. Do not certify a deployment without that
-  network-policy evidence. Environment HTTP proxies are no longer implicitly inherited.
-- Redirects are not followed by HTTP clients. Configure the final endpoint/attachment
-  URL; redirect-dependent workflows must update their URL rather than forwarding
-  credentials to an unreviewed destination.
-- Tests use installed SDK types and actual local transports/processes, with explicitly
-  simulated vendor replies. They are not paid/live vendor-account tests.
+- 每次调用读取配置和凭据，不修改 SDK 进程全局设置。
+- Host 管理的状态以及 SDK 连接绑定提供授权依据。用户配置字符串与适配器业务参数并不代表租户身份。
+- 仍支持显式指定的自托管 HTTP(S) 端点，包括私有服务地址。端点校验只是语法校验，
+  **并非 SSRF/网络沙箱**。共享部署**必须**自行实施出站网络访问策略，以防访问元数据/控制端点
+  或其他租户服务。没有相关网络策略证据的部署不得认证。不再隐式继承环境 HTTP 代理。
+- HTTP 客户端不跟随重定向。请配置最终端点/附件 URL；依赖重定向的工作流应更新 URL，
+  而非将凭据转发到未经审查的目的地。
+- 测试使用已安装的 SDK 类型及真实本地传输机制/进程，同时显式模拟服务商回复。
+  它们并非付费或真实服务商账户测试。
 
-## Identity and per-invocation scope
+## 身份与单次调用作用域
 
-This plugin derives no upstream user identity. Unlike `coze`/`dify`/`n8n`/`tbox`/
-`weknora` there is no `pkg/scoped_identity.py` here and no user id is sent upstream.
-The dead, uncalled `_get_user_tag` helper was removed: it returned an unscoped
-`{actor_type}_{actor_id}` and fell back to a per-run `user_{run_id}`, and that
-per-run fallback is exactly what the shared-runtime identity rule forbids.
+此插件不派生上游用户身份。与 `coze`/`dify`/`n8n`/`tbox`/`weknora` 不同，
+此处没有 `pkg/scoped_identity.py`，也不向上游发送用户 ID。
+已移除无调用的废弃辅助函数 `_get_user_tag`：它原本返回无作用域的
+`{actor_type}_{actor_id}`，并回退为每次运行的 `user_{run_id}`；
+这种按次运行的回退恰是共享运行时身份规则禁止的。
 
-Read per invocation from `ctx.config` (never cached on the shared component):
-`api-base`, `api-key`/`auth-header`, `assistant-id`, model/thinking/plan/subagent
-flags, `timeout` and `recursion-limit`. Each run builds its own
-`AsyncDeerFlowClient` with its own Authorization header; `external.thread_id`
-comes from Host-managed run state. Handles are never reused across invocations.
+每次调用从 `ctx.config` 读取（绝不在共享组件上缓存）：
+`api-base`、`api-key`/`auth-header`、`assistant-id`、模型/思考/计划/子 Agent 标志、
+`timeout` 和 `recursion-limit`。每次运行都创建自己的 `AsyncDeerFlowClient`，
+并使用自己的 Authorization 请求头；`external.thread_id` 来自 Host 管理的运行状态。
+不跨调用复用句柄。
 
-Nothing is binding-keyed: the runner keeps no process cache, no detached
-tenant-bearing tasks and no module-level mutable tenant state, so
-`on_installation_revoked` has nothing to release.
+没有按绑定标识维护的状态：Runner 不保存进程缓存、不创建携带租户数据的分离式后台任务，
+也不维护模块级可变租户状态，因此 `on_installation_revoked` 无须释放任何内容。

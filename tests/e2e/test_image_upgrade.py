@@ -50,6 +50,16 @@ def _configuration(root):
     config['storage']['local']['path'] = '/app/data/storage'
     config['skills'] = {'root': '/app/data/skills', 'persistence': 'filesystem'}
     config['plugin'].update(enable=False, runtime_ws_url='ws://langbot_plugin_runtime:5400/control/ws')
+    # The candidate uses durable messaging even during image upgrade. Its
+    # broker is inside the disposable Docker network, not host loopback.
+    config['pipeline_queue'] = {
+        'backend': 'kafka',
+        'bootstrap_servers': 'langbot_test_kafka:9092',
+        'topic': 'langbot.pipeline.v1',
+        'admission_topic': 'langbot.pipeline.v1.admission',
+        'dead_letter_topic': 'langbot.pipeline.dlq.v1',
+        'group_id': 'langbot.pipeline.v1',
+    }
     config['box']['enabled'] = False
     source = Path(__file__).resolve().parents[2] / 'src/langbot/pkg/platform/sources'
     config['system']['disabled_adapters'] = [
@@ -139,6 +149,66 @@ def image_instance(tmp_path):
         _docker('stop', '-t', '15', instance.runtime)
 
     try:
+        broker = 'langbot-p0-kafka-' + uuid.uuid4().hex
+        _docker(
+            'run',
+            '-d',
+            '--name',
+            broker,
+            '--network',
+            network,
+            '--network-alias',
+            'langbot_test_kafka',
+            '-e',
+            'CLUSTER_ID=MkU3OEVBNTcwNTJENDM2Qk',
+            '-e',
+            'KAFKA_NODE_ID=1',
+            '-e',
+            'KAFKA_PROCESS_ROLES=broker,controller',
+            '-e',
+            'KAFKA_CONTROLLER_QUORUM_VOTERS=1@127.0.0.1:9093',
+            '-e',
+            'KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9092,CONTROLLER://127.0.0.1:9093',
+            '-e',
+            'KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://langbot_test_kafka:9092',
+            '-e',
+            'KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER',
+            '-e',
+            'KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT',
+            '-e',
+            'KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT',
+            '-e',
+            'KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1',
+            '-e',
+            'KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1',
+            '-e',
+            'KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1',
+            '-e',
+            'KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0',
+            '-e',
+            'KAFKA_AUTO_CREATE_TOPICS_ENABLE=false',
+            '-e',
+            'KAFKA_HEAP_OPTS=-Xms128m -Xmx512m',
+            'apache/kafka:4.1.2',
+        )
+        containers.append((broker, 'kafka'))
+
+        def topics(*args):
+            return _docker(
+                'exec', broker, '/opt/kafka/bin/kafka-topics.sh', '--bootstrap-server', '127.0.0.1:9092', *args
+            )
+
+        deadline = time.monotonic() + 90
+        while True:
+            try:
+                topics('--list')
+                break
+            except subprocess.CalledProcessError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(1)
+        for topic in ('langbot.pipeline.v1', 'langbot.pipeline.v1.admission', 'langbot.pipeline.dlq.v1'):
+            topics('--create', '--if-not-exists', '--topic', topic, '--partitions', '3', '--replication-factor', '1')
         yield SimpleNamespace(root=root, start=start, stop=stop)
     finally:
         for client in clients:

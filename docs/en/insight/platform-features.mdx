@@ -1,326 +1,326 @@
 ---
-title: "Platform Feature Support"
-description: "Compare LangBot feature support across messaging platforms: Discord, Telegram, WeChat, Slack, QQ, Lark, DingTalk and more."
+title: "各消息平台特性支持性"
+description: "对比 LangBot 在各消息平台的功能支持：Discord、Telegram、微信、Slack、QQ、飞书、钉钉等。"
 ---
 
-The following is a list of features we have implemented and tested for each platform. If you encounter unexpected behavior, please feel free to report it to [GitHub Issues](https://github.com/langbot-app/LangBot/issues) or directly submit a Pull Request to help fix it.
+以下是各平台我们已实现并测试的功能列表，如有预期之外的现象，欢迎及时反馈到[GitHub Issues](https://github.com/langbot-app/LangBot/issues) 或直接提出 Pull Request 帮助修复。
 
-## OneBot v11
+## OneBot v11 [#onebot-v11]
 
-### Receive
+### 接收 [#receive] [#receive] [#receive] [#receive] [#receive] [#receive] [#receive] [#receive] [#receive] [#receive]
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Receive private messages | ✅ |  |
-| Receive group mention messages | ✅ |  |
-| Receive group regular messages | ✅ |  |
-| Receive image messages | ✅ |  |
-| Receive voice messages | ✅ |  |
-| Receive file messages | ✅ |  |
-| Receive rich text messages | ✅ | Text and image combined |
-| Get private message event user name | ✅ |  |
-| Get group message event group name | ✅ |  |
-| Get group message event sender name | ✅ |  |
+| 接收私聊消息 | ✅ |  |
+| 接收群聊提及消息 | ✅ |  |
+| 接收群聊普通消息 | ✅ |  |
+| 接收图片消息 | ✅ |  |
+| 接收语音消息 | ✅ |  |
+| 接收文件消息 | ✅ |  |
+| 接收富文本消息 | ✅ | 文本和图片结合 |
+| 获取私聊消息事件用户名称 | ✅ |  |
+| 获取群聊消息事件群聊名称 | ✅ |  |
+| 获取群聊消息事件发送者名称 | ✅ |  |
 
-### Send
+### 发送 [#send] [#send] [#send] [#send] [#send] [#send] [#send] [#send] [#send] [#send]
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Reply to private messages | ✅ |  |
-| Reply to group messages | ✅ |  |
-| Reply with image messages | ✅ |  |
-| Reply with voice messages | ✅ |  |
-| Reply with file messages | ✅ |  |
-| Reply with rich text messages | ✅ | Text and image combined |
-| Send proactive messages | ✅ |  |
-| Send streaming response | ❌ |  |
+| 回复私聊消息 | ✅ |  |
+| 回复群聊消息 | ✅ |  |
+| 回复图片消息 | ✅ |  |
+| 回复语音消息 | ✅ |  |
+| 回复文件消息 | ✅ |  |
+| 回复富文本消息 | ✅ | 文本和图片结合 |
+| 发送主动消息 | ✅ |  |
+| 发送流式响应 | ❌ |  |
 
-## QQ Official Bot
+## QQ 官方机器人 [#qq-official-bot]
 
-## WeCom (Internal Application)
+## 企业微信（内部应用） [#wecom-internal-application]
 
-### Receive
+### 接收
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Receive private messages | ✅ |  |
-| Receive group mention messages | ❌ | WeCom internal application does not support adding to groups |
-| Receive group regular messages | ❌ |  |
-| Receive image messages | ✅ |  |
-| Receive voice messages | ✅ |  |
-| Receive file messages | ✅ |  |
-| Receive rich text messages | ❌ | |
-| Get private message event user name | ✅ |  |
-| Get group message event group name | ❌ |  |
-| Get group message event sender name | ❌ |  |
+| 接收私聊消息 | ✅ |  |
+| 接收群聊提及消息 | ❌ | 企微内部应用不支持拉群 |
+| 接收群聊普通消息 | ❌ |  |
+| 接收图片消息 | ✅ |  |
+| 接收语音消息 | ✅ |  |
+| 接收文件消息 | ✅ |  |
+| 接收富文本消息 | ❌ | |
+| 获取私聊消息事件用户名称 | ✅ |  |
+| 获取群聊消息事件群聊名称 | ❌ |  |
+| 获取群聊消息事件发送者名称 | ❌ |  |
 
-### Send
+### 发送
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Reply to private messages | ✅ |  |
-| Reply to group messages | ❌ |  |
-| Reply with image messages | ✅ |  |
-| Reply with voice messages | ✅ |  |
-| Reply with file messages | ✅ |  |
-| Reply with rich text messages | ❌ | |
-| Send proactive messages | ✅ |  |
-| Send streaming response | ❌ |  |
+| 回复私聊消息 | ✅ |  |
+| 回复群聊消息 | ❌ |  |
+| 回复图片消息 | ✅ |  |
+| 回复语音消息 | ✅ |  |
+| 回复文件消息 | ✅ |  |
+| 回复富文本消息 | ❌ | |
+| 发送主动消息 | ✅ |  |
+| 发送流式响应 | ❌ |  |
 
-## Satori
+## Satori [#satori]
 
-### Receive
+### 接收
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Receive private messages | ✅ |  |
-| Receive group mention messages | ✅ |  |
-| Receive group regular messages | ✅ |  |
-| Receive image messages | ✅ |  |
-| Receive voice messages | ✅ |  |
-| Receive file messages | ✅ |  |
-| Receive rich text messages | ✅ | Text and image combined |
-| Get private message event user name | ✅ |  |
-| Get group message event group name | ✅ |  |
-| Get group message event sender name | ✅ |  |
+| 接收私聊消息 | ✅ |  |
+| 接收群聊提及消息 | ✅ |  |
+| 接收群聊普通消息 | ✅ |  |
+| 接收图片消息 | ✅ |  |
+| 接收语音消息 | ✅ |  |
+| 接收文件消息 | ✅ |  |
+| 接收富文本消息 | ✅ | 文本和图片结合 |
+| 获取私聊消息事件用户名称 | ✅ |  |
+| 获取群聊消息事件群聊名称 | ✅ |  |
+| 获取群聊消息事件发送者名称 | ✅ |  |
 
-### Send
+### 发送
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Reply to private messages | ✅ |  |
-| Reply to group messages | ✅ |  |
-| Reply with image messages | ✅ |  |
-| Reply with voice messages | ✅ |  |
-| Reply with file messages | ✅ |  |
-| Reply with rich text messages | ✅ | Text and image combined |
-| Send proactive messages | ✅ |  |
-| Send streaming response | ❌ |  |
+| 回复私聊消息 | ✅ |  |
+| 回复群聊消息 | ✅ |  |
+| 回复图片消息 | ✅ |  |
+| 回复语音消息 | ✅ |  |
+| 回复文件消息 | ✅ |  |
+| 回复富文本消息 | ✅ | 文本和图片结合 |
+| 发送主动消息 | ✅ |  |
+| 发送流式响应 | ❌ |  |
 
-## WeCom (Customer Service)
+## 企业微信（对外客服） [#wecom-customer-service]
 
-## WeCom Intelligent Bot
+## 企业微信智能机器人 [#wecom-intelligent-bot]
 
-## WeChat Official Account
+## 微信公众号 [#wechat-official-account]
 
-## Lark
+## 飞书 [#lark]
 
-### Receive
+### 接收
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Receive private messages | ✅ |  |
-| Receive group mention messages | ✅ | |
-| Receive group regular messages | ❌ | Lark only supports receiving messages that mention the bot |
-| Receive image messages | ✅ |  |
-| Receive voice messages | ❌ | Lark does not have voice messages |
-| Receive file messages | ✅ |  |
-| Receive rich text messages | ✅ | Text and image combined |
-| Get private message event user name | ❌ | Lark does not support getting user name |
-| Get group message event group name | ❌ | Lark does not support getting group name |
-| Get group message event sender name | ❌ | Lark does not support getting sender name |
+| 接收私聊消息 | ✅ |  |
+| 接收群聊提及消息 | ✅ | |
+| 接收群聊普通消息 | ❌ | 飞书仅支持接收提及机器人的消息 |
+| 接收图片消息 | ✅ |  |
+| 接收语音消息 | ❌ | 飞书无语音消息 |
+| 接收文件消息 | ✅ |  |
+| 接收富文本消息 | ✅ | 文本和图片结合 |
+| 获取私聊消息事件用户名称 | ❌ | 飞书不支持获取用户名称 |
+| 获取群聊消息事件群聊名称 | ❌ | 飞书不支持获取群聊名称 |
+| 获取群聊消息事件发送者名称 | ❌ | 飞书不支持获取发送者名称 |
 
-### Send
+### 发送
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Reply to private messages | ✅ |  |
-| Reply to group messages | ✅ |  |
-| Reply with image messages | ✅ |  |
-| Reply with voice messages | ❌ |  |
-| Reply with file messages | ❌ |  |
-| Reply with rich text messages | ❌ | |
-| Send proactive messages | ✅ |  |
-| Send streaming response | ✅ |  |
+| 回复私聊消息 | ✅ |  |
+| 回复群聊消息 | ✅ |  |
+| 回复图片消息 | ✅ |  |
+| 回复语音消息 | ❌ |  |
+| 回复文件消息 | ❌ |  |
+| 回复富文本消息 | ❌ | |
+| 发送主动消息 | ✅ |  |
+| 发送流式响应 | ✅ |  |
 
-## DingTalk
+## 钉钉 [#dingtalk]
 
-### Receive
+### 接收
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Receive private messages | ✅ |  |
-| Receive group mention messages | ✅ | |
-| Receive group regular messages | ❌ | DingTalk only supports receiving messages that mention the bot |
-| Receive image messages | ✅ |  |
-| Receive voice messages | ✅ |  |
-| Receive file messages | ✅ |  |
-| Receive rich text messages | ✅ | Text and image combined |
-| Get private message event user name | ✅ |  |
-| Get group message event group name | ✅ |  |
-| Get group message event sender name | ✅ |  |
+| 接收私聊消息 | ✅ |  |
+| 接收群聊提及消息 | ✅ | |
+| 接收群聊普通消息 | ❌ | 钉钉仅支持接收提及机器人的消息 |
+| 接收图片消息 | ✅ |  |
+| 接收语音消息 | ✅ |  |
+| 接收文件消息 | ✅ |  |
+| 接收富文本消息 | ✅ | 文本和图片结合 |
+| 获取私聊消息事件用户名称 | ✅ |  |
+| 获取群聊消息事件群聊名称 | ✅ |  |
+| 获取群聊消息事件发送者名称 | ✅ |  |
 
-### Send
+### 发送
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Reply to private messages | ✅ |  |
-| Reply to group messages | ✅ |  |
-| Reply with image messages | ✅ |  |
-| Reply with voice messages | ❌ |  |
-| Reply with file messages | ❌ |  |
-| Reply with rich text messages | ✅ | Text and image combined |
-| Send proactive messages | ✅ |  |
-| Send streaming response | ✅ |  |
+| 回复私聊消息 | ✅ |  |
+| 回复群聊消息 | ✅ |  |
+| 回复图片消息 | ✅ |  |
+| 回复语音消息 | ❌ |  |
+| 回复文件消息 | ❌ |  |
+| 回复富文本消息 | ✅ | 文本和图片结合 |
+| 发送主动消息 | ✅ |  |
+| 发送流式响应 | ✅ |  |
 
-## KOOK
+## KOOK [#kook]
 
-P.S. Sending voice and file messages has errors not fixed yet
+P.S. 发送语音和文件报错未修
 
-### Receive
+### 接收
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Receive private messages | ✅ |  |
-| Receive group mention messages | ✅ | |
-| Receive group regular messages | ✅ | |
-| Receive image messages | ✅ |  |
-| Receive voice messages | ✅ |  |
-| Receive file messages | ✅ |  |
-| Receive rich text messages | ✅ | Text and image combined |
-| Get private message event user name | ✅ |  |
-| Get group message event group name | ✅ |  |
-| Get group message event sender name | ✅ |  |
+| 接收私聊消息 | ✅ |  |
+| 接收群聊提及消息 | ✅ | |
+| 接收群聊普通消息 | ✅ | |
+| 接收图片消息 | ✅ |  |
+| 接收语音消息 | ✅ |  |
+| 接收文件消息 | ✅ |  |
+| 接收富文本消息 | ✅ | 文本和图片结合 |
+| 获取私聊消息事件用户名称 | ✅ |  |
+| 获取群聊消息事件群聊名称 | ✅ |  |
+| 获取群聊消息事件发送者名称 | ✅ |  |
 
-### Send
+### 发送
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Reply to private messages | ✅ |  |
-| Reply to group messages | ✅ |  |
-| Reply with image messages | ✅ |  |
-| Reply with voice messages | ❌ | KOOK does not support replying with voice messages |
-| Reply with file messages | ❌ |  |
-| Reply with rich text messages | ✅ | Text and image combined |
-| Send proactive messages | ✅ |  |
-| Send streaming response | ❌ |  |
+| 回复私聊消息 | ✅ |  |
+| 回复群聊消息 | ✅ |  |
+| 回复图片消息 | ✅ |  |
+| 回复语音消息 | ❌ | KOOK不支持回复语音消息 |
+| 回复文件消息 | ❌ |  |
+| 回复富文本消息 | ✅ | 文本和图片结合 |
+| 发送主动消息 | ✅ |  |
+| 发送流式响应 | ❌ |  |
 
-## Discord
+## Discord [#discord]
 
-### Receive
+### 接收
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Receive private messages | ✅ |  |
-| Receive group mention messages | ✅ | |
-| Receive group regular messages | ✅ | |
-| Receive image messages | ✅ |  |
-| Receive voice messages | ❌ |  |
-| Receive file messages | ✅ |  |
-| Receive rich text messages | ✅ | Text and image combined |
-| Get private message event user name | ✅ |  |
-| Get group message event group name | ✅ |  |
-| Get group message event sender name | ✅ |  |
+| 接收私聊消息 | ✅ |  |
+| 接收群聊提及消息 | ✅ | |
+| 接收群聊普通消息 | ✅ | |
+| 接收图片消息 | ✅ |  |
+| 接收语音消息 | ❌ |  |
+| 接收文件消息 | ✅ |  |
+| 接收富文本消息 | ✅ | 文本和图片结合 |
+| 获取私聊消息事件用户名称 | ✅ |  |
+| 获取群聊消息事件群聊名称 | ✅ |  |
+| 获取群聊消息事件发送者名称 | ✅ |  |
 
-### Send
+### 发送
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Reply to private messages | ✅ |  |
-| Reply to group messages | ✅ |  |
-| Reply with image messages | ✅ | Sent as file attachment |
-| Reply with voice messages | ✅ | Sent as file attachment |
-| Reply with file messages | ✅ |  |
-| Reply with rich text messages | ✅ | Text and file combined |
-| Send proactive messages | ✅ |  |
-| Send streaming response | ❌ |  |
+| 回复私聊消息 | ✅ |  |
+| 回复群聊消息 | ✅ |  |
+| 回复图片消息 | ✅ | 作为文件携带 |
+| 回复语音消息 | ✅ | 作为文件携带 |
+| 回复文件消息 | ✅ |  |
+| 回复富文本消息 | ✅ | 文本和文件结合 |
+| 发送主动消息 | ✅ |  |
+| 发送流式响应 | ❌ |  |
 
-## Telegram
+## Telegram [#telegram]
 
-P.S. Not tested
+P.S. 未测试
 
-### Receive
+### 接收
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Receive private messages | ✅ |  |
-| Receive group mention messages | ✅ | |
-| Receive group regular messages | ✅ | |
-| Receive image messages | ✅ |  |
-| Receive voice messages | ❌ |  |
-| Receive file messages | ✅ |  |
-| Receive rich text messages | ✅ |  |
-| Get private message event user name | ✅ |  |
-| Get group message event group name | ✅ |  |
-| Get group message event sender name | ✅ |  |
+| 接收私聊消息 | ✅ |  |
+| 接收群聊提及消息 | ✅ | |
+| 接收群聊普通消息 | ✅ | |
+| 接收图片消息 | ✅ |  |
+| 接收语音消息 | ❌ |  |
+| 接收文件消息 | ✅ |  |
+| 接收富文本消息 | ✅ |  |
+| 获取私聊消息事件用户名称 | ✅ |  |
+| 获取群聊消息事件群聊名称 | ✅ |  |
+| 获取群聊消息事件发送者名称 | ✅ |  |
 
-### Send
+### 发送
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Reply to private messages | ✅ |  |
-| Reply to group messages | ✅ |  |
-| Reply with image messages | ✅ |  |
-| Reply with voice messages | ✅ |  |
-| Reply with file messages | ✅ |  |
-| Reply with rich text messages | ✅ |  |
-| Send proactive messages | ✅ |  |
-| Send streaming response | ❌ |  |
+| 回复私聊消息 | ✅ |  |
+| 回复群聊消息 | ✅ |  |
+| 回复图片消息 | ✅ |  |
+| 回复语音消息 | ✅ |  |
+| 回复文件消息 | ✅ |  |
+| 回复富文本消息 | ✅ |  |
+| 发送主动消息 | ✅ |  |
+| 发送流式响应 | ❌ |  |
 
-## Slack
+## Slack [#slack]
 
-## LINE
+## LINE [#line]
 
-## WhatsApp
+## WhatsApp [#whatsapp]
 
-P.S. Community maintained
+P.S. 社区维护
 
-### Receive
+### 接收
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Receive private messages | ✅ |  |
-| Receive group mention messages | ✅ | Mapped to a group chat |
-| Receive group regular messages | ✅ | Mapped to a group chat |
-| Receive image messages | ✅ |  |
-| Receive voice messages | ✅ | Audio messages |
-| Receive file messages | ✅ | Documents |
-| Receive rich text messages | ✅ | Media with a caption |
-| Get private message event user name | ✅ | Contact name from the webhook; there is no profile lookup API |
-| Get group message event group name | ❌ | The webhook carries no group name; the group entity is named after the group id |
-| Get group message event sender name | ✅ | Contact name from the webhook |
+| 接收私聊消息 | ✅ |  |
+| 接收群聊提及消息 | ✅ | 群消息会映射为群聊会话 |
+| 接收群聊普通消息 | ✅ | 群消息会映射为群聊会话 |
+| 接收图片消息 | ✅ |  |
+| 接收语音消息 | ✅ | 音频消息 |
+| 接收文件消息 | ✅ | 文档消息 |
+| 接收富文本消息 | ✅ | 带标题的媒体消息，标题作为文本附在消息链中 |
+| 获取私聊消息事件用户名称 | ✅ | 联系人名称来自 Webhook；没有用户资料查询 API |
+| 获取群聊消息事件群聊名称 | ❌ | Webhook 不携带群名称；群实体以群 ID 命名 |
+| 获取群聊消息事件发送者名称 | ✅ | 联系人名称来自 Webhook |
 
-### Send
+### 发送
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Reply to private messages | ✅ |  |
-| Reply to group messages | ✅ |  |
-| Reply with image messages | ✅ |  |
-| Reply with voice messages | ✅ | aac, amr, mpeg, mp4 and ogg (opus) |
-| Reply with file messages | ✅ | Documents |
-| Reply with rich text messages | ❌ | Text and media are sent as separate WhatsApp messages |
-| Send proactive messages | ✅ | Free-form only inside the 24-hour customer service window; outside it approved templates or the configured fallback template |
-| Send streaming response | ❌ | A reply is sent once, complete |
+| 回复私聊消息 | ✅ |  |
+| 回复群聊消息 | ✅ | 群消息会映射为群聊会话 |
+| 回复图片消息 | ✅ |  |
+| 回复语音消息 | ✅ | 音频消息 |
+| 回复文件消息 | ✅ | 文档消息 |
+| 回复富文本消息 | ❌ | 文本与媒体按顺序拆成多条 WhatsApp 消息发送 |
+| 发送主动消息 | ✅ | 仅限 24 小时客服窗口内发送自由格式消息；窗口外仅可发送已审核模板或配置的回退模板 |
+| 发送流式响应 | ❌ | 不支持流式输出，回复一次性完整发送 |
 
-## Zalo
+## Zalo [#zalo]
 
-P.S. Community maintained
+P.S. 社区维护
 
-### Receive
+### 接收
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Receive private messages | ✅ |  |
-| Receive group mention messages | ✅ | Zalo group access is in limited testing; an `@` matching the bot name becomes a mention |
-| Receive group regular messages | ✅ | Zalo group access is in limited testing |
-| Receive image messages | ✅ |  |
-| Receive voice messages | ❌ |  |
-| Receive file messages | ❌ |  |
-| Receive rich text messages | ✅ | An image with a caption |
-| Get private message event user name | ✅ | Display name from the update |
-| Get group message event group name | ✅ | When Zalo includes it in the update |
-| Get group message event sender name | ✅ | Display name from the update |
+| 接收私聊消息 | ✅ |  |
+| 接收群聊提及消息 | ✅ | Zalo 群聊能力仍在有限测试中；与机器人名称匹配的 `@` 会识别为提及 |
+| 接收群聊普通消息 | ✅ | Zalo 群聊能力仍在有限测试中 |
+| 接收图片消息 | ✅ |  |
+| 接收语音消息 | ❌ |  |
+| 接收文件消息 | ❌ |  |
+| 接收富文本消息 | ✅ | 带说明文字的图片 |
+| 获取私聊消息事件用户名称 | ✅ | 取自事件中的显示名称 |
+| 获取群聊消息事件群聊名称 | ✅ | Zalo 在事件中提供时可用 |
+| 获取群聊消息事件发送者名称 | ✅ | 取自事件中的显示名称 |
 
-### Send
+### 发送
 
-| Feature | Status | Remarks |
+| 功能点 | 状态 | 备注 |
 | --- | --- | --- |
-| Reply to private messages | ✅ |  |
-| Reply to group messages | ✅ |  |
-| Reply with image messages | ✅ | Public image URLs only |
-| Reply with voice messages | ❌ |  |
-| Reply with file messages | ❌ |  |
-| Reply with rich text messages | ❌ | Text and images are sent as separate messages in order |
-| Send proactive messages | ✅ | A QR-linked private bot can only message its owner |
-| Send streaming response | ❌ | A reply is sent once, complete |
+| 回复私聊消息 | ✅ |  |
+| 回复群聊消息 | ✅ |  |
+| 回复图片消息 | ✅ | 仅支持公网图片 URL |
+| 回复语音消息 | ❌ |  |
+| 回复文件消息 | ❌ |  |
+| 回复富文本消息 | ❌ | 文本与图片按顺序拆成多条消息发送 |
+| 发送主动消息 | ✅ | 扫码连接的私人机器人只能给本人发消息 |
+| 发送流式响应 | ❌ | 不支持流式输出，回复一次性完整发送 |

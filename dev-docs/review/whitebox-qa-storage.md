@@ -1,21 +1,27 @@
-# Storage white-box QA pilot
+# 存储白盒质量保证试点
 
-Baseline: `1f227f7aa8e3f4e3f1e5c7d5019e4d8a128d00ec`. This is a test-only change. Preserve representative behavior, not a target test count.
+基线：`1f227f7aa8e3f4e3f1e5c7d5019e4d8a128d00ec`。本次仅修改测试。保留具有代表性的行为，而不是追求某个测试数量。
 
-| Change | Retained behavior and evidence |
+| 变更 | 保留的行为及证据 |
 | --- | --- |
-| Remove app-reference identity, base initialize no-op, and initial S3 client/bucket attribute assertions (four cases total) | Provider selection still checks missing, explicit local, explicit S3, and unknown configuration. Manager shutdown must await both active provider and content store; S3 shutdown must close its client once across repeated shutdown calls. |
-| Combine five Moto CRUD cases into one lifecycle | Missing, write binary payload, read bytes back via an independent Moto client, load/size through the provider, and delete verified both via provider absence and independent Moto 404. Keep bounded reads, overwrite, multiple keys, prefix deletion, initialization and not-found error tests separate. |
-| Require provider initialization to be awaited in all four selection cases | An in-memory variant invoking but discarding the provider initialize coroutine passed all four original call-count checks and failed all four new await checks. |
-| Add subprocess regression-gate boundary cases | A process exiting 23 after recording a passing business summary must fail the gate; a process exiting 0 with a failing business summary must also fail. Both must preserve an inspectable verdict and must not report a timeout. Two separate in-memory variants (ignore child exit, accept a present but false summary verdict) survived all original gate tests and each failed the new case. |
+| 移除应用引用身份、基础初始化空操作以及 S3 初始客户端/存储桶属性断言（共四个用例） | 提供方选择仍检查缺少配置、显式本地、显式 S3 及未知配置。管理器关闭必须等待活跃提供方及 ContentStore；S3 在多次关闭调用中必须只关闭一次客户端。 |
+| 将五个 Moto CRUD 用例合并为一个生命周期用例 | 验证不存在、写入二进制载荷、通过独立 Moto 客户端读回字节、通过提供方加载数据/读取大小，以及通过提供方不存在与独立 Moto 404 验证删除。保留独立的有界读取、覆盖、多键、按前缀删除、初始化和未找到错误用例。 |
+| 要求四个选择用例均等待提供方初始化完成 | 调用但丢弃提供方初始化协程的内存变体通过了原四项调用次数检查，却未通过新增的四项等待检查。 |
+| 新增子进程回归门禁边界用例 | 进程记录业务通过概要后以 23 退出，必须判定门禁失败；进程以 0 退出但业务概要失败，同样必须失败。两者均须保留可检查的判定结果，并不得报告超时。两个独立的内存变体（忽略子进程退出状态、接受存在但为失败的概要判定）通过全部原门禁测试，分别未通过新增用例。 |
 
-Local Linux, Python 3.12.14, locked dependencies:
+本地 Linux，Python 3.12.14，锁定依赖：
 
 ```sh
 uv run --no-sync pytest -q tests/unit_tests/storage
 uv run --no-sync python -m unittest discover -s tools/tests -p 'test_*.py'
 ```
 
-Full Storage: **188 passed before, 180 passed after**, no failed or skipped cases. Count reduction is not a demonstrated speedup. The unchanged eight-variant in-memory panel was run in independent pytest processes against the same three test files (manager, provider selection and S3). It replaced only one behavior per process: missing configuration raises, explicit S3 selects local, manager omits provider shutdown, S3 omits client close, PUT drops bytes, GET returns empty bytes, size reports zero, or delete is a no-op. Test assertions detected all eight both before and after; no new survivor in this panel. Product files were not mutated on disk. The added missing-await variant is separate from those eight.
+完整 Storage 测试：**变更前 188 通过，变更后 180 通过**，无失败或跳过。
+数量减少并非速度提升的证明。未变更的八变体内存测试面板在独立 pytest 进程中针对同三个测试文件
+（管理器、提供方选择、S3）运行。每个进程仅替换一种行为：缺少配置时抛异常、显式 S3 选择本地、
+管理器省略提供方关闭、S3 省略客户端关闭、PUT 丢弃字节、GET 返回空字节、大小报告零，或删除为空操作。
+变更前后测试断言均检测到全部八种，无新幸存变体。不曾在磁盘上修改产品文件。
+新增的缺少等待变体独立于上述八种变体。
 
-This verifies only the named boundaries and synthetic variants. Moto is a local S3 simulator; this did not run a real MinIO/AWS service or broaden branch-protection/CI gates.
+这仅验证指定边界及合成变体。Moto 是本地 S3 模拟器；本次未运行真实 MinIO/AWS 服务，
+也未扩大分支保护或 CI 门禁范围。

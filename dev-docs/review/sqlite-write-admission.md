@@ -1,14 +1,20 @@
-# SQLite write admission experiment
+# SQLite 写准入实验
 
-The default for new configurations and omitted keys is `database.sqlite.experimental_write_queue: split`. Existing explicit values are honored. Restart Core after a change. All modes retain WAL, the 30-second SQLite busy timeout and the short Artifact publication transaction from #3075.
+新建配置及省略键的默认值为 `database.sqlite.experimental_write_queue: split`。遵循现有显式值。修改后重启 Core。
+所有模式均保留 WAL、30 秒 SQLite busy timeout 及 #3075 的短 Artifact 发布事务。
 
-Each SQLite engine owns its queues. In `split` mode, message status updates use one slot and Artifact publication, all other monitoring writes and RunLedgerStore writes share another. A short status update can start while a Ledger transaction is preparing or cleaning up. SQLite still serializes database writes. Each task acquires its slot before opening a session and releases it after the session exits.
+每个 SQLite 引擎拥有自身队列。
+在 `split` 模式下，消息状态更新使用一个槽位；Artifact 发布、全部其他监控写入及 RunLedgerStore 写入共享另一槽位。
+Ledger 事务准备或清理时，短状态更新可开始。
+SQLite 仍将数据库写入串行化。每个任务在打开会话前取得槽位，并在会话退出后释放。
 
-Pure Ledger reads go straight to the pool. Nested Workspace calls join the owning transaction. An existing transaction outside admission cannot safely acquire a slot partway through. An independent write attempted by the same task while holding either slot fails explicitly. Other engines, other processes and direct SQL are outside the queues.
+纯 Ledger 读取直接进入池。嵌套 Workspace 调用加入所属事务。
+准入外的已有事务无法在中途安全获取槽位。
+同一任务在持有任一槽位时尝试独立写入，会显式失败。其他引擎、其他进程及直接 SQL 不在队列范围。
 
-## Reproduce
+## 复现
 
-On a development host with the Core test dependencies, use a fresh directory on the test disk for each process:
+在具备 Core 测试依赖的开发主机上，为每个进程使用测试磁盘上的全新目录：
 
 ```sh
 out=$(mktemp -d /path/on/test/disk/queue.XXXXXX)
@@ -19,37 +25,51 @@ for trial in off-1 on-2 on-3 off-4; do
 done
 ```
 
-Each process initializes a fresh disk-backed database using the production SQLite manager. Each wave starts 4 Box publishers (1, 1, 10 and 10 previously exported files), 12 writers appending 4 events each to distinct runs, and 4 readers looking up a run 6 times each. Workers share one engine and pool. Launch order is shuffled with the wave index as the seed. Setup and file export precede the timer. Timing ends when all 76 operations finish. Every publication and read is checked, and all persisted event sequences are reconciled at the end of each process.
+每个进程使用生产 SQLite 管理器初始化全新磁盘数据库。
+每轮同时启动 4 个 Box 发布者（分别有 1、1、10、10 个已导出文件）、12 个写者（各向不同运行追加 4 个事件）及 4 个读取者（各查询某次运行 6 次）。
+worker 共享一个引擎和池。以轮次索引为种子打乱启动顺序。
+设置及文件导出先于计时。全部 76 项操作结束时停止计时。
+校验所有发布及读取，并在每个进程结束时协调全部已持久化事件序列。
 
-Discard wave 0 as warm-up. Pool the next 16 waves per process by mode. Percentiles use nearest rank. Throughput is completed publications, appends and reads divided by the sum of timed wave durations. Time to first write starts at the Ledger call and ends immediately after its first INSERT succeeds; it includes queueing, connection checkout, duplicate lookup and driver time. The queued run additionally measures time inside lock acquisition. Neither value isolates SQLite's internal lock wait.
+第 0 轮为预热，舍弃。按模式汇总各进程后续 16 轮。
+百分位数使用最近秩。吞吐量为已完成发布、追加及读取的数量除以计时轮次时长之和。
+首次写入时间从 Ledger 调用开始，在首次 INSERT 成功后立即结束；包含排队、连接获取、重复查找及驱动时间。
+排队运行还测量锁获取内的耗时。两者均不单独分离 SQLite 内部锁等待。
 
-## Artifact and Ledger benchmark on Linux (before monitoring joined the queue)
+## Linux 上 Artifact 与 Ledger 基准测试（监控加入队列之前）
 
-The baseline for both settings was #3075 (`85b7c9107`). Python 3.12.14, SQLite 3.53.1, ext4, database content backend, one process and one engine. Each setting completed 1,536 measured appends, 128 publications and 768 reads, with no missing or duplicate event sequences. The numbers below combine the two processes per setting.
+两个设置的基线均为 #3075（`85b7c9107`）。Python 3.12.14、SQLite 3.53.1、ext4、数据库内容后端、单进程单引擎。
+每个设置完成 1,536 次计时追加、128 次发布、768 次读取，没有缺失或重复事件序列。下列数据合并每个设置的两个进程。
 
-| Metric | Queue off | Queue on |
+| 指标 | 关闭队列 | 开启队列 |
 | --- | ---: | ---: |
-| Ledger append P50 | 14.05 ms | 44.69 ms |
-| Ledger append P99 | 679.70 ms | 433.57 ms |
-| Slowest ledger append | 1,006.77 ms | 532.66 ms |
-| Longest time to first successful Ledger INSERT | 1,004.39 ms | 530.22 ms |
-| Longest application queue wait | No queue | 526.77 ms |
-| All completed operations / second | 111.26 | 164.92 |
-| Read P50 | 21.60 ms | 7.80 ms |
-| Read P99 | 256.73 ms | 15.65 ms |
+| Ledger 追加 P50 | 14.05 毫秒 | 44.69 毫秒 |
+| Ledger 追加 P99 | 679.70 毫秒 | 433.57 毫秒 |
+| 最慢 Ledger 追加 | 1,006.77 毫秒 | 532.66 毫秒 |
+| 首次成功 Ledger INSERT 的最长时间 | 1,004.39 毫秒 | 530.22 毫秒 |
+| 最长应用队列等待 | 无队列 | 526.77 毫秒 |
+| 每秒全部完成操作数 | 111.26 | 164.92 |
+| 读取 P50 | 21.60 毫秒 | 7.80 毫秒 |
+| 读取 P99 | 256.73 毫秒 | 15.65 毫秒 |
 
-Both queue-on trials had higher throughput and lower read and Ledger P99 than either queue-off trial. The extra wait for otherwise fast appends raises their median. This measures overlapping bursts on one engine; sustained open-loop load, monitoring writes and multi-process contention remain unmeasured.
+两次开启队列试验的吞吐量均高于任一关闭队列试验，且读取及 Ledger P99 均较低。
+原本快速追加的额外等待提高了中位数。本测量针对单引擎上的重叠突发；持续开环负载、监控写入及多进程竞争尚未测量。
 
-## Transaction stage diagnostics
+## 事务阶段诊断
 
-In YAML, `experimental_write_queue: false` disables admission, `artifact_ledger` queues only Artifact publication and Ledger writes, and `true` serializes those writes and monitoring together. `DATABASE__SQLITE__EXPERIMENTAL_WRITE_QUEUE` is parsed independently of the existing YAML type. Startup writes recognized modes in canonical form and repairs previously saved quoted Boolean aliases. Removing the environment variable does not undo the saved mode.
+YAML 中，`experimental_write_queue: false` 禁用准入，`artifact_ledger` 仅将 Artifact 发布及 Ledger 写入排队，`true` 将这两类写入与监控写入一起串行化。
+`DATABASE__SQLITE__EXPERIMENTAL_WRITE_QUEUE` 的解析独立于现有 YAML 类型。启动时写入规范形式的已识别模式，并修复此前保存的带引号布尔别名。
+移除环境变量不会撤销已保存模式。
 
-Timing defaults to off. Set `database.sqlite.experimental_write_timing: true` to emit one `sqlite_write_timing` log line for each measured committed write scope.
+默认关闭计时。设置 `database.sqlite.experimental_write_timing: true`，对每个已测量的完成提交写入范围发出一行 `sqlite_write_timing` 日志。
 
-- `queue_ms` measures entry to acquisition of the application slot (zero when bypassed).
-- `before_write_ms` measures admission to the first successful compiled INSERT, UPDATE or DELETE on the committing connection. It includes connection checkout, preparation, reads and execution of that first DML. `first_dml_ms` is the driver-call portion; it includes scheduling, SQLite waits and SQL execution.
-- `through_commit_ms` measures first DML return to successful outer commit return. Nested Workspace calls share the outer sample. `summary_ms` separately measures time spent applying or linking the summary or expiring receipts inside the sampled scope; this overlaps the stages.
+- `queue_ms` 衡量进入至获取应用槽位的时间（绕过时为零）。
+- `before_write_ms` 衡量准入至提交连接上首次成功编译的 INSERT、UPDATE 或 DELETE 的时间。包含连接获取、准备、读取及首次 DML 执行。`first_dml_ms` 为驱动调用部分，包含调度、SQLite 等待及 SQL 执行。
+- `through_commit_ms` 衡量首次 DML 返回至外层提交成功返回。嵌套 Workspace 调用共享外层样本。`summary_ms` 单独衡量采样范围内应用或关联摘要，或使回执过期的耗时；与各阶段重叠。
 
-No query text, arguments or tenant/session identifiers are logged. Read-only, rolled-back and uninstrumented transactions have no committed-write sample. An unqueued outer transaction cannot be promoted by a nested call. The measurements describe completed transactions and exclude time before entering the marked scope.
+不记录查询文本、参数或租户/会话标识符。只读、回滚及未设置测点的事务没有已提交写入样本。
+未排队的外层事务无法由嵌套调用提升为准入事务。测量描述已完成事务，排除进入标记范围前的时间。
 
-For a matched-prefix diagnosis, use the existing accelerated soak environment and set `LANGBOT_SOAK_TIMING_WAVES=45`, `LANGBOT_SOAK_WRITE_TIMING=1`, and `LANGBOT_SOAK_SQLITE_WRITE_QUEUE` to `off`, `artifact_ledger`, or `on`. This replays the original deterministic inputs, GC and pacing schedule and records all wave times, including misses; it ends with a diagnostic marker, not a soak PASS. Leave the diagnostic length unset for normal fail-fast acceptance.
+对于匹配前缀诊断，使用现有加速浸泡环境，并将 `LANGBOT_SOAK_TIMING_WAVES=45`、`LANGBOT_SOAK_WRITE_TIMING=1` 及 `LANGBOT_SOAK_SQLITE_WRITE_QUEUE` 设为相应值（`off`、`artifact_ledger` 或 `on`）。
+这将重放原始确定性输入、GC 及节奏调度，并记录全部轮次时间（包含未命中）；以诊断标记结束，而非浸泡测试 PASS。
+正常快速失败验收不设置诊断长度。

@@ -1,32 +1,46 @@
-# Sharing content to LangBot Space (LANG-439)
+# 分享内容至 LangBot Space（LANG-439）
 
-Core lets members share Workspace content to LangBot Space and use the Space prompt library. Space owns review and publication; Core only packages, redacts and forwards.
+Core 允许成员将工作区内容分享到 LangBot Space，并使用 Space 提示词库。
+Space 负责审查和发布，Core 只负责打包、脱敏和转发。
 
-## Core surface
+## Core 接口
 
-`/api/v1/space-share/*` (`pkg/api/http/controller/groups/space_share.py`, helpers in `pkg/api/http/service/space_share.py`):
+`/api/v1/space-share/*`（`pkg/api/http/controller/groups/space_share.py`，
+辅助函数位于 `pkg/api/http/service/space_share.py`）：
 
-| Route | Purpose |
+| 路由 | 作用 |
 | --- | --- |
-| `GET /context` | Bound LangBot Account and creator slug |
-| `GET /prompts/library`, `POST /prompts/library/<a>/<n>/use` | Proxy of the public Space prompt library |
-| `GET /prompts/favorites`, `PUT/DELETE /prompts/favorites/<a>/<n>` | Favorites of the bound account (requesting member first, then the Workspace owner) |
-| `POST /prompts/preview`, `POST /prompts` | Validate / submit a prompt (`kind`: `messaging` or `agent`) |
-| `GET /skills/<name>/preview`, `POST /skills/<name>` | File list + credential scan / submit the current skill revision |
-| `POST /mcp/<name>/preview`, `POST /mcp/<name>` | Redacted remote MCP config / submit it |
-| `GET /submissions` | The account's content submissions on Space |
+| `GET /context` | 已绑定的 LangBot 账户及创作者标识 |
+| `GET /prompts/library`、`POST /prompts/library/<a>/<n>/use` | 代理 Space 公开提示词库 |
+| `GET /prompts/favorites`、`PUT/DELETE /prompts/favorites/<a>/<n>` | 绑定账户的收藏（优先请求方成员，其次工作区所有者） |
+| `POST /prompts/preview`、`POST /prompts` | 校验/提交提示词（`kind`：`messaging` 或 `agent`） |
+| `GET /skills/<name>/preview`、`POST /skills/<name>` | 文件列表与凭据扫描/提交当前技能修订版 |
+| `POST /mcp/<name>/preview`、`POST /mcp/<name>` | 脱敏的远程 MCP 配置/提交配置 |
+| `GET /submissions` | 账户在 Space 上的内容提交记录 |
 
-The skill and MCP submit routes accept an optional `icon`: a base64 data URL of a PNG, JPEG, WebP or GIF up to 2 MB. Space applies it when the submission is approved; without one, an existing icon is kept. Prompts have no icon.
+技能及 MCP 提交路由接受可选的 `icon`：最大 2 MB 的 PNG、JPEG、WebP 或 GIF 图片 base64 数据 URL。
+Space 在提交获批后应用该图标；未提供图标时保留已有图标。提示词没有图标。
 
-Locally installed or GitHub-installed plugins reuse `/plugins/<a>/<n>/space-upload`; the shared archive is the exact persisted installation artifact (`PluginRuntimeConnector.get_installed_plugin_package`), so overrides and GitHub sync do not apply.
+本地安装或从 GitHub 安装的插件复用 `/plugins/<a>/<n>/space-upload`；
+分享的归档包是确切的已持久化安装制品（`PluginRuntimeConnector.get_installed_plugin_package`），
+因此不应用覆盖设置或 GitHub 同步。
 
-## Rules
+## 规则
 
-- Credentials never leave Core. Remote MCP headers, URL query parameters and path segments whose key or value looks like a credential become `${VAR}` placeholders declared in `required_inputs`; a final scan refuses anything that still looks like a secret. stdio MCP servers cannot be shared (first phase).
-- Prompts and skills are scanned for credentials (block) and personal/internal data (requires `acknowledge_warnings`).
-- Marketplace MCP installs with `required_inputs` are created disabled; `GET /api/v1/mcp/servers/<name>` reports `unfilled_inputs` (names only) so the WebUI can ask for values.
-- The Prompt editor shows the library/share toolbar only when the form passes `systemContext.prompt_library_kind` (`messaging` from Pipelines, `agent` from Agents).
+- 凭据绝不会离开 Core。远程 MCP 请求头、URL 查询参数及路径段中疑似凭据的键或值转换为
+  `${VAR}` 占位符，并在 `required_inputs` 中声明；最终扫描会拒绝仍然疑似密钥的内容。
+  stdio MCP 服务器无法分享（第一阶段）。
+- 提示词及技能会扫描凭据（阻断）及个人/内部数据（需要 `acknowledge_warnings`）。
+- 具有 `required_inputs` 的市场 MCP 安装创建后默认禁用；
+  `GET /api/v1/mcp/servers/<name>` 报告 `unfilled_inputs`（仅名称），让 WebUI 可以要求填写值。
+- 只有表单传入 `systemContext.prompt_library_kind`（流水线为 `messaging`，Agent 为 `agent`）时，
+  提示词编辑器才显示资源库/分享工具栏。
 
-## Space contract
+## Space 契约
 
-`POST /api/v1/marketplace/content-submissions` (multipart `item_type`, `metadata` JSON incl. `payload`, optional skill `file`, optional `icon` image). Space validates again, stores the artifact, and dispatches `content-review-request-v1` on the plugin review webhook. Verdicts are `content-review-verdict-v1` signed with the plugin reviewer keys. A passed prompt publishes immediately; skills/MCPs publish for whitelisted submitters or after admin approval; a failed review rejects with the report summary. See the langbot-space repository for details.
+`POST /api/v1/marketplace/content-submissions`（multipart `item_type`、包含 `payload` 的
+`metadata` JSON、可选技能 `file`、可选 `icon` 图片）。
+Space 再次校验并保存制品，通过插件审查 Webhook 分发 `content-review-request-v1`。
+判定结果为由插件审查方密钥签名的 `content-review-verdict-v1`。
+通过审查的提示词立即发布；技能/MCP 由白名单中的提交者提交时发布，或在管理员批准后发布；
+未通过审查时拒绝，并提供报告概要。详细信息参见 langbot-space 仓库。

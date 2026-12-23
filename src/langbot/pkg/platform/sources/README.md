@@ -1,22 +1,22 @@
-# Legacy adapters (frozen)
+# 旧版适配器（冻结）
 
-The single-file adapters in this directory are **legacy and no longer updated**.
+本目录中的单文件适配器均为**旧版且不再更新**。
 
-- Do not modify, fix or extend anything here, and do not add new adapters to this directory.
-- New platform adapters and all adapter work go into `src/langbot/pkg/platform/adapters/<platform>/` (event-based adapter layout: `adapter.py`, `event_converter.py`, `message_converter.py`, `api_impl.py`, `platform_api.py`, `types.py`, `errors.py`, `manifest.yaml`). If a platform only exists here, port it to `adapters/` instead of patching it.
-- References: `dev-docs/event-based-agents/03-adapter-structure.md`, `01-event-system.md`, `02-platform-api.md`, and `dev-docs/event-based-agents/adapters/acceptance-checklist.md`.
+- 不要在此修改、修复或扩展任何内容，也不要向本目录添加新适配器。
+- 新的平台适配器及所有适配器工作均进入 `src/langbot/pkg/platform/adapters/<platform>/`（基于事件的适配器布局： `adapter.py`, `event_converter.py`, `message_converter.py`, `api_impl.py`, `platform_api.py`, `types.py`, `errors.py`, `manifest.yaml`）。如果一个平台只存在于此处，将其移植至 `adapters/`，而非在此打补丁。
+- 参考： `dev-docs/event-based-agents/03-adapter-structure.md`, `01-event-system.md`, `02-platform-api.md`, and `dev-docs/event-based-agents/adapters/acceptance-checklist.md`.
 
-## Community-maintained adapters
+## 社区维护适配器
 
-The following adapters are **not maintained by the LangBot team**. They stay in the repository for existing users, are maintained by the community, and are marked "Community maintained" on the adapter selection page (`spec.community_maintained: true` in their manifests):
+以下适配器**不由 LangBot 团队维护**，保留供既有用户使用，由社区维护，且在适配器选择页标注「社区维护」（其 manifest 中的 `spec.community_maintained: true`）：
 
 - Satori (`satori.py`)
 - Matrix (`matrix.py`)
 - Mattermost (`mattermost.py`)
-- KOOK (`kook.py`, plus `../adapters/kook/`)
-- Everything under `legacy/` (GeWeChat, Nakuru, qq-botpy)
+- KOOK (`kook.py`, 及 `../adapters/kook/`)
+- `legacy/` 下所有适配器 (GeWeChat, Nakuru, qq-botpy)
 
-The official team does not fix bugs in, test, or guarantee compatibility for these adapters. Automated tests do not cover them. Community pull requests are welcome.
+官方团队不修复这些适配器缺陷、不测试或保证兼容性。自动化测试不覆盖它们。欢迎社区提交 PR。
 
 ## 社区维护的适配器
 

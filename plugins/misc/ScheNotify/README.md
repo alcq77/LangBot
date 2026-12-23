@@ -1,43 +1,43 @@
 # ScheNotify
 
-Schedule notifications with natural language
+使用自然语言设置定时通知
 
-## Features
+## 功能
 
-ScheNotify is a LangBot plugin that allows users to set timed reminders through natural language interaction with LLM.
+ScheNotify 是一款 LangBot 插件，让用户通过与 LLM 的自然语言交互设置定时提醒。
 
-### Main Features
+### 主要功能
 
-- **Natural Language Interaction**: Understand user's scheduling intentions through LLM
-- **Smart Time Parsing**: Automatically get current time and calculate reminder time
-- **Multi-language Support**: Support Chinese and English reminder messages
-- **Schedule Management Commands**: View and delete scheduled reminders
-- **Automatic Notifications**: Automatically send reminder messages at scheduled time
+- **自然语言交互**：通过 LLM 理解用户的日程意图
+- **智能时间解析**：自动获取当前时间并计算提醒时间
+- **多语言支持**：支持中英文提醒消息
+- **日程管理命令**：查看及删除已计划的提醒
+- **自动通知**：在设定时间自动发送提醒消息
 
-## Configuration
+## 配置
 
-### Language Setting
+### 语言设置
 
-You can select the language for reminder messages in plugin configuration:
+可在插件配置中选择提醒消息的语言：
 
-- `zh_Hans` (Simplified Chinese) - Default
-- `en_US` (English)
+- `zh_Hans`（简体中文）- 默认
+- `en_US`（英语）
 
-### Timezone Setting
+### 时区设置
 
-Set `timezone` to the timezone you are in. It applies to every tool and command: `get_current_time_str` reports the current time in it, the time given to `schedule_notify` is interpreted in it, and `!sche` / `!dsche` display reminder times in it.
+将 `timezone` 设为所在时区。其对每个工具及命令生效：`get_current_time_str` 返回该时区的当前时间，传给 `schedule_notify` 的时间按该时区解释，`!sche` / `!dsche` 也按该时区显示提醒时间。
 
-- IANA name, e.g. `Asia/Shanghai`, `America/New_York`, `Europe/London`
-- `UTC`, or a fixed offset such as `UTC+8`, `UTC-05:30`
-- Empty (default): the server's local timezone
+- IANA 时区名，例如 `Asia/Shanghai`、`America/New_York`、`Europe/London`
+- `UTC`，或固定偏移，如 `UTC+8`、`UTC-05:30`
+- 留空（默认）：服务器本地时区
 
-## Usage
+## 使用
 
-### 1. Schedule via LLM
+### 1. 通过 LLM 设置提醒
 
-Simply tell the LLM your schedule in natural language:
+直接使用自然语言告诉 LLM 你的日程：
 
-**Examples:**
+**示例：**
 ```
 Remind me to have a meeting at 3 PM tomorrow
 Remind me to submit the report at 9 AM the day after tomorrow
@@ -45,93 +45,93 @@ Remind me to have lunch at 12 PM next Monday
 Remind me about Christmas dinner at 2024-12-25 18:00
 ```
 
-The LLM will automatically:
-1. Call `get_current_time_str` to get current time
-2. Parse your time expression and convert to standard format
-3. Call `schedule_notify` to create reminder
+LLM 会自动：
+1. 调用 `get_current_time_str` 获取当前时间
+2. 解析时间表达并转换为标准格式
+3. 调用 `schedule_notify` 创建提醒
 
-### 2. View Scheduled Reminders
+### 2. 查看已计划的提醒
 
-Use command to view all scheduled reminders:
+使用命令查看所有已计划提醒：
 
 ```
 !sche
 ```
 
-Example output:
+示例输出：
 ```
 [Notify] Scheduled reminders:
 #1 2024-12-25 18:00:00: Christmas dinner
 #2 2024-12-26 09:00:00: Submit report
 ```
 
-### 3. Delete Reminder
+### 3. 删除提醒
 
-Use command to delete a specific reminder (using the number from `!sche`):
+使用命令删除指定提醒（使用 `!sche` 返回的序号）：
 
 ```
 !dsche i <number>
 ```
 
-Example:
+示例：
 ```
 !dsche i 1   # Delete the 1st reminder
 ```
 
-## Components
+## 组件
 
-### Tools
+### 工具
 
-1. **get_current_time_str** - Get current time
-   - Return format: `YYYY-MM-DD HH:MM:SS (<timezone>)`, e.g. `2026-01-01 08:00:00 (Asia/Shanghai, UTC+08:00)`
-   - LLM must call this tool before setting reminders
+1. **get_current_time_str** - 获取当前时间
+   - 返回格式：`YYYY-MM-DD HH:MM:SS (<timezone>)`，如 `2026-01-01 08:00:00 (Asia/Shanghai, UTC+08:00)`
+   - LLM 设置提醒前必须先调用此工具
 
-2. **schedule_notify** - Schedule notification
-   - Parameters: time string, reminder message
-   - Automatically obtains session info from Tool's session parameter
+2. **schedule_notify** - 设置定时通知
+   - 参数：时间字符串、提醒消息
+   - 自动从 Tool 的 session 参数获取会话信息
 
-### Commands
+### 命令
 
-1. **sche** (alias: s) - List all scheduled reminders
-2. **dsche** (alias: d) - Delete specified reminder
+1. **sche**（别名：s）- 列出所有已计划的提醒
+2. **dsche**（别名：d）- 删除指定提醒
 
-## Technical Details
+## 技术细节
 
-- Check interval: Every 60 seconds
-- Time precision: Minute level (checks every minute)
-- Session info: Automatically obtained through Tool's session parameter
-- Persistence: Currently uses in-memory storage (lost on restart)
+- 检查间隔：每 60 秒
+- 时间精度：分钟级（每分钟检查一次）
+- 会话信息：通过 Tool 的 session 参数自动获取
+- 持久化：目前使用内存存储（重启后丢失）
 
-## Example Conversation
+## 示例对话
 
-**User:** Remind me to attend a meeting at 2 PM tomorrow
+**用户：** 明天下午 2 点提醒我开会
 
-**LLM:** Sure, I'll set a reminder for you.
+**LLM：** 好的，我会为你设置提醒。
 
-*[LLM calls get_current_time_str]*
-*[LLM calls schedule_notify(time_str="2024-12-26 14:00:00", message="Attend meeting")]*
+*[LLM 调用 get_current_time_str]*
+*[LLM 调用 schedule_notify(time_str="2024-12-26 14:00:00", message="Attend meeting")]*
 
-**LLM:** Done! I will remind you at 2024-12-26 14:00:00: Attend meeting
+**LLM：** 已设置！我会在 2024-12-26 14:00:00 提醒你：参加会议
 
-*[The next day at 2 PM]*
+*[次日下午 2 点]*
 
-**Bot:** [Notify] Attend meeting
+**机器人：** [Notify] Attend meeting
 
-## Notes
+## 注意事项
 
-- Reminder time must be in the future, past times will be rejected
-- Reminder messages will be sent to the same session where the reminder was set
-- Listing and deleting are scoped to the exact session that set the reminder (bot + person/group + target id), so reminders set from another bot or from a group with the same id are neither shown nor deleted
-- At most 100 reminders can be pending per installation, and each message is limited to 2000 characters
-- A reminder whose delivery fails stays queued and is retried on the next check
-- Unsent reminders will be lost after plugin restart (persistence will be supported in future versions)
+- 提醒时间必须在未来，过去的时间会被拒绝
+- 提醒消息发送到设置提醒时的同一个会话
+- 列出与删除操作严格限制在设置提醒的会话（机器人 + 私聊/群聊 + 目标 ID），其他机器人或同 ID 的群聊设置的提醒不会被显示或删除
+- 每个安装最多有 100 条待发送提醒，每条消息最多 2000 个字符
+- 发送失败的提醒保留在队列中，并在下次检查时重试
+- 重启插件后未发送的提醒将丢失（未来版本将支持持久化）
 
-## Developer Info
+## 开发者信息
 
-- Author: RockChinQ
-- Version: 0.2.0
-- Plugin Type: LangBot Plugin v1
+- 作者：RockChinQ
+- 版本：0.2.0
+- 插件类型：LangBot Plugin v1
 
-## License
+## 许可证
 
-Part of the LangBot plugin ecosystem.
+LangBot 插件生态系统的一部分。

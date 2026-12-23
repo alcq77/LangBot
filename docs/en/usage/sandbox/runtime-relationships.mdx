@@ -1,54 +1,54 @@
 ---
-title: "Runtimes and Extensions"
-description: "Understand LangBot runtimes and extensions: how the Box Runtime, sandbox backends and MCP servers fit together."
+title: "运行时与扩展关系"
+description: "理解 LangBot 运行时与扩展：Box Runtime、沙箱后端与 MCP 服务器如何协同工作。"
 ---
 
-LangBot ships four extension mechanisms in parallel — **plugins, MCP, Skills, and the sandbox** — and they are easy to confuse. This page sorts out what each one does and when to use it.
+LangBot 里同时存在**插件、MCP、Skills、沙箱**四种扩展机制，容易混淆。本页帮你区分它们的职责和适用场景。
 
-## One-line Summary
+## 一句话区分 [#one-line-summary]
 
-- **Box execution environment**: lets the Agent run commands and read/write files; isolation depends on the selected backend
-- **Skills**: on-demand instruction packages that hand the Agent a specialized workflow when needed
-- **MCP Server**: connects to external tool services
-- **Plugin**: a long-running extension process that can ship its own config page, event listeners, and knowledge components
+- **Box 执行环境**：让 Agent 跑命令、读写文件；是否隔离取决于所选后端
+- **Skills**：按需激活的指令包，给 Agent 临时增加一段专业工作流
+- **MCP Server**：接入外部工具服务
+- **插件**：长期运行的扩展进程，可带配置页、事件监听、知识库
 
-## Comparison
+## 对照表 [#comparison]
 
-| Capability | Provided by | How the Agent sees it | When to use |
-|------------|-------------|-----------------------|-------------|
-| Box execution environment | Box Runtime | The six tools `exec/read/write/edit/glob/grep` are attached directly | Agent needs to run code or read/write files |
-| Skills | Box Runtime skill store | After the Agent calls `activate`, instructions are injected via Tool Result | Hand the Agent a workflow, template, or script, triggered on demand |
-| MCP Server | LangBot MCP Loader (stdio mode is hosted by Box) | Tools land directly in the Agent's tool list | Connect an existing MCP service |
-| Plugin | Plugin Runtime | Capabilities are exposed through the plugin system | Long-lived capability with a config page, event listeners, or knowledge components |
+| 能力 | 提供方 | 给 Agent 的形式 | 何时使用 |
+|------|--------|----------------|---------|
+| Box 执行环境 | Box Runtime | 直接挂上 `exec/read/write/edit/glob/grep` 六件套 | Agent 要执行代码、读写文件 |
+| Skills | Box Runtime skill store | Agent 调 `activate` 后，指令通过 Tool Result 注入 | 想给 Agent 加一段流程/模板/脚本，按需触发 |
+| MCP Server | LangBot MCP Loader（stdio 模式由 Box 托管） | 工具直接进入可用工具列表 | 接入已有的 MCP 服务 |
+| 插件 | Plugin Runtime | 由插件系统暴露能力 | 长期能力、需要配置页/事件监听/知识库组件 |
 
-## Chat Binding
+## 聊天绑定 [#chat-binding]
 
-Skills, MCP Servers, and plugins are all **Chat extensions**. After installing or creating them in the WebUI, the Chat's extension config still decides where they're enabled:
+Skills、MCP Server、插件都属于**聊天扩展**。在 WebUI 安装/创建后，还要在聊天的扩展配置里决定启用范围：
 
-- Enable all extensions, or
-- Bind only specific extensions
+- 启用全部扩展，或
+- 只绑定指定的扩展
 
-Binding a plugin in a Chat only authorizes the AI to call its tools; plugin commands and event listeners are enabled in the bot's "Event routing → Plugins".
+插件在聊天里的绑定只授权 AI 调用插件的工具；插件的命令和事件监听器在机器人的「事件路由 → 插件」中启用。
 
-Skill binding decides **which skills the Agent can see** (it controls the `<available_skills>` list). The actual skill content is only injected after the Agent calls `activate`.
+Skills 的绑定决定 Agent **能看到哪些技能**（影响 `<available_skills>` 列表）。具体技能内容只有 Agent 调用 `activate` 后才会注入。
 
-## Backends and Isolation Boundaries
+## 后端与隔离边界 [#backends-and-isolation-boundaries]
 
-The Box API, Agent tools, session scopes, lifecycle, Skills, and stdio MCP hosting work the same across backends, but their security properties differ. Docker, nsjail, and E2B provide their respective sandbox boundaries. Host uses processes on the Box Runtime host directly and is only for trusted local development. Selecting Host does not change the WebUI and does not give separate sessions host-level isolation.
+Box API、Agent 工具、会话作用域、生命周期、Skills 和 stdio MCP 托管在各后端上的使用方式一致，但安全属性不同：Docker、nsjail 和 E2B 提供各自的沙箱边界；Host 直接使用 Box Runtime 主机进程，只用于可信本地开发。选择 Host 不会改变 WebUI，也不会让不同会话获得主机级隔离。
 
-## Troubleshooting Map
+## 排障入口 [#troubleshooting-map]
 
-| Symptom | Check first |
-|---------|-------------|
-| Agent has no `exec/read/write` tools | `box.enabled`, backend availability, and whether the Chat uses the built-in Agent |
-| Skill list is empty | Core Skill repository (`skills.*`), Chat binding |
-| stdio MCP fails to start | Box Runtime status, MCP command and environment variables, startup timeout (ensure no legacy `box.host_path` is set) |
-| Sandbox fails to start in Docker deployment | Whether `langbot_box` mounts `docker.sock`, and whether `LANGBOT_BOX_ROOT` matches the host mount path |
-| File read/write fails | Box Runtime connectivity, workspace quota (`box.local.workspace_quota_mb`), and session write permissions (`offline_readonly` is read-only) |
-| Backend selection has no effect | Confirm `BOX__BACKEND` is set on the `langbot` service, not on `langbot_box` |
-| Host backend is unavailable | Confirm the system is POSIX and `sh` is on `PATH`; use WSL on Windows |
-| External Host Box connection is rejected | Set the same `LANGBOT_BOX_CONTROL_TOKEN` on LangBot and Box Runtime |
+| 现象 | 优先检查 |
+|------|---------|
+| Agent 没有 `exec/read/write` 工具 | `box.enabled`、后端是否可用、聊天是否用内置 Agent |
+| Skill 列表为空 | Core Skill 仓库（`skills.*`）、聊天绑定 |
+| stdio MCP 启动失败 | Box Runtime 状态、MCP 命令和环境变量、启动超时（确认未配置已移除的 `box.host_path`） |
+| Docker 部署沙箱启不来 | `langbot_box` 是否挂载 `docker.sock`、`LANGBOT_BOX_ROOT` 是否与宿主机挂载路径一致 |
+| 文件读写失败 | Box Runtime 连接状态、工作区配额（`box.local.workspace_quota_mb`）以及会话写权限（`offline_readonly` 为只读） |
+| 后端选择不生效 | 确认 `BOX__BACKEND` 设在 `langbot` 服务上，不是 `langbot_box` |
+| Host 后端不可用 | 确认系统为 POSIX 且 `PATH` 中存在 `sh`；Windows 使用 WSL |
+| 外部 Host Box 连接被拒绝 | LangBot 与 Box Runtime 两侧设置相同的 `LANGBOT_BOX_CONTROL_TOKEN` |
 
 <Note>
-Sandbox built-in tools and Skills currently target the built-in Agent. External runners (Dify, n8n, Langflow, Coze, etc.) should use their own tools and execution model.
+沙箱内置工具和 Skills 当前面向内置 Agent。外部运行器（Dify、n8n、Langflow、Coze 等）应使用各自平台的工具和执行机制。
 </Note>

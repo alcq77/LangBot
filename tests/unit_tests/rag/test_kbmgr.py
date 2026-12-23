@@ -19,6 +19,7 @@ from langbot.pkg.rag.knowledge import document_images
 from langbot.pkg.rag.knowledge.kbmgr import RAGManager, RuntimeKnowledgeBase
 from langbot.pkg.workspace.entities import WorkspaceExecutionBinding
 from langbot.pkg.workspace.errors import WorkspaceInvariantError, WorkspaceNotFoundError
+from tests.unit_tests.persistence.test_resource_admission import manager as quota_manager  # noqa: F401
 
 
 CONTEXT_A = ExecutionContext(
@@ -67,6 +68,7 @@ async def _tenant_uow(workspace_uuid):
 def _app():
     return SimpleNamespace(
         logger=Mock(),
+        instance_config=SimpleNamespace(data={'system': {'limitation': {'max_knowledge_bases': -1}}}),
         persistence_mgr=SimpleNamespace(
             tenant_uow=_tenant_uow,
             execute_async=AsyncMock(return_value=_Result()),
@@ -1189,3 +1191,23 @@ async def test_invalid_data_after_replacement_across_scan_boundary(monkeypatch):
     markdown = 'data:image/png;base64,YQ==' + padding + 'DaTa:ImAgE/broken'
     with pytest.raises(document_images.InvalidImage, match='Use a valid Base64'):
         await document_images.prepare_images(_app(), CONTEXT_A, 'doc', markdown)
+
+
+@pytest.mark.asyncio
+async def test_direct_rag_create_draft_enforces_atomic_knowledge_quota(quota_manager):  # noqa: F811
+    from langbot.pkg.persistence.repositories.resource_admission import ResourceQuotaExceeded, count_resources
+
+    app = _app()
+    app.persistence_mgr = quota_manager
+    app.instance_config.data = {'system': {'limitation': {'max_knowledge_bases': 1}}}
+    manager = RAGManager(app)
+    results = await asyncio.gather(
+        manager.create_knowledge_base(CONTEXT_A, 'one', 'author/engine', {}, initialize=False),
+        manager.create_knowledge_base(CONTEXT_A, 'two', 'author/engine', {}, initialize=False),
+        return_exceptions=True,
+    )
+    assert sum(isinstance(r, KnowledgeBase) for r in results) == 1
+    assert sum(isinstance(r, ResourceQuotaExceeded) for r in results) == 1
+    async with quota_manager.tenant_uow(CONTEXT_A.workspace_uuid) as uow:
+        assert await count_resources(uow, CONTEXT_A.workspace_uuid, 'knowledge_bases') == 1
+    app.plugin_connector.rag_on_kb_create.assert_not_awaited()

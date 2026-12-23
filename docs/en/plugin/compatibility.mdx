@@ -1,32 +1,32 @@
 ---
-title: "System Compatibility"
+title: "系统兼容处理"
 ---
 
-The LangBot plugin system consists of three layers of processes: the LangBot main program, the Plugin Runtime, and one worker process per plugin. This page explains how these layers communicate on each operating system.
+LangBot 插件系统由三层进程组成：LangBot 主程序、Plugin Runtime、每个插件各自的 worker 进程。本文说明各层之间在不同系统上使用什么方式通信。
 
-## LangBot and the Plugin Runtime
+## LangBot 与 Plugin Runtime [#langbot-and-the-plugin-runtime]
 
-The transport between LangBot and the Plugin Runtime depends only on who starts the Runtime, not on the operating system:
+LangBot 与 Plugin Runtime 之间的传输方式只取决于 Runtime 由谁启动，与操作系统无关：
 
-| Deployment | Transport |
+| 部署方式 | 传输方式 |
 |---|---|
-| Running LangBot directly (Windows / Linux / macOS) | LangBot launches the Plugin Runtime as a subprocess and communicates over the subprocess's stdio |
-| Docker | WebSocket to `plugin.runtime_ws_url` (default Compose service `langbot_plugin_runtime:5400`) |
-| Started with `--standalone-runtime` | WebSocket to `plugin.runtime_ws_url`; you start the Runtime yourself |
+| 直接运行 LangBot（Windows / Linux / macOS） | LangBot 以子进程启动 Plugin Runtime，通过子进程的 stdio 通信 |
+| Docker 部署 | 通过 WebSocket 连接 `plugin.runtime_ws_url`（默认 Compose 服务 `langbot_plugin_runtime:5400`） |
+| 使用 `--standalone-runtime` 启动 | 通过 WebSocket 连接 `plugin.runtime_ws_url`，Runtime 需自行启动 |
 
-The Box Runtime follows the same rule: stdio when LangBot runs directly; WebSocket under Docker, with `--standalone-box`, or when `box.runtime.endpoint` is configured.
+Box Runtime 遵循同样的规则：直接运行时走 stdio；Docker、`--standalone-box` 或配置了 `box.runtime.endpoint` 时走 WebSocket。
 
 <Note>
-On Windows, asyncio's `ProactorEventLoop` cannot register the anonymous pipes a subprocess inherits with IOCP, so calling `connect_read_pipe` / `connect_write_pipe` on them fails with `WinError 6`. Since `langbot-plugin` 0.6.0 the Runtime reads and writes stdio from blocking background threads on Windows, so LangBot uses stdio on Windows just as it does on Linux / macOS, with no extra configuration.
+Windows 上的 asyncio `ProactorEventLoop` 无法把子进程继承来的匿名管道注册到 IOCP，直接使用 `connect_read_pipe` / `connect_write_pipe` 会报 `WinError 6`。自 `langbot-plugin` 0.6.0 起，Runtime 在 Windows 上改用后台线程阻塞读写 stdio，因此 LangBot 在 Windows 上与 Linux / macOS 一样直接使用 stdio，无需额外配置。
 </Note>
 
-## The Plugin Runtime and plugin workers
+## Plugin Runtime 与插件 worker [#the-plugin-runtime-and-plugin-workers]
 
-The Plugin Runtime launches one worker subprocess for each installed plugin:
+Plugin Runtime 为每个已安装插件启动一个 worker 子进程：
 
-- **Linux / macOS**: communicates over the worker subprocess's stdio.
-- **Windows**: the Runtime launches the worker as a subprocess, and the worker connects back to the Runtime's plugin debug port over WebSocket (`ws://localhost:<port>/plugin/ws`).
+- **Linux / macOS**：通过 worker 子进程的 stdio 通信。
+- **Windows**：Runtime 以子进程启动 worker，worker 再通过 WebSocket 连回 Runtime 的插件调试端口（`ws://localhost:<port>/plugin/ws`）。
 
-The debug port defaults to `5401` and follows the port in `plugin.display_plugin_debug_url`. On Windows, make sure this port is free and that loopback connections are not blocked by a firewall. When running several LangBot instances on the same machine, give each instance a different `display_plugin_debug_url` port.
+该调试端口默认是 `5401`，跟随 `plugin.display_plugin_debug_url` 的端口配置。在 Windows 上，请确保该端口未被占用，且本机回环连接未被防火墙拦截；同一台机器运行多个 LangBot 实例时，请为每个实例配置不同的 `display_plugin_debug_url` 端口。
 
-LangBot selects all of the above automatically from the deployment and the operating system; you do not need to configure the transport manually.
+以上均由 LangBot 根据部署方式和系统自动选择，您无需手动配置传输方式。

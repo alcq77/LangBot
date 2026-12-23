@@ -1,71 +1,71 @@
 ---
-title: "Using Katonic with LangBot"
-description: "Use an agent built on Katonic as the runner of a LangBot pipeline, through the Katonic Agent plugin."
+title: "在 LangBot 中使用 Katonic"
+description: "通过 Katonic Agent 插件，将在 Katonic 上构建的智能体用作 LangBot 流水线的运行器。"
 ---
 
-[Katonic](https://www.katonic.ai) is an enterprise AI agent platform that runs on the customer's own infrastructure. Agents are built, governed and published on Katonic: the model, tools, knowledge and guardrails all stay on the Katonic side.
+[Katonic](https://www.katonic.ai) 是运行于客户自有基础设施上的企业级 AI 智能体平台。智能体在 Katonic 上构建、治理和发布，模型、工具、知识以及安全护栏均保留在 Katonic 侧。
 
-LangBot can use a published Katonic agent as a runner through the [Katonic Agent](https://space.langbot.app/market/katonic/KatonicAgent) plugin. The plugin is open source under the Apache 2.0 licence: [katonic-dev/langbot-katonic-agent](https://github.com/katonic-dev/langbot-katonic-agent).
+LangBot 可通过 [Katonic Agent](https://space.langbot.app/market/katonic/KatonicAgent) 插件，将已发布的 Katonic 智能体作为运行器使用。该插件采用 Apache 2.0 许可证开源：[katonic-dev/langbot-katonic-agent](https://github.com/katonic-dev/langbot-katonic-agent)。
 
-Unlike the runners built into LangBot, this one is added by a plugin. It requires LangBot 4.12.2 or later.
+与 LangBot 内置的运行器不同，该运行器由插件提供。需要 LangBot 4.12.2 或更高版本。
 
-## Installing the Plugin
+## 安装插件 [#installing-the-plugin]
 
-Open the LangBot WebUI, go to the extensions page, search for `Katonic Agent` in the marketplace and install it. The plugin asks for no LangBot permissions.
+打开 LangBot WebUI，进入扩展页面，在扩展市场搜索 `Katonic Agent` 并安装。该插件不申请任何 LangBot 权限。
 
-## Getting the Values from Katonic
+## 从 Katonic 获取配置值 [#getting-the-values-from-katonic]
 
-1. In Katonic, publish the agent you want to use and copy its ID.
-2. In the Katonic Developer Hub, create an API key with the `Chat` scope. The agent must be one the key's owner is allowed to use.
-3. Note the address of your Katonic platform, for example `https://katonic.example.com`.
+1. 在 Katonic 中发布需要使用的智能体，并复制其 ID。
+2. 在 Katonic Developer Hub 中创建具有 `Chat` 作用域的 API 密钥。密钥所有者必须有权使用该智能体。
+3. 记录 Katonic 平台地址，例如 `https://katonic.example.com`。
 
-<Info title="Network Configuration Tips">
+<Info title="网络配置提示">
 
-- The `Katonic URL` must start with `http://` or `https://`, and LangBot must be able to reach it.
-- If your Katonic platform uses a certificate from a private authority, either add that authority to the LangBot container or switch off `Verify the Katonic TLS certificate` for testing only.
+- `Katonic URL` 必须以 `http://` 或 `https://` 开头，并且 LangBot 必须能够访问该地址。
+- 如果 Katonic 平台使用由私有证书颁发机构签发的证书，可将该颁发机构添加到 LangBot 容器的信任配置中，或者仅在测试时关闭 `Verify the Katonic TLS certificate`（验证 Katonic TLS 证书）。
 
 </Info>
 
-## Configuring LangBot
+## 配置 LangBot [#configuring-langbot]
 
-Open the LangBot WebUI page, add a new pipeline or switch to the `AI Capabilities` configuration page in an existing pipeline.
+打开 LangBot WebUI，创建一条新流水线，或切换到已有流水线的 `AI Capabilities`（AI 能力）配置页面。
 
-1. Select `Katonic` in `Runner`.
-2. In the runner configuration items, fill in:
-   - `Katonic URL`: The address of your Katonic platform.
-   - `Katonic API key`: The key with the `Chat` scope.
-   - `Agent ID`: The ID of the published agent.
-   - `Keep one Katonic conversation per chat`: When enabled, the plugin sends the Katonic conversation ID with each later message from the same chat. Enabled by default.
-   - `Timeout (seconds)`: How long to wait for the agent's answer, default `120`.
-   - `Verify the Katonic TLS certificate`: Enabled by default.
-3. Click `Save` to complete the configuration.
+1. 在 `Runner`（运行器）中选择 `Katonic`。
+2. 在运行器配置项中填写：
+   - `Katonic URL`：Katonic 平台地址。
+   - `Katonic API key`：具有 `Chat` 作用域的密钥。
+   - `Agent ID`：已发布智能体的 ID。
+   - `Keep one Katonic conversation per chat`（每个聊天保持一个 Katonic 会话）：开启后，插件会在该聊天后续每条消息中发送 Katonic 会话 ID。默认开启。
+   - `Timeout (seconds)`（超时秒数）：等待智能体回复的时长，默认 `120`。
+   - `Verify the Katonic TLS certificate`（验证 Katonic TLS 证书）：默认开启。
+3. 点击 `Save`（保存）完成配置。
 
-To serve several Katonic agents, create one pipeline for each agent and bind each to a bot.
+如需使用多个 Katonic 智能体，请为每个智能体单独创建流水线，并分别绑定到机器人。
 
-## How It Works
+## 工作原理 [#how-it-works]
 
-For each message, the runner calls `POST {Katonic URL}/public/v1/chat` with the agent ID and the message text, and returns the agent's answer to the chat. The agent runs on Katonic exactly as it does in Katonic's own chat, including its guardrails.
+对于每条消息，运行器通过 `POST {Katonic URL}/public/v1/chat` 传递智能体 ID 和消息文本，然后将智能体的回复返回到聊天中。智能体在 Katonic 中运行的方式与在 Katonic 自身聊天界面中一致，包括其安全护栏。
 
-## Limitations
+## 限制 [#limitations]
 
-- Text only. Images, voice messages and files are not sent to Katonic.
-- The answer is returned whole, not streamed.
-- All chat users reach Katonic as the owner of the API key.
+- 仅支持文本。图片、语音消息和文件不会发送到 Katonic。
+- 回复一次性完整返回，不支持流式输出。
+- 所有聊天用户均以 API 密钥所有者的身份访问 Katonic。
 
-## Frequently Asked Questions
+## 常见问题 [#frequently-asked-questions]
 
-### The run fails with "Invalid or expired API key"
+### 运行失败并提示“Invalid or expired API key” [#the-run-fails-with-invalid-or-expired-api-key]
 
-The key is wrong, revoked or expired. Create a new key in the Katonic Developer Hub.
+密钥错误、已撤销或已过期。请在 Katonic Developer Hub 中创建新密钥。
 
-### The run fails with a 403 error
+### 运行失败并返回 403 错误 [#the-run-fails-with-a-403-error]
 
-The key does not have the `Chat` scope, or its owner is not allowed to use the agent.
+密钥没有 `Chat` 作用域，或密钥所有者无权使用该智能体。
 
-### The run fails with "Agent not found"
+### 运行失败并提示“Agent not found” [#the-run-fails-with-agent-not-found]
 
-The agent ID is wrong, or the agent has not been published.
+智能体 ID 有误，或智能体尚未发布。
 
-### The run fails because Katonic could not be reached
+### 因无法连接 Katonic 而运行失败 [#the-run-fails-because-katonic-could-not-be-reached]
 
-LangBot has no network path to the `Katonic URL`. If both run in Docker, see [Network Configuration Details](/en/workshop/network-details.html).
+LangBot 无法通过网络访问 `Katonic URL`。如果两者均在 Docker 中运行，请参见[网络配置详情](/en/workshop/network-details.html)。

@@ -38,8 +38,24 @@ def test_non_http_schemes_and_empty_are_refused(url):
         assert_safe_outbound_url(url)
 
 
-def test_public_url_is_allowed():
+def test_public_url_is_allowed(monkeypatch):
+    # The unit test exercises all URL/address checks without requiring public DNS.
+    # Match the deterministic resolver used by the other address guard tests.
+    def resolve(host, port):
+        assert (host, port) == ('example.com', 443)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', port))]
+
+    monkeypatch.setattr(socket, 'getaddrinfo', resolve)
     assert assert_safe_outbound_url('https://example.com/image.png') == 'https://example.com/image.png'
+
+
+def test_resolution_failure_remains_fail_closed(monkeypatch):
+    def resolve(_host, _port):
+        raise socket.gaierror('temporary DNS failure')
+
+    monkeypatch.setattr(socket, 'getaddrinfo', resolve)
+    with pytest.raises(UnsafeOutboundUrlError, match='cannot resolve host'):
+        assert_safe_outbound_url('https://example.com/image.png')
 
 
 def test_hostname_resolving_to_internal_is_refused(monkeypatch):

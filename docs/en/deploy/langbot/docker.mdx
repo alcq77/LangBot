@@ -1,85 +1,85 @@
 ---
-title: "Docker Deployment"
-description: "Deploy LangBot with Docker Compose on Windows, Linux, or macOS."
+title: "Docker部署"
+description: "在 Windows、Linux 或 macOS 上使用 Docker Compose 部署 LangBot。"
 ---
 
 <Tip>
-Easier option: choose Docker in the one-line installer (`curl -fsSL https://langbot.app/install.sh | bash -s -- --driver docker`). lbctl generates the Compose configuration, picks a working image source and takes care of upgrades, logs and autostart afterwards. Deployments set up with this guide can also be [brought under lbctl](/en/deploy/lbctl#bring-an-existing-docker-compose-deployment-under-lbctl).
+更省事的方式：一行命令安装时选择 Docker（`curl -fsSL https://langbot.app/install.sh | bash -s -- --driver docker`），lbctl 会自动生成 Compose 配置、选择可用镜像源，并负责之后的升级、日志和自启。已经按本文部署的实例也可以[接入 lbctl](/en/deploy/lbctl#bring-an-existing-docker-compose-deployment-under-lbctl)。
 </Tip>
 
-## 1. Prepare your environment
+## 1. 准备环境 [#1-prepare-your-environment]
 
-- Install Git.
-- **Windows / macOS**: install and start Docker Desktop.
-- **Linux**: install Docker and Docker Compose.
+- 安装 Git。
+- **Windows / macOS**：安装并启动 Docker Desktop。
+- **Linux**：安装 Docker 和 Docker Compose。
 
-## 2. Download the project
+## 2. 下载项目 [#2-download-the-project]
 
-Choose a regular directory that you can write to. On Linux, avoid system directories such as `/root` and `/etc`; we recommend a location under `/opt` so sandbox features are not blocked by security rules.
+请选择有写入权限的普通目录。Linux 用户请避开 `/root`、`/etc` 等系统目录，建议放在 `/opt` 下，以免沙箱功能被安全规则拦截。
 
-Open a terminal in the directory where you want to store the project (PowerShell works on Windows), then run each line:
+在准备存放项目的目录打开终端（Windows 可用 PowerShell），逐行执行：
 
 ```bash
 git clone https://github.com/langbot-app/LangBot
 cd LangBot/docker
 ```
 
-### Mainland China: change the image source before startup (optional)
+### 中国大陆用户：启动前更换镜像源（可选） [#mainland-china-change-the-image-source-before-startup-optional]
 
-If Docker Hub downloads are slow, edit `LangBot/docker/docker-compose.yaml` first. Replace every occurrence of `rockchin/langbot:latest` with:
+如果 Docker Hub 下载较慢，先编辑 `LangBot/docker/docker-compose.yaml`，将文件中的所有 `rockchin/langbot:latest` 替换为：
 
 ```text
 docker.langbot.app/langbot-public/rockchin/langbot:latest
 ```
 
-Save the file before starting. No other configuration changes are needed.
+保存后再启动，无需更改其他配置。
 
-## 3. Start LangBot
+## 3. 启动 LangBot [#3-start-langbot]
 
 <Note>
-  On a server, use a firewall to restrict dashboard and runtime ports to trusted sources only.
+  如果部署在服务器上，请通过防火墙限制管理页面和运行时端口的访问，仅允许可信来源连接。
 </Note>
 
-In the same terminal, run:
+在刚才的终端中执行：
 
 ```bash
 docker compose --profile default up -d
 ```
 
-Use `--profile all` instead to include the HTML renderer.
+需要 HTML 渲染服务时，请改用 `--profile all`。
 
-The first startup downloads the container images. On Windows / macOS, keep Docker Desktop running.
+首次启动需要下载镜像。Windows / macOS 用户请保持 Docker Desktop 运行。
 
 <Note>
-The official Docker images come pre-equipped with minimal `ffmpeg` and `pilk` audio tools. Native voice transcoding (including SILK for WeChat) is supported out-of-the-box without extra host configuration.
+官方 Docker 镜像已默认预装 `ffmpeg` 与 `pilk` 音频工具链（最小化安装），开箱即用支持原生语音转码（包括微信的 SILK），无需额外在宿主机安装音频环境。
 </Note>
 
-## 4. Open the dashboard
+## 4. 打开管理页面 [#4-open-the-dashboard]
 
-- **Local installation**: open `http://localhost:5300`.
-- **Server installation**: open `http://YOUR_SERVER_IP:5300` and make sure the firewall allows your device to access this port.
+- **本机部署**：打开 `http://localhost:5300`。
+- **服务器部署**：打开 `http://YOUR_SERVER_IP:5300`，确保防火墙允许你的设备访问该端口。
 
-Follow the on-screen initialization steps, then add a [model](/en/usage/models/readme) and a [bot](/en/usage/platforms/readme).
+按照页面提示完成初始化，再添加[模型](/en/usage/models/readme)和[机器人](/en/usage/platforms/readme)。
 
-## Beta releases (optional)
+## Beta 版本（可选） [#beta-releases-optional]
 
-To try a beta instead of the stable setup above, download the [dev/4.11.x Compose file](https://raw.githubusercontent.com/langbot-app/LangBot/dev/4.11.x/docker/docker-compose.yaml) as `compose.yaml` in a separate writable directory. Manually change **every** `rockchin/langbot` image to `rockchin/langbot:beta`: Core (`langbot`), plugin runtime (`langbot_plugin_runtime`), and Box (`langbot_box`, when present). The `beta` tag is updated with every beta release. From that directory, start or update with:
+如需试用 Beta 而非上述稳定版，请将 [dev/4.11.x 的 Compose 文件](https://raw.githubusercontent.com/langbot-app/LangBot/dev/4.11.x/docker/docker-compose.yaml)下载为 `compose.yaml`，保存到单独的可写目录。手动将**所有** `rockchin/langbot` 镜像改为 `rockchin/langbot:beta`：包括 Core（`langbot`）、插件运行时（`langbot_plugin_runtime`）和 Box（`langbot_box`，若存在）。每次发布 Beta 都会更新 `beta` 标签。在该目录执行以下命令启动或更新：
 
 ```bash
 docker compose --profile default pull
 docker compose --profile default up -d
 ```
 
-For an older beta Compose file, check `docker compose config --profiles`: if `default` is absent, use `--profile box` for the same services.
+使用旧版 Beta Compose 文件时，先运行 `docker compose config --profiles`；若没有 `default`，用 `--profile box` 启动相同服务。
 
-## Optional vector store images (optional)
+## 可选向量数据库版本（可选） [#optional-vector-store-images-optional]
 
-To keep downloads small, the default image only ships Chroma, Qdrant and pgvector support. To use SeekDB (including the "seekdb-built-in" embedding model), Milvus or Valkey Search, change only the `langbot` service in `docker-compose.yaml` to the image tag with the matching suffix; the plugin runtime and Box stay unchanged:
+为减小下载体积，默认镜像只内置 Chroma、Qdrant 与 pgvector 支持。如需使用 SeekDB（含"seekdb-built-in"嵌入模型）、Milvus 或 Valkey Search，请在 `docker-compose.yaml` 中只把 `langbot` 服务的镜像改为带对应后缀的标签，插件运行时和 Box 保持不变：
 
-| Vector store | Stable | Specific version | Beta |
+| 向量数据库 | 稳定版 | 指定版本 | Beta |
 | --- | --- | --- | --- |
 | SeekDB | `rockchin/langbot:latest-seekdb` | `rockchin/langbot:vX.Y.Z-seekdb` | `rockchin/langbot:beta-seekdb` |
 | Milvus | `rockchin/langbot:latest-milvus` | `rockchin/langbot:vX.Y.Z-milvus` | `rockchin/langbot:beta-milvus` |
 | Valkey Search | `rockchin/langbot:latest-valkey` | `rockchin/langbot:vX.Y.Z-valkey` | `rockchin/langbot:beta-valkey` |
 
-The mainland China mirror serves the same tags, such as `docker.langbot.app/langbot-public/rockchin/langbot:latest-seekdb`. Every release publishes the default image together with all of these variants. After the change, run `pull` and `up -d` again as above.
+中国大陆镜像源同样提供这些标签，如 `docker.langbot.app/langbot-public/rockchin/langbot:latest-seekdb`。每次发版都会同时发布默认镜像和以上各版本。修改后按上面的方式重新执行 `pull` 和 `up -d`。

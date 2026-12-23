@@ -1,44 +1,44 @@
 ---
-title: "Component: Runner"
+title: "组件：运行器"
 ---
 
-Runner implements Agent execution or typed event handlers for a **Plugin processor**. Both styles receive `RunnerContext`. After installation, users select and configure the component in LangBot.
+运行器组件通过 SDK 的 Runner 类型实现 Agent 的运行逻辑，也可以按事件注册处理函数，供「插件处理器」使用。两种写法共用 `RunnerContext`，插件安装后由用户选择组件并配置。
 
-Scope a [Command](/en/plugin/dev/components/command) to this Runner with `spec.runner` in the Command manifest.
+在[命令组件](/en/plugin/dev/components/command)的清单中用 `spec.runner` 指定当前运行器，即可为它声明专属命令。
 
-For environment setup, see the [plugin development tutorial](/en/plugin/dev/tutor).
+环境准备见[插件开发教程](/en/plugin/dev/tutor)。
 
-See [Context APIs](/en/plugin/dev/apis/agent-run#runner) for the complete `RunnerContext` fields and methods.
+`RunnerContext` 的完整字段和方法见[上下文 API](/en/plugin/dev/apis/agent-run#runner)。
 
-## Adding a Runner Component
+## 添加运行器组件 [#adding-a-runner-component]
 
-A plugin can contain several event processors. Run `lbp comp Runner` in the plugin directory. Enter `welcome` as the name and `Welcome new members` as the description.
+单个插件中可以添加多个事件处理器。请在插件目录执行命令 `lbp comp Runner`，名称填写 `welcome`，描述填写 `Welcome new members`。
 
 ```bash
 lbp comp Runner
 ```
 
-The generated `components/runner/welcome.yaml` defines the component, and `welcome.py` contains its implementation.
+生成的 `components/runner/welcome.yaml` 定义组件信息，`welcome.py` 是处理程序。
 
-## Try the model Runner
+## 试用模型运行器 [#try-the-model-runner]
 
-The development template declares `spec.usages: [agent]`, `spec.permissions.models: [invoke]` and a required `model` selector. Declare `models.invoke` under `spec.permissions.capabilities` in the plugin root `manifest.yaml`. Run `lbp build`, install the package from `dist/`, and confirm the [installation grant](/en/plugin/dev/permissions).
+开发版模板声明 `spec.usages: [agent]` 和 `spec.permissions.models: [invoke]`，并要求选择 `model`。在插件根目录的 `manifest.yaml` 中，将 `models.invoke` 加入 `spec.permissions.capabilities`。运行 `lbp build`，安装 `dist/` 下的包并确认[安装授权](/en/plugin/dev/permissions)。
 
-Choose this Runner and a model in the Agent, then send a short question. The template calls `ctx.get_turn_input()` once and passes the text as a user message to `await ctx.api.invoke_llm_with_usage(...)`. `RunnerResult.run_completed` returns the answer and reported usage. Model calls can consume provider quota.
+在 Agent 中选用这个运行器和一个模型，发送一个简短问题。模板调用一次 `ctx.get_turn_input()`，将文本作为用户消息传给 `await ctx.api.invoke_llm_with_usage(...)`，再通过 `RunnerResult.run_completed` 返回回答和模型报告的用量。调用模型可能消耗供应商额度。
 
-An empty turn fails with `runner.empty_input`. A missing model fails with `runner.no_model`.
+本轮输入为空时，运行失败并返回 `runner.empty_input`。未选择模型时返回 `runner.no_model`。
 
-`message.completed` ends one message. Use `run.completed`, `run.failed`, or `run.cancelled` to end the Run explicitly, after all model, tool, and state work is finished. Once the Host has validated and processed that terminal event, it persists the terminal state before closing the result stream. Downstream message delivery can finish later. Results after a valid terminal event are not processed.
+`message.completed` 只表示一条消息结束。模型、工具和状态操作全部完成后，使用 `run.completed`、`run.failed` 或 `run.cancelled` 明确结束 Run。Host 校验并完成该事件的内部处理后，会先持久化终态，再关闭结果流；下游消息投递可能仍未完成。合法终态之后的结果不再处理。
 
-For a scheduled conversation or isolated Agent task, both `run.cancelled` and `run.failed` with `code="cancelled"` mark the attempt as `cancelled` with reason `runner_cancelled`. The scheduler skips retries and discards any pending reply, even after `message.completed`. A successful run that chooses silence still counts as completed.
+定时会话任务或隔离 Agent 任务收到 `run.cancelled`，或收到带有 `code="cancelled"` 的 `run.failed` 时，本次运行记为 `cancelled`，原因为 `runner_cancelled`。调度器不会重试，即使已收到 `message.completed` 也不会投递待发送的回复。正常完成但主动选择不回复的运行仍算成功。
 
-## Give an external agent access to run resources
+## 给外部 Agent 提供本次运行的资源 [#give-an-external-agent-access-to-run-resources]
 
-Use `ctx.api` inside `run(ctx)` to call the Host. For an external agent that supports MCP, open `AgentRunMCPAccess` for the duration of the call. Here `client.run` stands for your own client. Adapt the server configuration to its interface and finish the call inside the `with` block. Never log or reuse that configuration across runs.
+在 `run(ctx)` 中用 `ctx.api` 调用 Host。如果外部 Agent 支持 MCP，可在调用期间打开 `AgentRunMCPAccess`。下面的 `client.run` 代表你的客户端，请按它的接口转换服务器配置，并在退出 `with` 前完成调用。不要记录或跨运行复用这份配置。
 
-For a text-only client, process native commands and attachments first, then pass `ctx.get_turn_input()` once. If you have already prepared text, pass it to `ctx.get_turn_input(text)`. This includes task data and turn references. Structured Runners use `ctx.get_scheduled_task()` and `await ctx.get_prompt()` instead. These methods require `langbot-plugin>=0.7.37,<0.8`. Use Core, the Plugin Runtime and the development SDK from this checkout. The Runtime checks the SDK requirement before loading the Runner. The `lbp` Runner generator adds the requirement to `requirements.txt`. Add it manually when updating an existing Runner.
+文本客户端先处理原生命令和附件，再调用一次 `ctx.get_turn_input()`。已有处理过的文本时用 `ctx.get_turn_input(text)`，其中已包含任务数据和本轮参考资料。结构化 Runner 通过 `ctx.get_scheduled_task()` 和 `await ctx.get_prompt()` 读取，不再拼接这份文本。这两个方法需要 `langbot-plugin>=0.7.37,<0.8`。联调时使用同一工作树的 Core、插件运行时和开发版 SDK。运行时在加载 Runner 前检查 SDK 版本。用 `lbp` 生成 Runner 时会自动将该依赖写入 `requirements.txt`。升级已有 Runner 时请自行更新依赖。
 
-For a workflow field that requires literal text, call `turn = ctx.get_provider_input()` and send `turn.text`. This uses the Host-validated assignment, preserves explicit text and leaves ordinary chat formatting intact. Parse chat commands only when `turn.allow_commands` is true. For legacy sessions, scope `turn.legacy_session_id` to the installation and report a configuration error if the identifier is missing. Requires `langbot-plugin>=0.7.37,<0.8`.
+外部工作流需要输入原文时，调用 `turn = ctx.get_provider_input()`，把 `turn.text` 传给服务。此方法使用 Host 已校验的任务，保留显式文本和普通消息的格式，不额外拼接提示词。仅在 `turn.allow_commands` 为真时解析聊天命令。兼容旧会话时使用 `turn.legacy_session_id`，再按插件安装范围隔离。缺少标识时请报告配置错误。需要 `langbot-plugin>=0.7.37,<0.8`。
 
 ```python
 from langbot_plugin.api.agent_tools import AgentRunMCPAccess
@@ -50,21 +50,21 @@ async def ask_agent(ctx, client):
         return await client.run(ctx.get_turn_input(), mcp_servers=[server])
 ```
 
-- Have the agent call `langbot_list_assets` first. Its `mcp_tools` lists the tools available for this run. A static gateway's `tools/list` may show more. Request `include_schemas=true` for input schemas. If a schema is missing, use `langbot_get_tool_detail` when authorized.
-- To read a Skill, declare `spec.capabilities.tool_calling: true` and `spec.permissions.tools: [call]` on the component. The plugin installation needs the `sandbox` grant. Select the Skill and the Host's `activate` tool in the processor. Pass a listed `skill_name` to `langbot_activate_skill` for instructions and a revision. Reading supporting files also requires `read_skill_resource`. Call it through `langbot_call_tool` with the name, relative path and revision.
-- [Workspace operations](/en/plugin/dev/apis/workspace) require a plugin declaration, an installation grant and processor selection. Offer only `ctx.resources.workspace_operations` to the model. Pass `operation_id` and `arguments` to `langbot_call_workspace_operation`. For a custom bridge, use `await ctx.api.workspace.call_selected(operation_id, arguments)` and check `ok`. An empty selection grants the model no operations.
-- If `ctx.context.available_apis.interactions` is false, ask for missing information in the next turn. If `ctx.delivery.supports_streaming` is false, send only the final reply. Set both `spec.resume: true` and `spec.resume_checkpoint: committed_events` only if the Runner can resume without message deltas, progress updates and logs. The checkpoint omits those events.
-- If your Runner can ask again during recovery, also declare `spec.resume_questions: true` with interaction access. Explicit resume can restore one unanswered text question for the original user. Request a fresh reply with a new interaction ID. Never reuse approval decisions. The SDK helper `steering.run_with_steering` handles the new request. Custom loops can read `title` and `label` from `ctx.runtime.metadata.get("recovery", {}).get("interrupted_question")` and wait for a new answer before continuing.
+- 让外部 Agent 先调用 `langbot_list_assets`，以返回的 `mcp_tools` 判断本次能做什么。静态网关的 `tools/list` 可能列出更多工具。要查看参数可传 `include_schemas=true`，缺少参数结构时可用已授权的 `langbot_get_tool_detail`。
+- 要读取 Skill，组件需声明 `spec.capabilities.tool_calling: true` 和 `spec.permissions.tools: [call]`，插件安装需获授 `sandbox`。在处理器中选择 Skill 和 Host 的 `activate` 工具。用 `langbot_activate_skill` 传入列表中的 `skill_name` 获取说明和版本。读取配套文件还需要授权 `read_skill_resource`，通过 `langbot_call_tool` 传入名称、相对路径和版本。
+- [工作区操作](/en/plugin/dev/apis/workspace)需要插件声明、安装授权和处理器选择。只向模型提供 `ctx.resources.workspace_operations`。调用 `langbot_call_workspace_operation` 时传入 `operation_id` 和 `arguments`。自建工具桥使用 `await ctx.api.workspace.call_selected(operation_id, arguments)`，检查返回的 `ok`。选择列表为空时，模型无权调用任何操作。
+- 本轮无法交互时（`ctx.context.available_apis.interactions` 为假），提示用户下一轮补充信息。若 `ctx.delivery.supports_streaming` 为假，只发送最终回复。只有能从已提交事件恢复的组件才应同时设置 `spec.resume: true` 和 `spec.resume_checkpoint: committed_events`，恢复时会省略消息增量、进度和日志。
+- 支持交互的 Runner 若能在恢复时重新提问，可再声明 `spec.resume_questions: true`。显式恢复只会带回原用户未答的单个文本问题。用新的交互 ID 请求回答，禁止复用旧审批。 SDK 的 `steering.run_with_steering` 会处理重问。自定义循环可从 `ctx.runtime.metadata.get("recovery", {}).get("interrupted_question")` 取出 `title` 和 `label`，等待新回答后再继续执行。
 
-To verify the template and MCP tools, run these tests from `sdk/` in the LangBot repository.
+在 LangBot 源码的 `sdk/` 目录验证模板和 MCP 工具。
 
 ```bash
 uv run pytest -q tests/cli/test_gencomponent.py tests/api/test_agent_tools_mcp_bridge.py
 ```
 
-## Switch to event handlers
+## 改用事件处理函数 [#switch-to-event-handlers]
 
-To handle member joins and `/hello`, replace `welcome.yaml` with the following manifest.
+若要改为响应入群事件和 `/hello`，请将 `welcome.yaml` 替换为以下内容。
 
 ```yaml
 apiVersion: langbot/v1
@@ -110,14 +110,14 @@ execution:
     attr: Welcome
 ```
 
-`spec.events` lists supported events, and `spec.config` defines settings users can edit on the processor detail page. This example handles new members and incoming messages, with a greeting and a reply switch. Sending replies requires the `tool_calling` and `permissions.tools` settings shown above.
+`spec.events` 指定支持的事件，`spec.config` 定义用户可在处理器详情页修改的配置。本例支持成员入群和收到消息，并提供欢迎语、回复开关两个配置项。回复消息需要上面的 `tool_calling` 和 `permissions.tools` 配置。
 
 
-`spec.usages` is required and has no default. `spec.usages` controls where the component can be selected: `agent` for Agents and Chats, `event` for Plugin processors. Both can be declared as `[agent, event]`. Event usage requires `spec.events`. The example uses typed handlers; a custom `run(ctx)` can also call `await super().run(ctx)` to dispatch them.
+`spec.usages` 必填、无默认值，`spec.usages` 决定组件可在哪类处理器中选择：`agent` 用于 Agent 和聊天，`event` 用于插件处理器。可同时声明 `[agent, event]`；包含事件用途时必须填写 `spec.events`。本例使用事件处理函数，也可以在 `run(ctx)` 中按需调用 `await super().run(ctx)`。
 
-## Plugin Implementation
+## 插件处理 [#plugin-implementation]
 
-Register handlers in the `Welcome` class's `initialize` method. Replace `welcome.py` with:
+在 `Welcome` 类的 `initialize` 方法中注册事件处理函数。将 `welcome.py` 修改为：
 
 ```python
 from langbot_plugin.api.definition.components.runner import (
@@ -160,13 +160,13 @@ class Welcome(Runner):
                 await ctx.log("Replies are disabled for this processor")
 ```
 
-`on_join` welcomes new members, and `on_message` replies to `/hello`. With **Send replies** turned off, they only write logs.
+`on_join` 在成员入群时发送欢迎语，`on_message` 回复 `/hello`。关闭「发送回复」后，只记录日志。
 
-`ctx.platform_event` contains the event data, and `ctx.config` contains this processor's settings. Use `ctx.reply()` to reply and `ctx.log()` to write logs. Processing finishes when the handlers return.
+处理函数中，`ctx.platform_event` 保存当前事件的数据，`ctx.config` 是当前处理器的配置。调用 `ctx.reply()` 回复消息，`ctx.log()` 记录日志。函数执行完毕，本次处理即结束。
 
-## Streaming Replies
+## 流式回复 [#streaming-replies]
 
-Use `ctx.reply_stream()` to update one reply. `update(text)` takes the complete text so far:
+使用 `ctx.reply_stream()` 更新同一条回复，`update(text)` 接收当前的完整文本：
 
 ```python
 async with ctx.reply_stream() as reply:
@@ -174,64 +174,64 @@ async with ctx.reply_stream() as reply:
     await reply.update("Done.")
 ```
 
-The reply finishes when the `async with` block exits normally. If streaming is unsupported, disabled, or the event is not a message, the Host sends one complete message at the end. Exceptions discard buffered partial text. Debug runs simulate delivery.
+正常退出 `async with` 时完成回复。平台不支持流式、未开启流式回复或当前不是消息事件时，会在结束后发送一条完整消息；发生异常时不发送缓存中的未完成文本。调试模式仅模拟发送。
 
 
-## Registering Events
+## 事件注册 [#registering-events]
 
-Register a handler with `@self.handler(EventClass)` and add the event identifier to `spec.events`. For example, `MemberJoinedEvent` corresponds to `group.member_joined`.
+通过 `@self.handler(EventClass)` 注册处理函数，并将对应事件标识加入清单的 `spec.events`。例如，`MemberJoinedEvent` 对应 `group.member_joined`。
 
-| Event | Manifest identifier | SDK event class |
+| 事件 | 清单中的标识 | SDK 事件类 |
 | --- | --- | --- |
-| Message received | `message.received` | `MessageReceivedEvent` |
-| Message edited | `message.edited` | `MessageEditedEvent` |
-| Message deleted | `message.deleted` | `MessageDeletedEvent` |
-| Message reaction | `message.reaction` | `MessageReactionEvent` |
-| Feedback received | `feedback.received` | `FeedbackReceivedEvent` |
-| Member joined | `group.member_joined` | `MemberJoinedEvent` |
-| Member left | `group.member_left` | `MemberLeftEvent` |
-| Member muted | `group.member_banned` | `MemberBannedEvent` |
-| Group information updated | `group.info_updated` | `GroupInfoUpdatedEvent` |
-| Friend request received | `friend.request_received` | `FriendRequestReceivedEvent` |
-| Friend added | `friend.added` | `FriendAddedEvent` |
-| Friend removed | `friend.removed` | `FriendRemovedEvent` |
-| Bot invited to group | `bot.invited_to_group` | `BotInvitedToGroupEvent` |
-| Bot removed from group | `bot.removed_from_group` | `BotRemovedFromGroupEvent` |
-| Bot muted | `bot.muted` | `BotMutedEvent` |
-| Bot unmuted | `bot.unmuted` | `BotUnmutedEvent` |
-| Platform-specific event | `platform.specific` | `PlatformSpecificEvent` |
+| 收到消息 | `message.received` | `MessageReceivedEvent` |
+| 消息被编辑 | `message.edited` | `MessageEditedEvent` |
+| 消息被删除 | `message.deleted` | `MessageDeletedEvent` |
+| 消息表情回应 | `message.reaction` | `MessageReactionEvent` |
+| 收到反馈 | `feedback.received` | `FeedbackReceivedEvent` |
+| 成员加入群组 | `group.member_joined` | `MemberJoinedEvent` |
+| 成员离开群组 | `group.member_left` | `MemberLeftEvent` |
+| 成员被禁言 | `group.member_banned` | `MemberBannedEvent` |
+| 群组信息更新 | `group.info_updated` | `GroupInfoUpdatedEvent` |
+| 收到好友申请 | `friend.request_received` | `FriendRequestReceivedEvent` |
+| 添加好友 | `friend.added` | `FriendAddedEvent` |
+| 删除好友 | `friend.removed` | `FriendRemovedEvent` |
+| 机器人被邀请入群 | `bot.invited_to_group` | `BotInvitedToGroupEvent` |
+| 机器人被移出群组 | `bot.removed_from_group` | `BotRemovedFromGroupEvent` |
+| 机器人被禁言 | `bot.muted` | `BotMutedEvent` |
+| 机器人被解除禁言 | `bot.unmuted` | `BotUnmutedEvent` |
+| 平台自定义事件 | `platform.specific` | `PlatformSpecificEvent` |
 
-See the SDK's [events.py](https://github.com/langbot-app/LangBot/blob/master/sdk/src/langbot_plugin/api/entities/builtin/platform/events.py) for available events and fields. Event support varies by platform.
+可用事件及字段见 SDK 的 [events.py](https://github.com/langbot-app/LangBot/blob/master/sdk/src/langbot_plugin/api/entities/builtin/platform/events.py)。各平台支持的事件有所不同。
 
-## Testing the Event Processor
+## 测试事件处理器 [#testing-the-event-processor]
 
-Configure the debug connection following the [plugin development tutorial](/en/plugin/dev/tutor), then run `lbp run` in the plugin directory. In LangBot:
+按[插件开发教程](/en/plugin/dev/tutor)配置调试连接，在插件目录执行 `lbp run`。然后在 LangBot 中：
 
-1. Create a **Plugin processor**, select **Welcome members** on its detail page, configure it, and save.
-2. Select **Member joined** on the left, enter the member nickname, member ID, and group ID, then click **Run test**.
-3. Inspect the reply and logs. You can also select **Message received** and enter `/hello` to test replies.
+1. 创建「插件处理器」，在详情页选择「欢迎新成员」组件，填写配置并保存。
+2. 在左侧选择「成员加入群组」，填写成员昵称、ID 和群组 ID，点击「运行测试」。
+3. 查看回复和日志。也可以选择「收到消息」，输入 `/hello` 测试回复。
 
-Platform replies use Mock during debugging and send no real messages. Restart `lbp run` after editing component YAML.
+调试中的平台回复使用 Mock，不发送真实消息。修改组件 YAML 后，请重启 `lbp run`。
 
-After installing the plugin, add this configuration under **Plugin processor** on the bot detail page and save. You can also select a component, fill in its configuration, and create and bind a new configuration directly there. Declared events are delivered automatically; no per-event routes are needed.
+安装插件后，在机器人详情页的「插件处理器」中添加该配置并保存。也可以直接在这里选择组件、填写配置，创建并绑定新配置。机器人会自动投递组件声明的事件，无需逐条配置事件路由。
 
-Plugin subscriptions run independently of Agent/Chat routes. An event can trigger multiple processors, and one failure does not prevent the others from running. Bots using the same configuration share settings and runtime state; create separate configurations for different settings. Expose optional behavior, such as replies, through component configuration to avoid duplicate responses.
+插件处理器与 Agent／聊天路由独立执行，同一事件可以触发多个插件处理器，某个处理器失败不会阻止其他处理。使用同一配置的机器人会共享设置和运行状态；需要分别设置时，创建不同的配置。可选功能应通过组件配置提供，例如是否回复消息，避免与其他处理器重复回复。
 
-## One installation, many usages
+## 一个安装，多份用法 [#one-installation-many-usages]
 
-A Workspace installs each plugin once, but that installation is reused by **several processors** (Agents and Chats). A Runner must keep their data apart on its own:
+一个工作区内每个插件只安装一次，但这份安装会被**多个处理器**（Agent / 聊天）复用。Runner 需要自己保证处理器之间不串数据：
 
-- `ctx.state.*` is already per-processor: scopes carry `binding_identity` (derived from the Agent UUID), so different processors of the same installation never overwrite each other.
-- The platform storage key is `(instance, Workspace, owner type, plugin, key)` and carries **no processor dimension**; any key you write into Host storage or caches yourself must therefore also include the processor or conversation identity.
-- `RunnerContext` (`ctx`) is valid only for a single run. Never keep it or its fields on the instance for reuse across calls; persist session state that must survive calls via `ctx.state_get()` / `ctx.state_set()`.
-- Several processors share the same Runner instance, so never accumulate the current run's data on instance fields. If your runner must hold cross-call state in-process (for example a long-lived external session process), do not declare shared runtime — stay dedicated.
-- If you keep per-installation process-local caches, release them in `on_installation_revoked(binding)`.
+- `ctx.state.*` 已经按处理器隔离：其作用域包含 `binding_identity`（由 Agent UUID 派生），同一安装下的不同处理器不会互相覆盖。
+- 平台的插件存储键是 `(instance, Workspace, owner type, plugin, key)`，**不含处理器维度**；所以你自己写进 Host 存储或缓存的键，必须额外包含处理器或会话身份。
+- `RunnerContext`（`ctx`）只在单次运行内有效，不要把它或它的字段保存到实例上跨调用复用；需要跨调用保留的会话状态用 `ctx.state_get()` / `ctx.state_set()`。
+- 多个处理器会共享同一个 Runner 实例，不要在实例字段上累积当前运行的数据；如果运行器必须依赖进程内持有的跨调用状态（例如长期驻留的外部会话进程），就不要声明共享运行，保持专属。
+- 如果按安装维护了进程内缓存，请在 `on_installation_revoked(binding)` 中释放。
 
-See [Certified plugins and shared runtime](/en/plugin/certified-plugins) for the full specification.
+以上约束的完整说明见[认证插件与共享运行](/en/plugin/certified-plugins)。
 
-## Optional session controls
+## 可选的会话管理 [#optional-session-controls]
 
-For a dedicated private bot, declare the supported commands under `spec.session_controls` and implement `async def manage_session(self, ctx, request)`. The selected binding must explicitly map bot UUIDs to private sender IDs in the option named by `owners_config`. Verify the actor and access to each target again in the runner.
+在专用私聊机器人中，可以在 `spec.session_controls` 声明支持的命令，并实现 `async def manage_session(self, ctx, request)`。在当前绑定中，按 `owners_config` 指定的配置项显式设置机器人 UUID 到私聊发送者 ID 的映射。运行器仍需核验调用者身份和目标会话的访问权限。
 
 ```yaml
 spec:
@@ -245,18 +245,18 @@ spec:
       effort: {en_US: View or change effort}
 ```
 
-Give each command name one handler per Runner. If a plugin declares `/sessions` here and also registers a Command named `sessions` for the same Runner or without a scope, the SDK rejects registration. Different Runners may use the same name.
+每个运行器中的同名命令只能有一个处理入口。如果同一个插件在这里声明了 `/sessions`，又为该运行器注册名为 `sessions` 的 Command，或注册不限定运行器的同名 Command，SDK 会拒绝注册。不同运行器可以使用相同的命令名。
 
-The SDK defines `SessionSettingKey` and `SESSION_SETTING_KEYS` for `model`, `effort` and `fast`. Help and validation use the settings both declared as commands and returned by `describe`. Translate public values such as `high` to provider values and verify the result inside the Runner.
+SDK 通过 `SessionSettingKey` 和 `SESSION_SETTING_KEYS` 定义 `model`、`effort` 和 `fast`。帮助和参数校验只采用既声明为命令、又由 `describe` 返回的设置。运行器负责把 `high` 等值转换为服务商参数，并在写入后核对结果。
 
-The host dispatches a typed `SessionRequest` separately from `run()`. For `sessions`, return a short-lived page in `SessionReply.changes`. For `resume`, resolve the reference against that page and validate access before returning a change. The host commits changes to `ctx.state.conversation` before confirming. The next ordinary turn reads the same selection. `new` can clear the selection and defer creation until the next turn.
+宿主将类型化的 `SessionRequest` 单独于 `run()` 进行分发。处理 `sessions` 时，在 `SessionReply.changes` 中返回有时效的列表。处理 `resume` 时，根据上次列表解析编号，确认调用者有权访问后再返回变更。宿主先把变更提交到 `ctx.state.conversation`，再确认切换。下一条普通消息读取同一份状态。`new` 可以先清空选择，等下一条消息到来再创建会话。
 
-For `describe`, return a read-only map in `SessionReply.settings`. Each `SessionSetting` gives the current value, allowed values, scope and writability. Omit unsupported keys. The host filters help and checks changes. Revalidate against the live session before applying a setting. Account settings are read-only. While a turn or command is running, the same chat gets a busy reply and must retry explicitly.
+处理 `describe` 时，通过 `SessionReply.settings` 返回只读的能力描述。每个 `SessionSetting` 包含当前值、可选值、作用域和是否可写。省略不支持的设置。宿主据此过滤帮助内容并检查修改请求。实际写入前，运行器还应根据当前会话再次校验。账号级设置只读。会话有任务或命令执行时，同一私聊会收到忙碌提示，需稍后手动重试。
 
-## Next Steps
+## 接下来做什么 [#next-steps]
 
-- See the [`RunnerContext` API reference](/en/plugin/dev/apis/agent-run#runner).
-- See [LangBot API](/en/plugin/dev/apis/common) for models, tools, knowledge bases, and storage.
-- See [Platform API](/en/plugin/dev/apis/platform) for messaging and other platform operations.
-- Explore more examples in [RunnerDemo](https://github.com/langbot-app/LangBot/tree/master/plugins/Runner/RunnerDemo).
-- To extend Chat steps such as preprocessing or completion of a model call, use [Event Listener](/en/plugin/dev/components/event-listener).
+- 查看 [`RunnerContext` 上下文 API](/en/plugin/dev/apis/agent-run#runner)。
+- 查看模型、工具、知识库和存储相关的 [LangBot API](/en/plugin/dev/apis/common)。
+- 查看消息发送等[平台 API](/en/plugin/dev/apis/platform)。
+- 查看 [RunnerDemo](https://github.com/langbot-app/LangBot/tree/master/plugins/Runner/RunnerDemo) 中的更多示例。
+- 如果要扩展聊天的预处理、模型调用完成等步骤，请使用[事件监听器](/en/plugin/dev/components/event-listener)。

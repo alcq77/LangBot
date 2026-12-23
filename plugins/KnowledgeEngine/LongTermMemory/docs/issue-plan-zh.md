@@ -1,4 +1,4 @@
-# LongTermMemory issue planning
+# LongTermMemory 问题规划
 
 本文档记录 `langbot-longterm-memory` 插件后续优化计划。当前阶段的原则是：
 
@@ -7,7 +7,7 @@
 - 保留当前 L1/L2 两层架构，不急于引入 L0 goals、L3 procedural memory 等新事实层。
 - 优先补齐生产可用性：写入策略、召回质量、治理、审计、整合、透明性。
 
-## Current position
+## 当前定位
 
 当前实现已经满足核心长期记忆闭环：
 
@@ -25,7 +25,7 @@
 - superseded episode 仍然保留在 vector DB 中，只是 importance 降低并标记 `superseded_by`。
 - time decay 只影响召回排序，不会硬删除。
 
-## Design stance
+## 设计立场
 
 不建议把插件对外模型扩成多层：
 
@@ -40,15 +40,15 @@
 - L2：可追溯事件和历史。
 - Derived views：摘要、索引、候选记忆、归档状态、审计日志、supersede 关系。这些是派生能力，不是新的事实来源。
 
-## Issue 1: Clarify L1/L2 memory write policy
+## 问题 1：明确 L1/L2 记忆写入策略
 
-Priority: P0
+优先级： P0
 
-### Background
+### 背景
 
 当前工具已有基本说明，但模型仍可能过度调用 `remember`，或把稳定偏好写成 L2 episode，把短期事件写进 L1 profile。长期运行后，这会带来噪声和画像污染。
 
-### Goal
+### 目标
 
 明确告诉模型：
 
@@ -57,7 +57,7 @@ Priority: P0
 - 什么时候不要写。
 - 纠正类信息如何同时处理 profile 和 episode。
 
-### Scope
+### 范围
 
 更新以下位置：
 
@@ -67,7 +67,7 @@ Priority: P0
 - `components/event_listener/memory_injector.py` 中的注入说明
 - `README.md` 的 usage / best practices 部分
 
-### Suggested policy
+### 建议策略
 
 L1 profile 只保存稳定、低频、当前有效的事实：
 
@@ -91,37 +91,37 @@ L2 episode 保存有时间语义、历史价值或上下文价值的事件：
 - 可能伤害用户或他人的推断性标签。
 - 未经确认的群聊八卦或第三方隐私。
 
-### Acceptance criteria
+### 验收标准
 
 - Tool prompts 对 L1/L2 边界表述一致。
 - README 中有 `When to write L1 / L2 / nothing` 小节。
 - 至少包含中文群聊和个人私聊示例。
 - 纠正类信息的处理规则清晰：更新 L1，必要时写 L2 保留历史。
 
-### Non-goals
+### 非目标
 
 - 不引入自动记忆提取。
 - 不修改 LangBot core 或 SDK。
 
-## Issue 2: Add memory KB health check
+## 问题 2：新增记忆知识库健康检查
 
-Priority: P0
+优先级： P0
 
-### Background
+### 背景
 
 L2 依赖 metadata filter 做隔离。README 已说明 Milvus / pgvector 等固定 schema 后端不适合当前实现，但用户仍可能误配。仅靠文档提醒不够。
 
-### Goal
+### 目标
 
 增加运行时健康检查，帮助用户确认当前 pipeline 的 memory KB 是否可用且隔离可靠。
 
-### Proposed command
+### 提议命令
 
 ```text
 !memory health
 ```
 
-### Checks
+### 检查
 
 - memory KB 是否已创建。
 - memory KB 是否绑定到当前 pipeline。
@@ -129,7 +129,7 @@ L2 依赖 metadata filter 做隔离。README 已说明 Milvus / pgvector 等固�
 - 当前 vector backend 是否能在写入后通过 `user_key` metadata filter 正确检索。
 - `vector_list` / `vector_delete` 是否能按 filter 工作。
 
-### Suggested probe
+### 建议探测
 
 写入两条临时 probe：
 
@@ -138,29 +138,29 @@ L2 依赖 metadata filter 做隔离。README 已说明 Milvus / pgvector 等固�
 
 然后分别按 user_key 查询，确认不会串 scope。最后删除 probe。
 
-### Acceptance criteria
+### 验收标准
 
 - `!memory health` 输出 `OK`、`WARN` 或 `ERROR`。
 - filter probe 失败时，明确提示该后端不适合 LongTermMemory。
 - health check 不会留下 probe 记忆。
 - README 安装步骤中增加 health check 建议。
 
-### Non-goals
+### 非目标
 
 - 不要求 LangBot core 暴露 vector backend capability API。
 - 不强制阻止用户使用不兼容后端，但要给出明确风险提示。
 
-## Issue 3: Improve episodic recall with hybrid search and exact-match fallback
+## 问题 3：通过混合搜索及精确匹配回退改善情景召回
 
-Priority: P1
+优先级： P1
 
-### Background
+### 背景
 
 当前 L2 recall 主要依赖 vector similarity，再叠加 recency、importance、speaker、update signal。中文群聊、人名、ID、短标签、episode_id 等场景下，纯向量召回可能不稳定。
 
 LangBot 的 vector API 已支持 `search_type`、`query_text`、`vector_weight`。Chroma 和 SeekDB 已有 hybrid / full-text 能力，插件可以优先使用，不需要改 core。
 
-### Goal
+### 目标
 
 提升 recall 稳定性，特别是：
 
@@ -171,14 +171,14 @@ LangBot 的 vector API 已支持 `search_type`、`query_text`、`vector_weight`�
 - episode_id。
 - 精确事件名称。
 
-### Scope
+### 范围
 
 - `MemoryStore.search_episodes`
 - `LongTermMemoryEngine.retrieve`
 - `recall_memory` tool 参数和文档
 - `memory_engine.yaml` retrieval / creation schema
 
-### Proposed config
+### 提议配置
 
 ```yaml
 retrieval_strategy: vector | hybrid | auto
@@ -188,35 +188,35 @@ exact_match_boost: true
 
 Default should be `auto`:
 
-- use hybrid when backend supports it or when it succeeds;
-- fallback to vector when hybrid fails.
+- 后端支持混合搜索或混合搜索成功时使用它；
+- 混合搜索失败时回退向量检索。
 
-### Acceptance criteria
+### 验收标准
 
-- Automatic L2 recall and `recall_memory` both support the configured strategy.
-- Hybrid mode passes `query_text` to `vector_search`.
-- Exact match on episode_id can find the episode without relying on embedding.
-- Exact match on sender_name / tags can boost or include results.
-- If hybrid search fails, recall falls back to vector and logs warning.
+- 自动 L2 召回及 `recall_memory` 均支持配置策略。
+- 混合模式将 `query_text` 传给 `vector_search`。
+- 按 episode_id 精确匹配可以无需依赖嵌入即可找到情景记忆。
+- 按 sender_name / tags 精确匹配可提升或纳入结果。
+- 若混合搜索失败，召回回退至向量检索并记录警告。
 
-### Non-goals
+### 非目标
 
 - 不实现新的 CJK tokenizer。
 - 不引入外部 search service。
 
-## Issue 4: Add episode lifecycle status
+## 问题 4：新增情景记忆生命周期状态
 
-Priority: P1
+优先级： P1
 
-### Background
+### 背景
 
 当前只有 delete 和 supersede。旧记忆不会自动删除，superseded episode 仍可能被召回，只是权重降低。长期运行后，需要更清晰的生命周期。
 
-### Goal
+### 目标
 
 为 L2 episode 增加生命周期状态，避免默认召回过期或被整合的记忆，同时保留可追溯性。
 
-### Proposed statuses
+### 提议状态
 
 ```text
 active
@@ -232,38 +232,38 @@ Recommended semantics:
 - `archived`: 普通 recall 不返回；管理命令可查。
 - `deleted`: 物理删除或 tombstone，取决于审计策略。
 
-### Scope
+### 范围
 
 - episode metadata 增加 `status`
 - auto-supersede 时设置旧 episode `status=superseded`
 - recall 默认过滤 `status=active`
 - 管理命令支持 `--include-superseded` 和 `--include-archived`
 
-### Acceptance criteria
+### 验收标准
 
 - 新写入 episode 默认 `status=active`。
 - superseded episode 默认不会进入自动 recall。
 - `!memory list --include-superseded` 可以查看旧记忆。
 - `!memory search` 默认只查 active，可选包含 archived/superseded。
 
-### Non-goals
+### 非目标
 
 - 不默认自动物理删除。
 - 不要求历史数据迁移；缺失 status 的旧数据可视为 active。
 
-## Issue 5: Add L2 export/import and scoped deletion commands
+## 问题 5：新增 L2 导出/导入及范围限定删除命令
 
-Priority: P1
+优先级： P1
 
-### Background
+### 背景
 
 当前 `!memory export` 只导出 L1 profiles。L2 可通过 KB UI 导入 JSON，但没有完整的命令式 export/import 和批量治理能力。
 
-### Goal
+### 目标
 
 让管理员可以迁移、备份、清理当前 scope 的 L2 episodes。
 
-### Proposed commands
+### 提议命令
 
 ```text
 !memory export l2
@@ -274,7 +274,7 @@ Priority: P1
 !memory delete --status archived
 ```
 
-### Export fields
+### 导出字段
 
 ```json
 {
@@ -292,7 +292,7 @@ Priority: P1
 }
 ```
 
-### Acceptance criteria
+### 验收标准
 
 - Export 只导出当前 `user_key` scope。
 - Import 默认写入当前 scope，不允许导入覆盖其他 scope。
@@ -300,46 +300,46 @@ Priority: P1
 - 删除前返回 preview 或至少返回将删除数量。
 - 批量删除写 audit log。
 
-### Non-goals
+### 非目标
 
 - 不实现跨 scope 全量备份。
 - 不开放任意 raw metadata filter 给模型。
 
-## Issue 6: Add memory audit log
+## 问题 6：新增记忆审计日志
 
-Priority: P1
+优先级： P1
 
-### Background
+### 背景
 
 长期记忆涉及误写、误删、隐私和治理。当前 delete / update 没有独立 audit 记录，排查困难。
 
-### Goal
+### 目标
 
 记录所有会改变 memory state 的操作。
 
-### Operations to audit
+### 需审计操作
 
 - `remember`
 - `update_profile`
 - `forget`
-- L2 import
-- L2 export
-- bulk delete
-- consolidation apply
-- archive / restore
+- L2 导入
+- L2 导出
+- 批量删除
+- 应用整合
+- 归档/恢复
 
-### Storage
+### 存储
 
 Audit log 存 plugin storage，不进入 L2 vector DB。
 
-### Proposed command
+### 提议命令
 
 ```text
 !memory audit [page]
 !memory audit export
 ```
 
-### Audit fields
+### 审计字段
 
 ```json
 {
@@ -357,31 +357,31 @@ Audit log 存 plugin storage，不进入 L2 vector DB。
 }
 ```
 
-### Acceptance criteria
+### 验收标准
 
 - 单条删除和批量删除都有 audit。
 - profile 更新记录 field / action / scope。
 - audit list 支持分页。
 - audit export 不泄漏其他 scope。
 
-### Non-goals
+### 非目标
 
 - 不做不可篡改日志。
 - 不要求外部 SIEM 集成。
 
-## Issue 7: Expose superseded and archived memories
+## 问题 7：公开已取代及已归档的记忆
 
-Priority: P1
+优先级： P1
 
-### Background
+### 背景
 
 supersede 机制已经存在，但管理员看不到旧记忆为什么不再优先召回，也不容易验证 correction 是否生效。
 
-### Goal
+### 目标
 
 增强可解释性和可调试性。
 
-### Proposed commands
+### 提议命令
 
 ```text
 !memory show <episode_id>
@@ -391,64 +391,64 @@ supersede 机制已经存在，但管理员看不到旧记忆为什么不再优�
 !memory archive <episode_id>
 ```
 
-### Acceptance criteria
+### 验收标准
 
 - `!memory show` 显示 status、superseded_by、timestamp、tags、importance、sender。
 - `!memory superseded` 能列出被替代的 episode。
 - `!memory restore` 可以把 archived episode 恢复为 active。
 - 所有 status 修改写 audit log。
 
-### Non-goals
+### 非目标
 
 - 不实现复杂合并 UI。
 
-## Issue 8: Add consolidation preview and apply commands
+## 问题 8：新增整合预览及应用命令
 
-Priority: P1
+优先级： P1
 
-### Background
+### 背景
 
 当前只有 time decay，没有主动整合。长期运行后，L2 会积累重复、过期、被纠正的 episode。OpenClaw 的 dreaming 和 Hermes 的 post-turn sync 都说明长期记忆需要整理，但自动后台直接改写记忆风险较高。
 
-### Goal
+### 目标
 
 增加安全的、管理员可控的 memory consolidation 流程。
 
-### Proposed commands
+### 提议命令
 
 ```text
 !memory consolidate preview
 !memory consolidate run
 ```
 
-### Recommended first version
+### 推荐首版
 
 第一版只做 preview-first，不默认后台自动执行。
 
 Candidate selection:
 
-- older than configured age, e.g. 7 days;
-- same tag / high similarity duplicate;
-- already superseded;
-- low importance and rarely recalled;
-- many episodes from the same speaker/topic.
+- 早于配置的时间阈值，例如 7 天；
+- 相同标签/高相似度重复项；
+- 已被取代；
+- 重要性低且很少被召回；
+- 来自相同发言者/主题的大量情景记忆。
 
 Preview output:
 
-- candidate episode IDs;
-- suggested summary episode;
-- suggested L1 profile updates;
-- suggested archive list;
-- risk notes.
+- 候选情景记忆 ID；
+- 建议的摘要情景记忆；
+- 建议的 L1 画像更新；
+- 建议归档列表；
+- 风险说明。
 
 Apply output:
 
-- write summary episode;
-- update L1 profile if configured;
-- archive selected old episodes;
-- write audit log.
+- 写入摘要情景记忆；
+- 若已配置则更新 L1 画像；
+- 归档所选旧情景记忆；
+- 写入审计日志。
 
-### Proposed config
+### 提议配置
 
 ```yaml
 consolidation_enabled: false
@@ -457,42 +457,42 @@ consolidation_max_candidates: 20
 consolidation_apply_profile_updates: false
 ```
 
-### Acceptance criteria
+### 验收标准
 
-- Preview does not modify memory.
-- Run modifies only current scope.
-- Run writes audit log for every profile update / episode archive / summary write.
-- Archived episodes are excluded from default recall.
+- 预览不修改记忆。
+- 运行仅修改当前范围。
+- 运行对每次画像更新/情景记忆归档/摘要写入均记录审计日志。
+- 已归档情景记忆排除于默认召回。
 
-### Non-goals
+### 非目标
 
 - 不做后台 cron。
 - 不默认自动整合。
 - 不新增 L3 procedural memory。
 
-## Issue 9: Add optional post-turn memory candidate extraction
+## 问题 9：新增可选轮次后记忆候选提取
 
-Priority: P1 / P2
+优先级： P1 / P2
 
-### Background
+### 背景
 
 当前 memory 写入主要依赖模型主动调用 `remember` / `update_profile`。这可控，但容易漏记。直接自动写入又可能污染 memory。
 
-### Goal
+### 目标
 
 增加一个默认关闭的候选记忆提取流程，让管理员观察模型会建议记什么，再决定是否自动化。
 
-### Proposed behavior
+### 提议行为
 
 Post-turn extraction 生成 candidates：
 
-- candidate L1 profile update
-- candidate L2 episode
-- ignore reason
+- 候选 L1 画像更新
+- 候选 L2 情景记忆
+- 忽略原因
 
 默认只记录候选，不写入正式 memory。
 
-### Proposed commands
+### 提议命令
 
 ```text
 !memory candidates [page]
@@ -500,7 +500,7 @@ Post-turn extraction 生成 candidates：
 !memory candidate reject <candidate_id>
 ```
 
-### Proposed config
+### 提议配置
 
 ```yaml
 candidate_extraction_enabled: false
@@ -508,31 +508,31 @@ candidate_auto_apply: false
 candidate_max_per_turn: 3
 ```
 
-### Acceptance criteria
+### 验收标准
 
 - 默认关闭。
 - 开启后不自动污染 L1/L2。
 - accept 后走正常 `update_profile` / `remember` 路径，并写 audit log。
 - reject 后候选可查。
 
-### Non-goals
+### 非目标
 
 - 不要求修改 LangBot core 增加 TurnCompleted event。
 - 第一版可以基于现有 `NormalMessageResponded` 事件或命令触发。
 
-## Issue 10: Add richer memory management commands
+## 问题 10：新增更丰富的记忆管理命令
 
-Priority: P2
+优先级： P2
 
-### Background
+### 背景
 
 OpenClaw / Hermes 的文件式 memory 透明性较强。LongTermMemory 不应改成文件主存储，但需要提供足够透明的管理入口。
 
-### Goal
+### 目标
 
 用命令增强替代直接编辑 Markdown 文件的透明性。
 
-### Proposed commands
+### 提议命令
 
 ```text
 !memory show <episode_id>
@@ -543,29 +543,29 @@ OpenClaw / Hermes 的文件式 memory 透明性较强。LongTermMemory 不应改
 !memory export all-current-scope
 ```
 
-### Acceptance criteria
+### 验收标准
 
 - 管理员能查看和编辑 L1/L2。
 - 所有 edit/delete/archive 操作写 audit。
 - 不允许跨 scope 操作，除非未来单独设计全局管理员权限。
 
-### Non-goals
+### 非目标
 
 - 不做 Web UI 第一版。
 
-## Issue 11: Design optional global speaker profile scope
+## 问题 11：设计可选的全局发言者画像范围
 
-Priority: P2 design only
+优先级： P2，仅设计
 
-### Background
+### 背景
 
 当前 L1 speaker profile 绑定在 session_key 下。这适合群聊隔离，但不支持“同一个用户跨多个群共享画像”。
 
-### Goal
+### 目标
 
 做设计预研，不急着实现。
 
-### Questions
+### 问题
 
 - 是否需要 `speaker_global` scope？
 - 如何识别同一个用户在不同平台/群的身份？
@@ -574,35 +574,34 @@ Priority: P2 design only
 - 与 `bot` L2 isolation 如何组合？
 - 冲突时 session speaker profile 和 global speaker profile 谁优先？
 
-### Acceptance criteria
+### 验收标准
 
 - 输出设计文档。
 - 明确默认关闭。
 - 明确隐私边界和迁移策略。
 
-### Non-goals
+### 非目标
 
 - 不在第一阶段实现。
 
-## Suggested implementation order
+## 建议实现顺序
 
-1. Issue 1: write policy.
-2. Issue 2: health check.
-3. Issue 4: lifecycle status.
-4. Issue 6: audit log.
-5. Issue 5: L2 export/import/delete.
-6. Issue 7: superseded / archived visibility.
-7. Issue 3: hybrid recall and exact-match fallback.
-8. Issue 8: consolidation preview/apply.
-9. Issue 9: post-turn candidates.
-10. Issue 10 / 11: management UI and global profile design.
+1. 问题 1：写入策略。
+2. 问题 2：健康检查。
+3. 问题 4：生命周期状态。
+4. 问题 6：审计日志。
+5. 问题 5：L2 导出/导入/删除。
+6. 问题 7：已取代/归档可见性。
+7. 问题 3：混合召回及精确匹配回退。
+8. 问题 8：整合预览/应用。
+9. 问题 9：轮次后候选。
+10. 问题 10/11：管理 UI 及全局画像设计。
 
-## What not to do yet
+## 暂不实施事项
 
-- Do not move memory implementation into LangBot core.
-- Do not require LangBot SDK changes as a prerequisite.
-- Do not add active goals into this plugin in the first phase.
-- Do not add procedural memory as a first-class layer yet.
-- Do not automatically delete old memories by default.
-- Do not run background consolidation that modifies memory without preview or audit.
-
+- 不将记忆实现迁入 LangBot Core。
+- 不将 LangBot SDK 变更作为前提。
+- 第一阶段不在插件中新增主动目标。
+- 暂不将程序性记忆作为一等层级。
+- 默认不自动删除旧记忆。
+- 不运行缺少预览或审计的后台记忆整合修改。

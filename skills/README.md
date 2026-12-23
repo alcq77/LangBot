@@ -1,58 +1,50 @@
-# LangBot Skills
+# LangBot 技能
 
-This directory is the **single source of truth** for LangBot's agent skills —
-reusable, on-demand instruction packs for AI agents (Claude Code, Codex, Cursor,
-and LangBot's own Local Agent) working with the LangBot ecosystem.
+此目录是 LangBot Agent 技能的**唯一事实来源**：面向 LangBot 生态中的 AI Agent
+（Claude Code、Codex、Cursor 及 LangBot 自身 Local Agent）的可复用、按需指令包。
 
-> These skills were consolidated here from the former `langbot-app/langbot-skills`
-> repository (now archived). Documentation and the landing page link here; do not
-> re-copy skill content elsewhere — link to this directory instead.
+> 这些技能从之前的 `langbot-app/langbot-skills` 仓库（现已归档）汇总到此处。
+> 文档和落地页链接到此目录；请勿将技能内容再次复制到别处，应链接此目录。
 
-> **Helping someone set up a chat bot?** You don't need anything in this
-> directory. Start from <https://langbot.app/llms.txt>, then manage the instance
-> with the [`lbctl`](https://github.com/langbot-app/langbot-cli) CLI or the
-> instance's MCP server ([`langbot-mcp-ops`](skills/langbot-mcp-ops)). The other
-> skills here are for developing, testing and deploying LangBot itself.
+> **帮助他人搭建聊天机器人？** 不需要本目录中的任何内容。
+> 从 <https://langbot.app/llms.txt>, 入手，随后通过
+> [`lbctl`](https://github.com/langbot-app/langbot-cli) CLI 或实例 MCP 服务
+> （[`langbot-mcp-ops`](skills/langbot-mcp-ops)）管理实例。
+> 其余技能均用于开发、测试及部署 LangBot 自身。
 
-## Skill catalog
+## 技能目录
 
-| Skill | What it covers |
+| 技能 | 覆盖内容 |
 | --- | --- |
-| [`langbot-dev`](skills/langbot-dev) | Core backend + web frontend development (Quart, Vite, API, migrations, MCP server) |
-| [`langbot-plugin-dev`](skills/langbot-plugin-dev) | Plugin components, Workspace/platform API catalogs, permissions, debugging, publishing |
-| [`langbot-deploy`](skills/langbot-deploy) | Docker / Compose / Kubernetes deployment, config.yaml, Box runtime, global API key |
-| [`langbot-testing`](skills/langbot-testing) | Agent and Browser (WebUI) QA cases, fixtures, and troubleshooting (the `bin/lbs` CLI) |
-| [`langbot-env-setup`](skills/langbot-env-setup) | Local dev/test environment, browser access, OAuth, proxy, startup |
-| [`langbot-mcp-ops`](skills/langbot-mcp-ops) | Operating a LangBot instance through its MCP server (`/mcp`) |
-| [`langbot-space-ops`](skills/langbot-space-ops) | Browsing the LangBot Space marketplaces through the Space MCP server |
-| [`langbot-eba-adapter-dev`](skills/langbot-eba-adapter-dev) | Building platform adapters for the Event-Based Agents architecture |
-| [`langbot-skills-maintenance`](skills/langbot-skills-maintenance) | Adding, deduplicating, and auditing skills in this directory |
+| [`langbot-dev`](skills/langbot-dev) | Core 后端及 Web 前端开发（Quart、Vite、API、迁移、MCP 服务） |
+| [`langbot-plugin-dev`](skills/langbot-plugin-dev) | 插件组件、Workspace/平台 API 目录、权限、调试与发布 |
+| [`langbot-deploy`](skills/langbot-deploy) | Docker / Compose / Kubernetes 部署、config.yaml、Box Runtime、全局 API 密钥 |
+| [`langbot-testing`](skills/langbot-testing) | Agent 及浏览器（WebUI）QA 用例、测试数据和故障排查（`bin/lbs` CLI） |
+| [`langbot-env-setup`](skills/langbot-env-setup) | 本地开发/测试环境、浏览器访问、OAuth、代理与启动 |
+| [`langbot-mcp-ops`](skills/langbot-mcp-ops) | 通过实例的 MCP 服务（`/mcp`）操作 LangBot |
+| [`langbot-space-ops`](skills/langbot-space-ops) | 通过 Space MCP 服务浏览 LangBot Space 市场 |
+| [`langbot-eba-adapter-dev`](skills/langbot-eba-adapter-dev) | 为事件驱动 Agent 架构构建平台适配器 |
+| [`langbot-skills-maintenance`](skills/langbot-skills-maintenance) | 添加、去重及审计此目录中的技能 |
 
-`skills.index.json` is the machine-readable index (regenerate with `bin/lbs index`).
+`skills.index.json` 是机器可读索引（使用 `bin/lbs index` 重新生成）。
 
-## Quick start (for an AI agent)
+## 快速开始（面向 AI Agent）
 
-1. Read this README, `AGENTS.md`, and `docs/user-guide.md` to understand the layout.
-2. Read `skills/.env` for shared local defaults. On a new machine, copy
-   `skills/.env.example` to `skills/.env.local` (gitignored) and override
-   machine-specific values there. Never commit secrets.
-3. Pick the smallest relevant skill from the catalog above and follow its
-   `SKILL.md`.
+1. 阅读本 README、`AGENTS.md` 和 `docs/user-guide.md`，了解目录布局。
+2. 读取 `skills/.env` 共享本地默认配置。在新计算机中，将 `skills/.env.example` 复制为被 Git 忽略的
+   `skills/.env.local`，在此覆盖机器专用配置。绝不提交密钥。
+3. 从上方目录中选择范围最小的相关技能，遵循其 `SKILL.md`。
 
-## The `lbs` CLI
+## `lbs` CLI
 
-`lbs` is the Agent and Browser (WebUI) QA entrypoint. Use it to plan and run
-browser workflows and Agent scenarios such as Debug Chat, and to collect
-case-specific evidence. It uses the Python `mock_llm` and `log_scan` tools for
-fake provider setup and backend log analysis.
+`lbs` 是 Agent 与浏览器（WebUI）质量保证入口。用于规划和运行浏览器工作流及 Agent 场景，
+例如调试聊天，并收集用例专用证据。使用 Python `mock_llm` 和 `log_scan` 工具配置模拟服务商及分析后端日志。
 
-Use the [backend regression tools](../tools/README.md) for Core smoke,
-backend load and regression, control-plane checks, and standalone log scans.
+使用[后端回归工具](../tools/README.md) 执行 Core 冒烟测试、后端负载及回归测试、控制平面检查及独立日志扫描。
 
-The CLI requires Node >= 22.6. The
-`bin/lbs` wrapper is a generated local entrypoint; on a fresh checkout, run
-`npm run bootstrap` once if it is missing. `npm install` also regenerates it via
-the `prepare` script.
+CLI 要求 Node >= 22.6。`bin/lbs` 包装器是生成的本地入口；
+在全新检出目录中，如果缺少它，运行一次 `npm run bootstrap`。
+`npm install` 也会通过 `prepare` 脚本重新生成。
 
 ```bash
 npm run bootstrap    # create bin/lbs if missing
@@ -66,8 +58,7 @@ bin/lbs suite plan browser-smoke
 bin/lbs suite plan langbot-debug-chat-load-gate
 ```
 
-## Maintenance rule
+## 维护规则
 
-When a LangBot / LangBot Space **API, Application API operation or MCP tool
-changes**, the corresponding skill here MUST be updated in the same change. See
-the Unified API rules in the repository root `AGENTS.md`.
+LangBot / LangBot Space **API、Application API 操作或 MCP 工具发生变更**时，
+必须在同一变更中更新此目录的对应技能。参见仓库根目录 `AGENTS.md` 中的统一 API 规则。

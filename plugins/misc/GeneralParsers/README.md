@@ -1,19 +1,19 @@
 # GeneralParsers
 
-Official LangBot parser plugin that extracts structured text from files for KnowledgeEngine plugins (e.g. LangRAG).
+LangBot 官方通用文档解析器插件，将文件提取为结构化文本，供 KnowledgeEngine 插件（如 LangRAG）使用。
 
-## Supported Formats
+## 支持格式
 
-| Format | MIME Type | Parser |
-|--------|-----------|--------|
-| PDF | `application/pdf` | PyMuPDF-based layout-aware extraction with tables, page markers, and optional vision enhancement |
-| DOCX | `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | python-docx extraction with paragraph/table parsing and optional embedded-image recognition |
-| Markdown | `text/markdown` | Convert to HTML, then structured extraction (headings, lists, code blocks, tables) |
-| HTML | `text/html` | BeautifulSoup extraction (auto-removes script/style) |
-| TXT | `text/plain` | Auto encoding detection (chardet) |
-| Images | `image/png`, `image/jpeg`, `image/webp`, `image/gif`, `image/bmp`, `image/tiff` | Direct vision-based recognition when a vision model is configured |
+| 格式 | MIME Type | 解析方式 |
+|------|-----------|---------|
+| PDF | `application/pdf` | 基于 PyMuPDF 的版面感知解析，支持表格、分页标记和可选视觉增强 |
+| DOCX | `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | python-docx 提取段落/表格，并可选识别内嵌图片 |
+| Markdown | `text/markdown` | 转 HTML 后结构化提取（标题、列表、代码块、表格） |
+| HTML | `text/html` | BeautifulSoup 提取（自动移除 script/style） |
+| TXT | `text/plain` | 自动编码检测（chardet） |
+| 图片 | `image/png`、`image/jpeg`、`image/webp`、`image/gif`、`image/bmp`、`image/tiff` | 配置视觉模型后可直接识别 |
 
-## Architecture
+## 架构
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -35,45 +35,45 @@ Official LangBot parser plugin that extracts structured text from files for Know
 └──────────────────────────────────────────────┘
 ```
 
-## Features
+## 特性
 
-- **Optional Vision Model Support** - Configure a vision-capable LLM to OCR scanned PDF pages, recognize embedded PDF/DOCX images, and parse direct image uploads
-- **Improved PDF Parsing** - PyMuPDF-based extraction preserves page boundaries, merges tables into output, and emits richer document metadata
-- **Isolated PDF Execution** - Every PDF parse runs in its own short-lived process with a hard timeout, so the non-thread-safe PyMuPDF dependency (which keeps module-level page state) can never mix one installation's document text into another's, and a native fault or cancellation only takes down that process
-- **Scanned PDF Handling** - Detects likely scanned pages and uses the vision model for OCR when configured
-- **Cross-Format Image Recognition** - Embedded PDF/DOCX images and direct image uploads can be turned into inline recognition text for downstream retrieval
-- **Header/Footer Filtering** - Repeated page headers and footers are detected and removed from PDF output
-- **Section Structure Recognition** - Detects Markdown-style headings (`# ~ ######`) and splits output into leveled sections
-- **Table to Markdown** - Tables in PDF/HTML/Markdown are converted to Markdown table format
-- **Async Parsing** - File parsing runs in a thread pool to avoid blocking the event loop
-- **Auto Encoding Detection** - Uses chardet for encoding detection, supports GBK, UTF-8, etc.
-- **Format Fallback** - Unsupported formats are automatically tried as plain text
+- **可选视觉模型支持** - 可配置视觉大模型，对扫描版 PDF 做 OCR，并识别 PDF/DOCX 内嵌图片和直接上传的图片文件
+- **增强的 PDF 解析** - 基于 PyMuPDF 保留分页边界，合并表格内容，并输出更丰富的文档元数据
+- **隔离 PDF 执行** - 每次 PDF 解析在独立短生命周期进程中运行，采用硬性超时，使非线程安全的 PyMuPDF 依赖（保留模块级页面状态）绝不会将一个安装的文档文本混入另一安装；原生故障或取消只会使该进程停止
+- **扫描版 PDF 处理** - 自动检测疑似扫描页，配置视觉模型后会进行 OCR
+- **跨格式图片识别** - 可将 PDF/DOCX 内嵌图片和直接上传图片转换为适合后续检索的文本结果
+- **页眉页脚过滤** - 自动识别并过滤 PDF 中重复出现的页眉和页脚
+- **段落结构识别** - 自动检测 Markdown 风格标题（`# ~ ######`），按标题拆分为带层级的 sections
+- **表格转 Markdown** - PDF/HTML/Markdown 中的表格自动转换为 Markdown 表格格式
+- **异步解析** - 文件解析在线程池中执行，不阻塞事件循环
+- **编码自动检测** - 使用 chardet 检测文件编码，支持 GBK、UTF-8 等
+- **格式回退** - 不支持的格式自动尝试作为纯文本解析
 
-## Configuration
+## 配置项
 
-The plugin exposes two vision-related config items:
+插件提供两个视觉相关配置项：
 
-- `enable_vision`: enables scanned-page OCR, embedded image recognition, and direct image parsing
-- `vision_llm_model_uuid`: a vision-capable LLM used when `enable_vision` is enabled
+- `enable_vision`：启用扫描页 OCR、内嵌图片识别及直接图片解析
+- `vision_llm_model_uuid`：启用 `enable_vision` 时使用的支持视觉能力的 LLM
 
-If vision is disabled or no model is selected, GeneralParsers still works normally, but image understanding falls back to placeholders and PDF parsing uses text/layout extraction only.
+如果禁用视觉或未选择模型，GeneralParsers 仍然可以正常工作，但图片内容只会保留占位信息，PDF 也只会做纯文本/版面解析，不会做视觉增强。
 
-## Usage
+## 使用方式
 
-1. Install this plugin in LangBot
-2. Optionally configure a vision model if you want OCR for scanned PDFs, DOCX/PDF image recognition, or direct image parsing
-3. When uploading files to a knowledge base, select GeneralParsers as the parser
-4. Parse results are automatically passed to the KnowledgeEngine plugin for further processing
+1. 在 LangBot 中安装本插件
+2. 如果需要扫描版 PDF OCR、DOCX/PDF 图片识别，或直接解析图片文件，可额外配置视觉模型
+3. 上传文件到知识库时，选择 GeneralParsers 作为解析器
+4. 解析结果自动传递给 KnowledgeEngine 插件进行后续处理
 
-## Output Shape
+## 输出结构
 
-GeneralParsers returns a structured `ParseResult` containing:
+GeneralParsers 返回结构化的 `ParseResult`，包含：
 
-- `text`: the full extracted text
-- `sections`: heading-aware text sections for chunking strategies that prefer structure
-- `metadata`: document metadata such as filename, MIME type, page count, table presence, scanned-page flags, and vision usage stats
+- `text`：完整提取文本
+- `sections`：按标题拆分的结构化段落，适合依赖章节信息的分块策略
+- `metadata`：文档元数据，例如文件名、MIME 类型、页数、是否含表格、是否检测到扫描页、视觉用量统计等
 
-Recent PDF parser metadata includes fields such as:
+最近 PDF 解析会补充的 metadata 字段包括：
 
 - `page_count`
 - `word_count`
@@ -86,49 +86,40 @@ Recent PDF parser metadata includes fields such as:
 - `vision_images_described_count`
 - `vision_failed_count`
 
-## Observability Page
+## 解析器观测
 
-Open **Parser Observability** in the WebUI and select **Refresh** after a document
-import. The counters cover all parses since the last reset. They show parse
-failures, duration, output size, file types and vision usage. A failed vision
-task can occur within an otherwise successful parse.
+导入文档后，在 WebUI 打开 **解析器观测** 并点击 **刷新**，计数器覆盖上次重置以来的所有解析，显示解析失败、耗时、输出大小、文件类型及视觉任务用量。即使某个视觉任务失败，文件也可能解析成功。
 
-**Recent parses** and **Recent errors** each retain up to 80 records. Search
-either list by filename, format or error message. Select **Details** to see the
-recorded error, timing, media flags and vision counts. The page stores only
-operational metadata. File contents and extracted text stay out of the history.
+**最近解析** 和 **最近错误** 各保留最多 80 条记录。可按文件名、格式或错误信息搜索，点击 **详情** 查看记录中的错误、耗时、媒体标志及视觉计数。页面只保存运行元数据，不保存文件内容或提取的正文。
 
-Statistics live in memory for the current plugin installation. Restarting the
-worker or confirming **Clear data** resets the counters and both histories.
-Knowledge base documents are unaffected.
+统计数据保存在当前安装的内存中。重启工作进程或确认 **清空数据** 会重置计数并清空两个列表，不影响知识库文档。
 
-## Development
+## 开发
 
 ```bash
 pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Configure `DEBUG_RUNTIME_WS_URL` and `PLUGIN_DEBUG_KEY` in `.env`, then launch with your IDE debugger.
+在 `.env` 中配置 `DEBUG_RUNTIME_WS_URL` 和 `PLUGIN_DEBUG_KEY`，然后用 IDE 调试器启动。
 
-### Testing
 
-The Page uses `/snapshot` and `/clear` through the Page SDK. After editing
-`components/pages/i18n/`, run `python3 plugins/scripts/sync_page_i18n.py` from
-the repository root to embed the translations for sandboxed Blob pages.
+### 测试
+
+Page 通过 Page SDK 使用 `/snapshot` 及 `/clear`。编辑 `components/pages/i18n/` 后，从仓库根目录运行 `python3 plugins/scripts/sync_page_i18n.py` 将译文嵌入沙箱 Blob 页面。
 
 ```bash
 python3 -m compileall -q main.py components tests
 python3 -m unittest discover -s tests
 ```
 
-## Contributing
+## 贡献
 
-We welcome contributions! Feel free to:
+欢迎贡献！你可以：
 
-- Submit issues for bugs or feature requests
-- Fork the repo and submit pull requests
-- Improve documentation or add examples
-- Share your ideas and feedback
+- 提交关于缺陷或功能请求的 Issue
+- Fork 仓库并提交 Pull Request
+- 改进文档或添加示例
+- 分享想法和反馈
 
-Star the repo if you find it useful!
+如果觉得有用，欢迎为仓库加星！

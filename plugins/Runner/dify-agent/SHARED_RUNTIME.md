@@ -1,64 +1,49 @@
-# Shared runtime source candidate
+# 共享运行时源码候选版本
 
-This source declares shared-runtime-v1 and stateless-v1. It is not certified or a claim of live vendor acceptance.
-The exact archive requires independent review, signer approval, and two-Workspace invocation acceptance.
+本源码声明 shared-runtime-v1 和 stateless-v1。尚未认证，也不声称通过真实服务商验收。
+具体归档包需要独立审查、签名方批准及两个工作区的调用验收。
 
-- Configuration and credentials are read per invocation. No SDK process-global
-  settings are modified.
-- Host-managed state and the SDK connection binding supply authority. User config
-  strings and adapter business parameters are not tenant identity.
-- Explicit HTTP(S) self-hosted endpoints remain supported, including private service
-  addresses. Endpoint validation is syntax validation, NOT an SSRF/network sandbox.
-  Shared deployments MUST enforce their own egress policy against metadata/control
-  endpoints and foreign tenant services. Do not certify a deployment without that
-  network-policy evidence. Environment HTTP proxies are no longer implicitly inherited.
-- Redirects are not followed by HTTP clients. Configure the final endpoint/attachment
-  URL; redirect-dependent workflows must update their URL rather than forwarding
-  credentials to an unreviewed destination.
-- Credentials stay out of shared logs. The Dify API key is only sent in the
-  `Authorization` header. httpx logs each request URL at INFO; the human-input
-  form token (a URL path segment that submits the form by itself) and input file
-  URLs (which may be signed) are logged as a redacted target instead. The
-  redaction is a filter on the `httpx` logger that only acts on requests this
-  plugin opens inside `pkg.request_log.redacted_target`; other plugins' log
-  records and the logger level are unchanged.
-- Tests use installed SDK types and actual local transports/processes, with explicitly
-  simulated vendor replies. They are not paid/live vendor-account tests.
+- 每次调用读取配置和凭据。不修改 SDK 进程全局设置。
+- Host 管理的状态以及 SDK 连接绑定提供授权依据。用户配置字符串与适配器业务参数并不代表租户身份。
+- 仍支持显式配置的自托管 HTTP(S) 端点，包括私有服务地址。端点校验只是语法校验，
+  **并非 SSRF/网络沙箱**。共享部署**必须**自行实施出站访问策略，以防访问元数据/控制端点或其他租户服务。
+  缺少相关网络策略证据的部署不得认证。不再隐式继承环境 HTTP 代理。
+- HTTP 客户端不跟随重定向。配置最终端点/附件 URL；依赖重定向的工作流必须更新 URL，
+  而不是将凭据转发到未经审查的目的地。
+- 凭据不会进入共享日志。Dify API 密钥仅通过 `Authorization` 请求头发送。
+  httpx 会在 INFO 级别记录每次请求的 URL；人工输入表单令牌（仅凭该 URL 路径段即可提交表单）
+  和输入文件 URL（可能已签名）会改为记录脱敏目标。此脱敏由 `httpx` 日志记录器上的过滤器执行，
+  仅处理本插件在 `pkg.request_log.redacted_target` 内发起的请求；
+  不改变其他插件的日志记录和日志级别。
+- 测试采用已安装的 SDK 类型和真实本地传输机制/进程，并明确模拟服务商回复；
+  并非付费或真实服务商账户测试。
 
-## Optional asset gateway
+## 可选资源网关
 
-The listener belongs to the SDK-created Runner component (one per artifact), not
-a process-global SDK singleton. Concurrent runs with identical host/port/timeout
-share the component listener, with distinct revocable invocation capabilities and expiring tokens. Last release
-closes the listener and drains accepted tasks. Conflicting fixed-port settings fail
-instead of silently reusing or mutating an active listener. Separate installations require an explicit ingress route to their individual run tokens.
-Limits: 16 accepted connections, 16 KiB headers, 1 MiB request/response, 32-message
-MCP batches, finite request timeout <=120s and token TTL <=3600s. Tool RPC cancellation
-does not promise rollback of an already-dispatched Host operation.
+监听器归 SDK 创建的 Runner 组件所有（每个制品一个），而不是 SDK 的进程全局单例。
+主机、端口和超时相同的并发运行共享组件监听器，但拥有各自可撤销的调用权限和有期限的令牌。
+最后一次释放会关闭监听器并等待已受理任务结束。固定端口配置冲突时会失败，
+而不是悄悄复用或修改活跃监听器。不同安装需要显式入口路由以访问各自运行的令牌。
+限制：16 个受理连接、16 KiB 请求头、1 MiB 请求/响应、32 条消息的 MCP 批次、
+有限的请求超时 <=120 秒以及令牌有效期 <=3600 秒。取消工具 RPC 不保证回滚已经分发的 Host 操作。
 
-## Upstream identity migration
+## 上游身份迁移
 
-The identity is derived from the current invocation's trusted SDK installation
-binding; the connection binding is only the dedicated-worker fallback, and a
-shared worker whose invocation carries no binding refuses the call instead of
-falling back to a weaker scope. With that authority,
-upstream user IDs are deterministic `lb_` SHA-256 names scoped to that authority.
-The same actor/legacy launcher in different installations/Workspaces no longer
-collides. Dedicated OSS without either scope retains the existing legacy IDs.
-Existing vendor conversations associated with the old unscoped user may require
-a new conversation after upgrading; no automatic cross-user memory migration is
-performed. Host-scoped state is not copied between tenants. A run whose sender is
-not a trusted Host actor is refused before any outbound call instead of minting a
-per-run vendor user; a conversation-scoped vendor user must be selected explicitly
-through this plugin's `user-id-source` legacy mode.
+身份从当前调用的可信 SDK 安装绑定派生；连接绑定仅作为专属工作进程的回退。
+共享工作进程缺少调用绑定时会拒绝调用，而不是回退到更弱的作用域。
+基于这样的授权，上游用户 ID 是限定在该授权范围内、带 `lb_` 前缀的确定性 SHA-256 名称。
+不同安装/工作区中的相同行动主体或旧式发起者不再发生冲突。
+两种作用域均不存在的 OSS 专属运行方式仍保留现有旧式 ID。
+升级后，此前关联旧式无作用域用户的服务商会话可能需要重新创建；
+不进行跨用户记忆自动迁移。Host 作用域内的状态不会跨租户复制。
+发送者不是可信 Host 行动主体的运行会在任何出站调用前被拒绝，而非生成逐次运行的服务商用户；
+会话作用域的服务商用户必须通过此插件的旧式 `user-id-source` 模式显式选择。
 
-## Human-input continuation
+## 人工输入后继续执行
 
-A paused Dify workflow is continued inside the same run: the runner asks LangBot
-for the interaction (`ctx.request_interaction`, up to one hour) and submits it to
-Dify. The form token, workflow run id and field/action mapping live only in that
-run's local variables; nothing is kept in component fields, module globals or
-plugin storage, so a form cannot be resumed by another run, conversation or
-installation. If the interaction expires, is cancelled or the run ends, the
-workflow must be restarted or recovered at Dify. A failed submission is not
-retried automatically, because Dify may already have accepted it.
+暂停的 Dify 工作流在同一次运行内继续：Runner 向 LangBot 请求交互
+（`ctx.request_interaction`，最多等待一小时），然后提交给 Dify。
+表单令牌、工作流运行 ID 及字段/操作映射仅保留在该次运行的局部变量中，
+不保存到组件字段、模块全局变量或插件存储。因此其他运行、会话或安装无法恢复该表单。
+如果交互过期、被取消或运行结束，必须重新启动工作流或在 Dify 中恢复。
+提交失败后不会自动重试，因为 Dify 可能已受理提交。

@@ -1,10 +1,10 @@
 ---
-title: "Implementing a Message Platform Adapter"
+title: "实现一个消息平台适配器"
 ---
 
-This article will use the `aiocqhttp` adapter as an example to explain how to implement a new message platform adapter for LangBot, in order to integrate new message platform protocols such as WhatsApp and Discord.
+本文章将以`aiocqhttp`适配器为例，讲解如何为 LangBot 实现一个新的消息平台适配器，以便接入 WhatsApp、Discord 等新的消息平台协议。
 
-## Registration
+## 注册 [#registration]
 
 ```text
 Add a new message platform adapter, for example: integrate WhatsApp, Discord, etc.
@@ -14,11 +14,11 @@ Add a new message platform adapter, for example: integrate WhatsApp, Discord, et
 - Reference implementation: `pkg.platform.sources/`
 ```
 
-To implement a message platform adapter, we essentially need to implement a class that inherits from the `base class` and register it using the `decorator`. Finally, it will be available for users to select and use during runtime.
+我们实现一个消息平台适配器，本质上就是实现一个继承于基类（`base class`）的类，并使用装饰器（`decorator`）进行注册。最后在运行阶段供用户选择并使用。
 
-### Contributing to the Main Repository
+### 贡献到主仓库 [#contributing-to-the-main-repository]
 
-Create a new file `aiocqhttp.py` in the `pkg/platform/sources/` directory:
+在 `pkg/platform/sources/` 目录下新建一个 `aiocqhttp.py` 文件：
 
 ```python
 from .. import adapter
@@ -28,25 +28,25 @@ class AiocqhttpAdapter(adapter.MessageSourceAdapter):
     pass
 ```
 
-Also import this module in `pkg/platform/manager.py` at line 40:
+同时在 `pkg/platform/manager.py` 的第40行导入此模块：
 
 ```python
         from .sources import nakuru, aiocqhttp, qqbotpy
 ```
 
-Finally, write your own manifest file by referring to other adapters' manifest files.
+最后参考其他适配器的清单文件，编写自己的清单文件。
 
-## Event and Message Converters
+## 事件、消息转换器 [#event-and-message-converters]
 
-The main work of a message platform adapter is to `receive events from the message platform protocol, convert them into LangBot's format`, pass them to the core components, and after LangBot's core components process them, pass the content that needs to be replied to the message platform adapter, which then `converts the content into the platform protocol format and sends it to the message platform`.
+消息平台适配器，主要的工作就是接收消息平台协议的事件，将其转换成 LangBot 的格式（`receive events from the message platform protocol, convert them into LangBot's format`），传递给核心组件，LangBot 核心组件处理完后，将需要回复的内容传递给消息平台适配器，消息平台适配器再将内容转换成平台协议的格式，发送给消息平台（`converts the content into the platform protocol format and sends it to the message platform`）。
 
-The following diagram shows the processing patterns for two scenarios: message platform protocol without SDK and with mature SDK. In the first case, we need to implement connection management and network format data conversion to LB message Python objects according to the message platform protocol documentation. In the second case, the message platform has a mature SDK, we only need to create connections according to the SDK documentation, register event listeners, and implement message converters.
+下图展示了两种情况的处理模式：消息平台协议无 SDK、有成熟 SDK。第一种情况我们需要根据消息平台协议的文档，自行实现连接管理、网络格式数据转换成 LB 消息 Python 对象。第二种情况，消息平台有成熟的 SDK，我们只需要根据 SDK 的文档，调用 SDK 的 API 创建连接，注册事件监听器，并实现消息转换器。
 
 ![alt text](/images/zh/workshop/impl-platform-adapter/workshop_impl_platform_adapter_01.png)
 
-In the `pkg.platform.sources.aiocqhttp` file, we can see not only `AiocqhttpAdapter`, but also `class AiocqhttpMessageConverter(adapter.MessageConverter):` and `class AiocqhttpEventConverter(adapter.EventConverter):`.
+在`pkg.platform.sources.aiocqhttp`文件里，我们可以看到不只有`AiocqhttpAdapter`，还有`class AiocqhttpMessageConverter(adapter.MessageConverter):` 和 `class AiocqhttpEventConverter(adapter.EventConverter):`。
 
-- `MessageConverter` is used for converting between LangBot messages and platform messages.
-- `EventConverter` is used for converting between LangBot events and platform events.
+- `MessageConverter` 用于进行 LangBot 消息和平台消息的互相转换。
+- `EventConverter` 用于进行 LangBot 事件和平台事件的互相转换。
 
-TBC...
+待续……

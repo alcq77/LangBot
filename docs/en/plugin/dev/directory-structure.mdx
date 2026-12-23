@@ -1,12 +1,12 @@
 ---
-title: "Plugin Directory Structure"
+title: "插件目录规范"
 ---
 
-This document introduces the standard directory structure and file organization specifications for LangBot plugins, helping developers create compliant plugins.
+本文介绍 LangBot 插件的标准目录结构和文件组织规范，帮助开发者创建符合规范的插件。
 
-## Basic Directory Structure
+## 基本目录结构 [#basic-directory-structure]
 
-A standard LangBot plugin should follow this directory structure:
+一个标准的 LangBot 插件应遵循以下目录结构：
 
 ```
 MyPlugin/
@@ -28,37 +28,37 @@ MyPlugin/
 └── config/              # Configuration directory (optional)
 ```
 
-## Multilingual README Specification
+## 多语言 README 规范 [#multilingual-readme-specification]
 
-### File Location Specification
+### 文件位置规范 [#file-location-specification]
 
-LangBot plugins support multilingual README documentation to provide localized plugin descriptions for users in different languages.
+LangBot 插件支持多语言 README 文档，以便为不同语言的用户提供本地化的插件说明。
 
-**Important Specifications:**
+**重要规范：**
 
-1. **`Root README.md (Required)`**
-   - Must be written in **English**
-   - Serves as the plugin's default documentation
-   - Used as fallback when requested language version doesn't exist
-2. **`readme/ Directory (Optional)`**
-   - Used to store **non-English** README documents
-   - File naming format: `README_{language_code}.md`
+1. **`Root README.md (Required)`（根目录 README.md，必需）**
+   - 必须使用**英文**编写
+   - 作为插件的默认说明文档
+   - 当请求的语言版本不存在时，将回退到此文档
+2. **`readme/ Directory (Optional)`（readme/ 目录，可选）**
+   - 用于存放**非英文**的 README 文档
+   - 文件命名格式：`README_{language_code}.md`
 
-### Supported Language Codes
+### 支持的语言代码 [#supported-language-codes]
 
-According to [RFC 4646](https://datatracker.ietf.org/doc/html/rfc4646) standard, LangBot currently supports the following language codes:
+根据 [RFC 4646](https://datatracker.ietf.org/doc/html/rfc4646) 标准，LangBot 目前支持以下语言代码：
 
-| Language            | Language Code   | Filename            | Location                  |
-| ------------------- | --------------- | ------------------- | ------------------------- |
-| English             | `en` or `en_US` | `README.md`         | **Plugin root directory** |
-| Simplified Chinese  | `zh_Hans`       | `README_zh_Hans.md` | `readme/` directory       |
-| Traditional Chinese | `zh_Hant`       | `README_zh_Hant.md` | `readme/` directory       |
-| Japanese            | `ja_JP`         | `README_ja_JP.md`   | `readme/` directory       |
-| Vietnamese          | `vi_VN`         | `README_vi_VN.md`   | `readme/` directory       |
-| Thai                | `th_TH`         | `README_th_TH.md`   | `readme/` directory       |
-| Spanish             | `es_ES`         | `README_es_ES.md`   | `readme/` directory       |
+| 语言   | 语言代码           | 文件名                 | 位置           |
+| ---- | -------------- | ------------------- | ------------ |
+| 英文   | `en` 或 `en_US` | `README.md`         | **插件根目录**    |
+| 简体中文 | `zh_Hans`      | `README_zh_Hans.md` | `readme/` 目录 |
+| 繁体中文 | `zh_Hant`      | `README_zh_Hant.md` | `readme/` 目录 |
+| 日语   | `ja_JP`        | `README_ja_JP.md`   | `readme/` 目录 |
+| 越南语 | `vi_VN`       | `README_vi_VN.md`    | `readme/` 目录  |
+| 泰语 | `th_TH`       | `README_th_TH.md`    | `readme/` 目录  |
+| 西班牙语 | `es_ES`       | `README_es_ES.md`    | `readme/` 目录  |
 
-### Example Directory Structure
+### 示例目录结构 [#example-directory-structure]
 
 ```
 MyPlugin/
@@ -69,9 +69,9 @@ MyPlugin/
     └── README_zh_Hant.md       # ✅ Traditional Chinese
 ```
 
-### Incorrect Examples
+### 错误示例 [#incorrect-examples]
 
-❌ **Wrong: Placing English README in readme/ directory**
+❌ **错误做法：将英文 README 放在 readme/ 目录**
 
 ```
 MyPlugin/
@@ -80,7 +80,7 @@ MyPlugin/
 │   └── README_zh_Hans.md
 ```
 
-❌ **Wrong: Root README.md contains non-English content**
+❌ **错误做法：根目录 README.md 包含非英文内容**
 
 ```markdown
 # MyPlugin
@@ -90,29 +90,29 @@ This is a plugin...
 这是一个插件...    # ❌ Wrong: Root README.md should only contain English
 ```
 
-### README Language Fallback Logic
+### README 语言回退逻辑 [#readme-language-fallback-logic]
 
-When a user requests a README in a specific language, LangBot will search in the following order:
+当用户请求特定语言的 README 时，LangBot 将按以下顺序查找：
 
-1. Try to read `readme/README_{language_code}.md`
-2. If not found, fall back to root `README.md` (English version)
+1. 尝试读取 `readme/README_{language_code}.md`
+2. 如果不存在，回退到根目录的 `README.md`（英文版）
 
-**Examples:**
+**示例：**
 
-- User requests Simplified Chinese (`zh_Hans`)
-  - → Look for `readme/README_zh_Hans.md`
-  - → If not found, return `README.md` (English version)
-- User requests Japanese (`ja_JP`)
-  - → Look for `readme/README_ja_JP.md`
-  - → If not found, return `README.md` (English version)
+- 用户请求简体中文（`zh_Hans`）
+  - → 查找 `readme/README_zh_Hans.md`
+  - → 如果不存在，返回 `README.md`（英文版）
+- 用户请求日语（`ja_JP`）
+  - → 查找 `readme/README_ja_JP.md`
+  - → 如果不存在，返回 `README.md`（英文版）
 
-## Resource Files Directory
+## 资源文件目录 [#resource-files-directory]
 
-### assets/ Directory
+### assets/ 目录 [#assets-directory]
 
-The `assets/` directory is used to store plugin static resource files.
+`assets/` 目录用于存放插件的静态资源文件。
 
-**Recommended Structure:**
+**推荐结构：**
 
 ```
 assets/
@@ -122,16 +122,16 @@ assets/
 └── logo.png             # Logo image
 ```
 
-**Icon Specifications:**
+**图标规范：**
 
-- Recommended to use `icon.svg` as plugin icon
-- Supported formats: `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`
-- Recommended size: At least 256x256 pixels
-- Reference in `manifest.yaml`: `icon: assets/icon.svg`
+- 推荐使用 `icon.svg` 作为插件图标
+- 支持的格式：`.svg`、`.png`、`.jpg`、`.jpeg`、`.gif`
+- 推荐尺寸：至少 256x256 像素
+- 在 `manifest.yaml` 中引用：`icon: assets/icon.svg`
 
-### Referencing Resources in README
+### 在 README 中引用资源 [#referencing-resources-in-readme]
 
-In README documentation, you can use relative paths to reference images in the assets/ directory:
+在 README 文档中，可以使用相对路径引用 assets/ 目录中的图片：
 
 ```markdown
 # MyPlugin
@@ -141,11 +141,11 @@ In README documentation, you can use relative paths to reference images in the a
 ![Screenshot](./assets/screenshot1.png)
 ```
 
-**Note:** After uploading plugins to LangBot Space, resource files will be automatically processed and hosted, and images will display correctly when users view the README.
+**注意：** 插件上传到 LangBot Space 后，资源文件会被自动处理并托管，用户查看 README 时会正确显示图片。
 
-## Components Directory
+## 组件目录 [#components-directory]
 
-Plugin functionality is implemented through components, which should be organized by type in the `components/` directory:
+插件的功能通过组件实现，组件文件应按类型组织在 `components/` 目录下：
 
 ```
 components/
@@ -160,25 +160,25 @@ components/
     └── search.yaml
 ```
 
-For detailed component development specifications, please refer to: [Adding Components](/en/plugin/dev/components/add)
+详细的组件开发规范请参考：[添加组件](/en/plugin/dev/components/add)
 
-## Runtime Data
+## 运行时数据 [#runtime-data]
 
-The directories above hold only the **read-only** content shipped in the plugin package (code, manifest, static assets). At runtime, do not write data you need to keep into the plugin directory or anywhere else on the filesystem: the plugin directory is replaced on upgrade or reinstall, and the Plugin Runtime's disk is not guaranteed to persist.
+上面的目录只存放随插件包发布的**只读**内容（代码、清单、静态资源）。插件运行时不要向插件目录或文件系统的其他位置写入需要保留的数据：插件目录会在升级、重装时被替换，Plugin Runtime 的磁盘也不保证持久。
 
-Anything that has to persist goes through the APIs into LangBot Core's persistent database. See [Persistence Rules](/en/plugin/dev/apis/common).
+需要持久化的数据一律通过 API 写入 LangBot Core 的持久化数据库，详见[数据持久化约定](/en/plugin/dev/apis/common)。
 
-## Configuration Files
+## 配置文件 [#configuration-files]
 
-### manifest.yaml
+### manifest.yaml [#manifestyaml]
 
-The plugin manifest file `manifest.yaml` is the core configuration file, containing plugin metadata, configuration items, component lists, and other information.
+插件清单文件 `manifest.yaml` 是插件的核心配置文件，包含插件的元数据、配置项、组件列表等信息。
 
-For detailed instructions, please refer to: [Complete Plugin Configuration Information](/en/plugin/dev/basic-info)
+详细说明请参考：[完善配置信息](/en/plugin/dev/basic-info)
 
-### requirements.txt
+### requirements.txt [#requirementstxt]
 
-If the plugin requires additional Python dependencies, create a `requirements.txt` file in the root directory:
+如果插件需要额外的 Python 依赖包，应在根目录创建 `requirements.txt` 文件：
 
 ```
 requests>=2.28.0
@@ -186,11 +186,11 @@ beautifulsoup4>=4.11.0
 pillow>=9.0.0
 ```
 
-**Note:** LangBot will automatically install dependencies listed in `requirements.txt` when installing the plugin.
+**注意：** LangBot 在安装插件时会自动安装 `requirements.txt` 中列出的依赖。
 
-## Related Documentation
+## 相关文档 [#related-documentation]
 
-- [Basic Tutorial](/en/plugin/dev/tutor) - Learn how to create your first plugin
-- [Complete Plugin Configuration Information](/en/plugin/dev/basic-info) - Configure manifest.yaml
-- [Adding Components](/en/plugin/dev/components/add) - Develop plugin components
-- [Publish to Marketplace](/en/plugin/dev/publish/market) - Distribute your plugin
+- [基础教程](/en/plugin/dev/tutor) - 了解如何创建第一个插件
+- [完善配置信息](/en/plugin/dev/basic-info) - 配置 manifest.yaml
+- [添加组件](/en/plugin/dev/components/add) - 开发插件组件
+- [发布到插件市场](/en/plugin/dev/publish/market) - 分发你的插件

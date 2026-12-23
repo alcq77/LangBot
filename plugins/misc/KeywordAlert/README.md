@@ -1,34 +1,42 @@
-# Keyword Alert
+# 关键词告警
 
-Monitor group chat messages for specific keywords and receive instant private message alerts.
+监控群聊消息中的特定关键词，并立即通过私聊接收告警。
 
-## Features
+<a id="features"></a>
 
-- 🔔 Real-time keyword monitoring across group chats
-- 📋 Configurable keyword lists (comma-separated)
-- 🎯 Monitor specific groups or all groups
-- 🤖 Choose which bot sends alerts
-- ⏱️ Cooldown to prevent alert spam
-- 🔤 Optional case-sensitive matching
+## 功能
 
-## How It Works
+- 🔔 跨群聊实时监控关键词
+- 📋 可配置关键词列表（以逗号分隔）
+- 🎯 监控指定群组或全部群组
+- 🤖 选择发送告警的机器人
+- ⏱️ 冷却时间防止告警刷屏
+- 🔤 可选择是否区分大小写
 
-1. Configure keywords you want to monitor (e.g., `bug,urgent,help`)
-2. Set your user/session ID as the admin to receive alerts
-3. When someone sends a message containing a keyword in a monitored group, you get a private message alert with the full context
+<a id="how-it-works"></a>
 
-## Configuration
+## 工作原理
 
-| Option | Description | Default |
+1. 配置需要监控的关键词（例如 `bug,urgent,help`）
+2. 将自己的用户/会话 ID 设置为接收告警的管理员
+3. 当监控群组中有人发送含关键词的消息时，你会收到带完整上下文的私聊告警
+
+<a id="configuration"></a>
+
+## 配置
+
+| 选项 | 说明 | 默认值 |
 |---|---|---|
-| Keywords | Comma-separated keywords to monitor | (required) |
-| Group IDs | Comma-separated group IDs (empty = all) | All groups |
-| Admin Session ID | Who receives the alerts | (required) |
-| Alert Bot | Which bot sends the alert | First available |
-| Case Sensitive | Case-sensitive matching | Off |
-| Cooldown | Seconds between same-keyword alerts per group | 60 |
+| 关键词 | 以逗号分隔的监控关键词 | （必填） |
+| 群组 ID | 以逗号分隔的群组 ID（为空表示全部） | 全部群组 |
+| 管理员会话 ID | 接收告警的人 | （必填） |
+| 告警机器人 | 发送告警的机器人 | 首个可用机器人 |
+| 区分大小写 | 是否区分大小写匹配 | 关闭 |
+| 冷却时间 | 每个群组中相同关键词两次告警之间的秒数 | 60 |
 
-## Alert Format
+<a id="alert-format"></a>
+
+## 告警格式
 
 ```
 🔔 关键词告警

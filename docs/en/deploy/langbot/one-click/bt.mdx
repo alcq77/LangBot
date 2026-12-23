@@ -1,54 +1,54 @@
 ---
-title: "aaPanel Deployment"
-description: "One-click LangBot deployment with aaPanel (BT Panel). Install the open-source AI bot platform through a web control panel."
+title: "宝塔面板部署"
+description: "使用宝塔面板（aaPanel）一键部署 LangBot，通过 Web 控制面板安装开源 AI 机器人平台。"
 ---
 
-Deploy LangBot with one click using [aaPanel](https://www.bt.cn/new/download.html?r=dk_LangBot).
+使用[宝塔面板](https://www.bt.cn/new/download.html?r=dk_LangBot)一键部署 LangBot。
 
 <Warning>
-  If you already have aaPanel installed, please update to version **9.2.0** or higher
+  如果你已经安装了宝塔，请更新到 **9.2.0** 及以上
 </Warning>
 
-## Installing aaPanel
+## 安装宝塔 [#installing-aapanel]
 
-> Recommended server systems (from aaPanel): Debian 12, Ubuntu 22, etc.
+> 服务器系统推荐(来自宝塔)：Debian 12，Ubuntu 22等
 >
-> This document assumes you have a server with a public IPv4 address. If you're using a home machine without a public IP, you can access the relevant pages through the internal network mentioned below.
+> 本文默认所述的是拥有公网IPv4地址的服务器，如果是家用机器没有公网 IP，可以通过下文中的内网来访问相关页面
 
-Open [aaPanel](https://www.bt.cn/new/download.html?r=dk_LangBot), use the Linux panel installation script provided by aaPanel official, and select the corresponding script based on your system.
+打开[宝塔面板](https://www.bt.cn/new/download.html?r=dk_LangBot)，使用宝塔官方提供的Linux面板安装脚本，根据自己使用的系统选择对应的脚本
 
-![Install aaPanel](/images/zh/deploy/langbot/one-click/bt_install_01.png)
+![安装宝塔](/images/zh/deploy/langbot/one-click/bt_install_01.png)
 
-Copy the corresponding script and paste it into your server to execute.
+复制对应脚本，粘贴到服务器执行。
 
-## Installing LangBot
+## 安装LangBot [#installing-langbot]
 
-After waiting for a while, aaPanel installation will be complete.
+等待一段时间后，宝塔安装完成
 
-You'll see a message similar to this, copy the external panel address and open it in your browser.
+可以看到提示信息中类似这样的一段，将外网面板地址复制到浏览器打开。
 
-![aaPanel Access Address](/images/zh/deploy/langbot/one-click/bt_install_02.png)
+![宝塔访问地址](/images/zh/deploy/langbot/one-click/bt_install_02.png)
 
-When you first open it, you should see a popup for `Recommended Installation Suite`. You can skip this by closing it.
+首次打开应该会弹出`Recommended Installation Suite`（推荐安装套件），无需安装，关闭跳过即可。
 
-Then click on `docker` in the sidebar. If it's your first time, you'll be prompted to install Docker and Docker Compose services. Click "Install Now" if prompted, or ignore if already installed.
+然后点击侧边栏的`docker`，首次会提示安装Docker和Docker Compose服务，点击立即安装，若已安装请忽略。
 
-Then go to `Docker -> App Store`, search for `LangBot` (note the case sensitivity), click `Install`, and use the default configuration.
+然后在`Docker -> App Store`（应用商店），搜索`LangBot`（注意大小写），点击`Install`（安装），使用默认配置。
 
-After a short wait, you'll see a container named `langbot_XXXX` showing as `Running`.
+稍等一段时间，可以看到提示名为`langbot_XXXX`的容器显示`Running`（运行中）
 
-![Create LangBot Container](/images/zh/deploy/langbot/one-click/bt_langbot_01.png)
+![创建LangBot容器](/images/zh/deploy/langbot/one-click/bt_langbot_01.png)
 
-Click the red circle in the image above to view the running logs.
+点击上图中红色圆圈查看运行日志
 
-![View LangBot Container Logs](/images/zh/deploy/langbot/one-click/bt_langbot_02.png)
+![查看LangBot容器运行日志](/images/zh/deploy/langbot/one-click/bt_langbot_02.png)
 
-You can see the external and internal access paths for the WebUI configuration page (visual configuration page). Copy the public address, for example `http://xxx.xxx.xxx.xxx:5300` (where xxx.xxx.xxx.xxx is your aaPanel IP, and 5300 is the port number, which may vary as shown in the image).
+可以看到WebUI的配置页面（可视化配置页面）的外网和内网访问路径，复制公网地址，例如`http://xxx.xxx.xxx.xxx:5300`（xxx.xxx.xxx.xxx为宝塔面板IP，5300为端口号，可能变化，具体如图）
 
-After opening it, enter your admin email and password, then click initialize.
+打开后输入管理员邮箱和密码，然后点击初始化。
 
-You can then proceed with configuration in the visual interface.
+然后就可以在可视化界面进行配置了。
 
-If you prefer to directly modify JSON configuration files, you can look at the local mapping directory shown in the image above. Go to the installation directory, where the `data` folder is used to store configuration files, and the `plugins` folder is used for plugin-related files.
+如果更倾向于直接修改 JSON 配置文件，可以查看上图所示的本地映射目录，进入安装目录，其中 `data` 文件夹用于存放配置文件，`plugins` 文件夹用于存放插件相关文件。
 
-Next, please continue reading the [Configure Message Platform](/en/usage/platforms/readme) page.
+接下来请继续阅读[配置消息平台](/en/usage/platforms/readme)页。

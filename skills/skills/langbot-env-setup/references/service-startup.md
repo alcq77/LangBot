@@ -1,8 +1,8 @@
-# Service Startup
+# 服务启动
 
-Use this reference for LangBot backend/frontend readiness checks regardless of OS or browser-control method. Read `skills/.env` first and override those defaults with user-provided values or detected running services.
+无论使用何种操作系统或浏览器控制方式，均可参考本文档检查 LangBot 后端和前端是否就绪。首先读取 `skills/.env`，用用户提供的值或检测到的运行中服务覆盖默认值。
 
-## Variables
+## 变量
 
 - `LANGBOT_REPO`
 - `LANGBOT_WEB_REPO`
@@ -10,16 +10,16 @@ Use this reference for LangBot backend/frontend readiness checks regardless of O
 - `LANGBOT_FRONTEND_URL`
 - `LANGBOT_DEV_FRONTEND_URL`
 
-## Backend
+## 后端
 
-Start LangBot from the backend repo:
+从后端仓库启动 LangBot：
 
 ```bash
 cd "$LANGBOT_REPO"
 uv run main.py
 ```
 
-Healthy startup includes:
+正常启动应包含以下日志：
 
 ```text
 Running on http://0.0.0.0:<backend-port>
@@ -27,19 +27,16 @@ Connected to plugin runtime.
 Plugin langbot-team/LocalAgent initialized
 ```
 
-Quick check:
+快速检查：
 
 ```bash
 curl -I --max-time 3 "$LANGBOT_BACKEND_URL/login"
 ```
 
-If `bin/lbs env doctor` reports that `LANGBOT_BACKEND_URL` has no TCP listener,
-the backend is not running at the configured host and port. A reachable
-standalone frontend on `LANGBOT_FRONTEND_URL` does not prove backend readiness.
+如果 `bin/lbs env doctor` 报告 `LANGBOT_BACKEND_URL` 没有 TCP 监听器，
+说明后端并未在配置的主机和端口运行。即使 `LANGBOT_FRONTEND_URL` 的独立前端可以访问，也不能证明后端已经就绪。
 
-Prefer a visible terminal session while debugging backend startup. Detached
-background startup methods can hide early process exits in local agent runs; if
-you use one, immediately verify both the process and the listener:
+调试后端启动时，优先使用可见终端会话。分离式后台启动在本地 Agent 运行中可能隐藏进程提前退出的问题；如使用这种方式，应立即检查进程和监听器：
 
 ```bash
 ps -eo pid,cmd | rg 'main.py|uv run main|langbot'
@@ -47,31 +44,29 @@ ss -ltnp | rg ':5300'
 curl -I --max-time 3 "$LANGBOT_BACKEND_URL/login"
 ```
 
-## Frontend
+## 前端
 
-Start the new frontend from the web repo:
+从 Web 仓库启动新版前端：
 
 ```bash
 cd "$LANGBOT_WEB_REPO"
 VITE_API_BASE_URL="$LANGBOT_BACKEND_URL" pnpm dev --host 0.0.0.0
 ```
 
-Healthy startup includes:
+正常启动应包含：
 
 ```text
 Local: <frontend-url>
 ```
 
-Quick check:
+快速检查：
 
 ```bash
 curl -I --max-time 3 "$LANGBOT_FRONTEND_URL"
 ```
 
-If `VITE_API_BASE_URL` is missing, Vite still serves the page but frontend API
-calls may go to the frontend port instead of the backend port. That produces
-false browser failures in login, wizard, pipeline, and Debug Chat cases.
+如果缺少 `VITE_API_BASE_URL`，Vite 仍然能够提供页面，但前端 API 调用可能发往前端端口，而非后端端口。这会造成登录、向导、流水线和调试聊天等浏览器用例的伪失败。
 
-## Completion Signal
+## 完成标志
 
-Environment setup is not complete until the required frontend/backend URLs are reachable and the chosen browser-control path can open the WebUI.
+只有所需的前端/后端地址均可访问，且所选浏览器控制方式能够打开 WebUI，环境配置才算完成。

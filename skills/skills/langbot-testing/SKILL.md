@@ -1,51 +1,50 @@
 ---
 name: langbot-testing
-description: Verify LangBot Agent and WebUI flows with browser automation, Debug Chat probes, and supporting logs. Use when validating the configured LangBot frontend, pipeline Debug Chat, model provider setup and test buttons, bot and knowledge-base UI flows, or troubleshooting failed LangBot end-to-end tests.
+description: 通过浏览器自动化、调试聊天探测及辅助日志验证 LangBot Agent 与 WebUI 流程。用于验证已配置的 LangBot 前端、流水线调试聊天、模型服务商设置及测试按钮、机器人与知识库 UI 流程，或排查 LangBot 端到端测试失败。
 ---
 
-# LangBot Testing
+# LangBot 测试
 
-Use `bin/lbs` for Agent and Browser (WebUI) QA. Start with
-`bin/lbs suite plan browser-smoke` for login and basic Debug Chat checks.
-`lbs` delegates fake model responses and backend log classification to
-`mock_llm` and `log_scan`.
-For code changes, start with the [focused pytest map](../../../tests/README.md#find-a-focused-test-for-a-change)
-or [diagnose one backend case](../../../tools/README.md#run-one-regression-case).
-Use these results to narrow a browser failure. A WebUI pass still requires the saved case's UI evidence.
+使用 `bin/lbs` 进行 Agent 与浏览器（WebUI）QA。登录及基础调试聊天检查从
+`bin/lbs suite plan browser-smoke` 开始。
+`lbs` 将模拟模型响应及后端日志分类委托给 `mock_llm` 和 `log_scan`。
+对于代码变更，从[针对性 pytest 测试映射](../../../tests/README.md#find-a-focused-test-for-a-change)
+或[诊断单个后端用例](../../../tools/README.md#run-one-regression-case)开始。
+使用这些结果缩小浏览器故障范围。WebUI 通过仍要求提供已保存用例的 UI 证据。
 
-## Routing
+## 路由
 
-- **General WebUI testing**: read `references/web-ui-testing.md`.
-- **Pipeline Debug Chat**: read `references/pipeline-debug-chat.md`.
-- **Dify Runner**: read `references/dify-agent-runner.md`.
-- **Model provider setup or test button**: read `references/model-provider-testing.md`.
-- **Plugin install/runtime/tool/page smoke**: read `references/plugin-e2e-smoke.md`.
-- **Local Runner**: read `references/local-agent-runner.md`.
-- **Local Runner path coverage**: read `references/local-agent-runner-coverage.md`.
-- **Diff-aware Runner QA after code changes**: read `references/agent-runner-qa-workflow.md`.
-- **Runner release gate**: read `references/agent-runner-release-gate.md`.
-- **Sandbox-backed skill authoring**: read `references/sandbox-skill-authoring.md`.
-- **LangRAG knowledge bases**: read `references/langrag-knowledge-base.md`.
-- **MCP stdio tool testing**: read `references/mcp-stdio-testing.md`.
-- **Performance, reliability, or chaos probes**: read `references/performance-reliability-testing.md`.
-- **Cross-repository workspace and release gates**: read `references/workspace-release-testing.md`.
-- **Drive a live instance over MCP (not raw HTTP)**: use the `langbot-mcp-ops` skill — the instance exposes an MCP server at `http://<host>:5300/mcp` (reuses API keys). Useful for setting up bots/pipelines/models as test fixtures programmatically.
-- **Known failures and fixes**: read `references/troubleshooting.md`.
-- **Reusable test groups**: run `bin/lbs suite list` and `bin/lbs suite plan <suite-id>` before manually assembling a case set.
+- **通用 WebUI 测试**：阅读 `references/web-ui-testing.md`。
+- **流水线调试聊天**：阅读 `references/pipeline-debug-chat.md`。
+- **Dify Runner**：阅读 `references/dify-agent-runner.md`。
+- **模型服务商设置或测试按钮**：阅读 `references/model-provider-testing.md`。
+- **插件安装/运行时/工具/页面冒烟**：阅读 `references/plugin-e2e-smoke.md`。
+- **Local Runner**：阅读 `references/local-agent-runner.md`。
+- **Local Runner 路径覆盖**：阅读 `references/local-agent-runner-coverage.md`。
+- **代码变更后的差异感知 Runner QA**：阅读 `references/agent-runner-qa-workflow.md`。
+- **Runner 发布准入**：阅读 `references/agent-runner-release-gate.md`。
+- **沙箱支持的技能编写**：阅读 `references/sandbox-skill-authoring.md`。
+- **LangRAG 知识库**：阅读 `references/langrag-knowledge-base.md`。
+- **MCP stdio 工具测试**：阅读 `references/mcp-stdio-testing.md`。
+- **性能、可靠性或混沌探测**：阅读 `references/performance-reliability-testing.md`。
+- **跨仓库 Workspace 及发布准入**：阅读 `references/workspace-release-testing.md`。
+- **通过 MCP（而非直接 HTTP）操作真实实例**：使用 `langbot-mcp-ops` 技能。实例在 `http://<host>:5300/mcp` 暴露 MCP 服务（复用 API 密钥）。适合通过程序设置机器人、流水线及模型作为测试数据。
+- **已知故障与修复**：阅读 `references/troubleshooting.md`。
+- **可复用测试组**：手动组装用例集前执行 `bin/lbs suite list` 和 `bin/lbs suite plan <suite-id>`。
 
-## Rules
+## 规则
 
-- Read `../.env` first and use `LANGBOT_FRONTEND_URL` and `LANGBOT_BACKEND_URL` instead of hardcoded ports.
-- If a standalone frontend dev server is running, `LANGBOT_FRONTEND_URL` may point to `LANGBOT_DEV_FRONTEND_URL`; otherwise it may point to the backend WebUI.
-- Confirm the backend and frontend are actually running before testing.
-- Run `bin/lbs fixture check` before fixture-heavy MCP, RAG, multimodal, or plugin smoke tests.
-- For runner externalization release checks, run `bin/lbs test run agent-runner-release-preflight` before the full `agent-runner-release-gate` suite so configuration blockers are separated from product failures.
-- Read `Manual Readiness` in `bin/lbs test plan <case-id>`; `manual_check` means the declared preconditions or setup still need operator confirmation for this run.
-- Use an authenticated browser profile prepared by `langbot-env-setup`.
-- Do not expose API keys, OAuth secrets, tokens, or localStorage token values in output.
-- A WebUI test is not complete until the visible UI result is checked against backend logs or network behavior.
-- A performance result is not complete without `metrics` evidence and a clear split between LangBot overhead and external provider/tool/network time.
-- A chaos or reliability result is not complete until the fault scope, cleanup, and recovery checks are recorded.
-- For a suite, use `bin/lbs suite start <suite-id>` to create the suite evidence root, per-case directories, and `suite-start.json`/`suite-start.md` handoff files; use `bin/lbs test result <case-id>` to write final per-case `result.json`, then run `bin/lbs suite report <suite-id> --evidence-dir <dir>`.
-- Do not mark a case `pass` until `test result --evidence` covers every value in the case's `evidence_required`.
-- For runner-specific Debug Chat cases, use the case-specific pipeline env declared by `automation_pipeline_url_env` / `automation_pipeline_name_env`; do not silently reuse a generic `LANGBOT_PIPELINE_URL`.
+- 先阅读 `../.env`，并使用 `LANGBOT_FRONTEND_URL` 及 `LANGBOT_BACKEND_URL`，而非硬编码端口。
+- 若独立前端开发服务器正在运行，`LANGBOT_FRONTEND_URL` 可指向 `LANGBOT_DEV_FRONTEND_URL`；否则可指向后端 WebUI。
+- 测试前确认前端及后端实际正在运行。
+- 执行大量使用测试数据的 MCP、RAG、多模态或插件冒烟测试前运行 `bin/lbs fixture check`。
+- 对 Runner 外部化发布检查，先运行 `bin/lbs test run agent-runner-release-preflight`，再运行完整 `agent-runner-release-gate` 测试集，以便将配置阻碍与产品故障区分。
+- 阅读 `bin/lbs test plan <case-id>` 中的 `Manual Readiness`；`manual_check` 表示声明的先决条件或设置仍需操作员在本次运行确认。
+- 使用由 `langbot-env-setup` 准备的已认证浏览器配置文件。
+- 输出不得暴露 API 密钥、OAuth 密钥、令牌或 localStorage 令牌值。
+- 可见 UI 结果与后端日志或网络行为核对前，WebUI 测试尚未完成。
+- 未提供 `metrics` 证据以及未清晰区分 LangBot 开销与外部服务商/工具/网络耗时，性能结果尚未完成。
+- 未记录故障范围、清理及恢复检查，混沌或可靠性测试结果尚未完成。
+- 对于测试集，使用 `bin/lbs suite start <suite-id>` 创建证据根目录、每个用例的目录及 `suite-start.json`/`suite-start.md` 交接文件；使用 `bin/lbs test result <case-id>` 写入每个用例的最终 `result.json`，然后运行 `bin/lbs suite report <suite-id> --evidence-dir <dir>`。
+- 在 `test result --evidence` 覆盖用例的 `evidence_required` 中每个值前，不要把用例标为 `pass`。
+- 针对特定 Runner 的调试聊天用例，使用 `automation_pipeline_url_env` / `automation_pipeline_name_env` 声明的对应流水线环境变量；不得无声复用通用 `LANGBOT_PIPELINE_URL`。

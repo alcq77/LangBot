@@ -1,10 +1,10 @@
-# Certified Plugin Archives
+# 认证插件归档
 
-`langbot_plugin.certification` provides an opt-in archive certification format **only for Cloud cross-tenant sharing of the same Worker and the same plugin/component singleton**. It does not change `lbp build` output: unsigned `.lbpkg` archives retain an empty ZIP comment and verify as `absent`; Cloud installs them on dedicated Workers. There is no dedicated certificate or intermediate trust tier.
+`langbot_plugin.certification` 提供可选的归档认证格式，**仅用于 Cloud 跨租户共享同一 Worker 及同一插件/组件单例**。它不改变 `lbp build` 的输出：未签名的 `.lbpkg` 归档保持空 ZIP 注释，验证结果为 `absent`；Cloud 将其安装在专用 Worker 上。不存在专用证书或中间信任级别。
 
-## Manifest runtime profile
+## Manifest 运行时配置
 
-A plugin manifest may opt into the certified shared-runtime profile only with:
+插件 manifest 仅可通过如下方式选择加入已认证的共享运行时配置：
 
 ```yaml
 execution:
@@ -15,11 +15,11 @@ execution:
   componentModel: stateless-v1
 ```
 
-If `execution.sharedRuntime` is absent, the manifest remains a dedicated-runtime manifest. `shared-runtime-v1` requires `componentModel: stateless-v1`; this declares the [stateless singleton component contract](stateless-components.md). Legacy per-installation object behavior remains compatible on dedicated workers but is not certifiable.
+如果缺少 `execution.sharedRuntime`，manifest 仍为专用运行时 manifest。`shared-runtime-v1` 要求 `componentModel: stateless-v1`；这是对[无状态单例组件契约](stateless-components.md)的声明。传统的每安装对象行为在专用 Worker 上仍兼容，但不能获得认证。
 
-## Envelope format
+## 信封格式
 
-The envelope is compact, sorted UTF-8 JSON in the ZIP comment. New stateless certificates use `certified-plugin-envelope-v2` with exactly these fields. Legacy v1 envelopes remain readable and verifiable, but have no signed `component_model` and cannot authorize shared singleton placement.
+信封为 ZIP 注释内紧凑、排序后的 UTF-8 JSON。新无状态证书使用 `certified-plugin-envelope-v2`，且恰好包含以下字段。旧 v1 信封仍可读取和验证，但没有已签名的 `component_model`，不能授权共享单例部署。
 
 ```json
 {
@@ -34,11 +34,16 @@ The envelope is compact, sorted UTF-8 JSON in the ZIP comment. New stateless cer
 }
 ```
 
-New v2 envelopes require `shared_runtime: shared-runtime-v1` and `component_model: stateless-v1`. Dedicated manifests must remain unsigned; historical v2 envelopes with null claims do not verify as certification. Older v1 schemas may carry null claims, but cannot grant Cloud sharing or be treated as unsigned. The digest is SHA-256 of the original ZIP bytes with only its ZIP comment removed, so adding or replacing the envelope does not change the signed digest. ZIP comments are limited to 16 KiB; archive manifests are read without extraction and limited to 1 MiB.
+新 v2 信封要求 `shared_runtime: shared-runtime-v1` 和 `component_model: stateless-v1`。
+专用运行时 manifest 必须保持未签名；含空声明的历史 v2 信封无法验证为认证。
+较早的 v1 模式可以携带空声明，但不能授予 Cloud 共享权限，也不能视为未签名。
+摘要是仅移除 ZIP 注释后的原始 ZIP 字节的 SHA-256，因此新增或替换信封不会改变签名摘要。
+ZIP 注释限 16 KiB；归档 manifest 不解包直接读取，大小限 1 MiB。
 
-## Signing and verification
+## 签名与验证
 
-The module is algorithm-neutral and does not add a cryptography dependency. Supply the signing callback and a trusted-key resolver from the deployment that owns issuer keys. Cloud issuers use Ed25519. OSS ships without a built-in issuer public key, supports one Workspace, and does not support configuring a certification key or shared-certified execution. Do not use the test-only HMAC pattern as a trust boundary.
+该模块与算法无关，不增加密码学依赖。由拥有签发者密钥的部署提供签名回调和可信密钥解析器。Cloud 签发者使用 Ed25519。
+OSS 不内置签发者公钥，仅支持一个 Workspace，并且不支持配置认证密钥或共享认证执行。请勿把仅供测试的 HMAC 模式用作信任边界。
 
 ```python
 from langbot_plugin.certification import create_envelope, verify_archive, write_envelope
@@ -53,15 +58,19 @@ if result.status != "valid":
     raise ValueError(result.status)
 ```
 
-Verification binds the envelope's `plugin_id.author`, `plugin_id.name`, `version`, normalized digest, `shared_runtime`, and `component_model` to `manifest.yaml`. Legacy v1 signatures can still verify cryptographically but never grant singleton sharing because they lack the signed `stateless-v1` claim. Malformed or untrusted signatures are not unsigned archives and Cloud must reject them. Verification alone is not placement: compare the exact downloaded artifact, public version record and deployed Core trust ring. A reviewed source candidate, `issued` badge, or shared code/dependency tree does not prove a live shared Worker.
+验证将信封的 `plugin_id.author`、`plugin_id.name`、`version`、规范化摘要、`shared_runtime` 及 `component_model` 与 `manifest.yaml` 绑定。
+旧 v1 签名仍可通过密码学验证，但由于缺少已签名的 `stateless-v1` 声明，绝不会授予单例共享权限。
+畸形或不受信任的签名并非未签名归档，Cloud 必须拒绝。
+仅验证不等同于部署：须比较下载的确切制品、公开版本记录及已部署 Core 信任密钥环。
+已审核的源码候选、`issued` 徽标或共享的代码/依赖树均不能证明真实的共享 Worker 正在运行。
 
-## Verification statuses
+## 验证状态
 
-- `absent`: no ZIP comment; legacy archive.
-- `valid`: envelope, signature, digest, and manifest bindings all match.
-- `malformed`: invalid ZIP comment or malformed envelope.
-- `unknown_key`: the configured resolver does not trust `key_id`.
-- `signature_invalid`: the trusted key rejected the envelope signature.
-- `digest_mismatch`: archive bytes outside the ZIP comment changed.
-- `manifest_mismatch`: the signed identity or runtime profile differs from `manifest.yaml`.
-- `unsupported_schema`: a well-formed envelope uses an unsupported schema.
+- `absent`：没有 ZIP 注释；传统归档。
+- `valid`：信封、签名、摘要及 manifest 绑定均匹配。
+- `malformed`：无效 ZIP 注释或畸形信封。
+- `unknown_key`：已配置的解析器不信任 `key_id`。
+- `signature_invalid`：可信密钥拒绝信封签名。
+- `digest_mismatch`：ZIP 注释外的归档字节发生变化。
+- `manifest_mismatch`：已签名标识或运行时配置与 `manifest.yaml` 不同。
+- `unsupported_schema`：格式正确的信封使用了不支持的模式。

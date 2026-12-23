@@ -117,23 +117,22 @@ class KnowledgeService(KnowledgeDocumentService):
         kb_data: dict,
     ) -> str:
         """创建知识库"""
-        require_workspace_uuid(context)
-        # In new architecture, we delegate entirely to RAGManager which uses plugins.
-        # Legacy internal KB creation is removed.
-        from .workspace_limits import workspace_limits
+        workspace_uuid = require_workspace_uuid(context)
+        # Deny obvious over-capacity calls before plugin schema preparation.
+        # RAGManager independently enforces the final atomic count/insert.
+        from .workspace_limits import precheck_resource
+        from ....persistence.repositories.resource_admission import ResourceQuotaExceeded
 
-        limitation = await workspace_limits(self.ap, require_workspace_uuid(context))
-        max_knowledge_bases = limitation.get('max_knowledge_bases', -1)
-        if max_knowledge_bases >= 0:
-            knowledge_bases = await self.ap.rag_mgr.get_all_knowledge_base_details(context)
-            if len(knowledge_bases) >= max_knowledge_bases:
-                raise ValueError(
-                    t(
-                        'Maximum number of {resource} ({limit}) reached',
-                        resource=t('knowledge bases'),
-                        limit=max_knowledge_bases,
-                    )
+        try:
+            await precheck_resource(self.ap, workspace_uuid, 'knowledge_bases')
+        except ResourceQuotaExceeded as exc:
+            raise ValueError(
+                t(
+                    'Maximum number of {resource} ({limit}) reached',
+                    resource=t('knowledge bases'),
+                    limit=exc.quota.limit,
                 )
+            ) from exc
 
         knowledge_engine_plugin_id = kb_data.get('knowledge_engine_plugin_id')
         if not knowledge_engine_plugin_id:

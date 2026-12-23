@@ -1,39 +1,46 @@
-# v4.10.11 database upgrade audit
+# v4.10.11 数据库升级审计
 
-Baseline: `v4.10.11`, commit `273b8839b91cb74dfd083644efea18849a3fcee1`.
-Audited target: `48c6a1f536bab421cbaab98a1e880fe767034463`.
+基线：`v4.10.11`，提交 `273b8839b91cb74dfd083644efea18849a3fcee1`。
+审计目标：`48c6a1f536bab421cbaab98a1e880fe767034463`。
 
-## Changes covered
+## 涵盖的变更
 
-- Agent definitions, run ledger, interactions/delivery results, event logs and transcripts.
-- Bot legacy pipeline routing to event bindings, followed by legacy-column removal; plugin processors.
-- Workspace tenancy/ownership repairs and migration branch merges.
-- Unified runner state, assistant conversations and pipeline migration snapshots.
-- Passkey and TOTP credentials.
-- Knowledge-base initialization/drafts and engine document identity.
-- Operation traceability, monitoring links/tool calls, execution host leases and metadata text storage.
+- Agent 定义、运行账本、交互/投递结果、事件日志及对话记录。
+- 机器人旧式流水线路由转为事件绑定，随后移除旧列；插件处理器。
+- 工作区租户/所有权修复与迁移分支合并。
+- 统一 Runner 状态、助手会话及流水线迁移快照。
+- 通行密钥与 TOTP 凭据。
+- 知识库初始化/草稿及引擎文档身份。
+- 操作可追踪性、监控链接/工具调用、执行 Host 租约及元数据文本存储。
 
-The existing migration chain covers the audited ORM changes. No additional runtime migration was required by the exercised upgrade paths.
+现有迁移链涵盖已审计的 ORM 变更。本次实际执行的升级路径不需要额外运行时迁移。
 
-## Added regression
+## 新增回归测试
 
-`release_4_10_11_schema.json` contains immutable dialect-specific DDL exported from the tagged release ORM, rather than current metadata. The test applies historical migrations through `0023_bot_scoped_sessions` to include migration-owned objects such as pgvector, seeds representative legacy records, then runs the current persistence schema initialization twice.
+`release_4_10_11_schema.json` 包含从标签发布版 ORM 导出的不可变、方言专属 DDL，
+而非当前元数据。测试执行历史迁移直至 `0023_bot_scoped_sessions`，
+以包含 pgvector 等由迁移维护的对象，写入具有代表性的旧记录，然后运行两次当前持久化模式初始化。
 
-Assertions cover legacy bot/pipeline preservation, converted bot event bindings, default plugin processors, initialized knowledge bases, SQLite foreign-key consistency, and missing tables/columns/indexes/constraints or column type/nullability differences against current metadata. Equivalent existing index/constraint column sets are accepted; extra migration-owned objects and removed-object diffs are not treated as missing schema. This is representative upgrade coverage, not an exhaustive test of every possible historical data value.
+断言涵盖旧机器人/流水线保留、机器人事件绑定转换、默认插件处理器、已初始化知识库、
+SQLite 外键一致性，以及与当前元数据相比缺少的表/列/索引/约束或列类型/可空性差异。
+等效的既有索引或约束列集合可被接受；额外的迁移维护对象和已移除对象差异不视为模式缺失。
+这只是代表性的升级覆盖，而非对所有可能历史数据值的详尽测试。
 
-## Executed verification
+## 已执行的验证
 
-Disposable SQLite files and an isolated PostgreSQL/pgvector container were used; no business database was changed.
+使用可丢弃的 SQLite 文件和隔离 PostgreSQL/pgvector 容器；未更改业务数据库。
 
-- New tagged-release upgrade test: **2 passed** (SQLite and PostgreSQL), including repeated initialization.
-- Existing PostgreSQL migration / release-migration / RAG identity suite: **85 passed, 4 failed** on the first completed run. The four failures were release configuration validation because the test URL omitted the required port.
-- Release-migration suite rerun with explicit `:5432`: **5 passed**.
-- Ruff check and format: passed for the new regression test.
+- 新标签版本升级测试：**2 通过**（SQLite 及 PostgreSQL），包括重复初始化。
+- 现有 PostgreSQL 迁移/发布迁移/RAG 身份测试套件：首次完成运行 **85 通过，4 失败**。
+  四项失败源于测试 URL 缺少必需端口，导致发布配置校验失败。
+- 显式使用 `:5432` 后重跑发布迁移套件：**5 通过**。
+- Ruff 检查与格式化：新回归测试通过。
 
-Reproduce the new regression with `TEST_POSTGRES_URL` pointing to a disposable PostgreSQL/pgvector instance whose test role can create/drop databases:
+复现新回归测试时，将 `TEST_POSTGRES_URL` 指向可丢弃的 PostgreSQL/pgvector 实例，
+其测试角色能够创建和删除数据库：
 
 ```sh
 pytest tests/integration/persistence/test_release_41011_upgrade.py -q
 ```
 
-Without `TEST_POSTGRES_URL`, PostgreSQL is explicitly skipped rather than reported as tested.
+未配置 `TEST_POSTGRES_URL` 时，将明确跳过 PostgreSQL，而不是报告已测试。

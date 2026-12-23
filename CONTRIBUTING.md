@@ -24,24 +24,24 @@
 
 <hr/>
 
-## Guidelines
+## 贡献指南
 
-### Contribution
+### 贡献方式
 
-- Submit PRs to solve bugs or features in the issues
-- Submit PRs to implement your ideas (Please create an issue first and communicate with the project maintainer)
-- Write articles or make videos about this project on other social platforms
-- Contribute to the development of derivative projects, or develop plugins to add features
+- 提交 PR 修复 issue 中的缺陷或实现相关功能
+- 提交 PR 实现自己的想法（请先创建 issue 并与项目维护者沟通）
+- 在其他社交平台撰写本项目相关文章或制作视频
+- 参与衍生项目开发或开发插件增加功能
 
-Use the [focused test map](tests/README.md#find-a-focused-test-for-a-change) to find a runnable example and reusable pytest fixtures for the behavior you changed.
+使用[针对性测试地图](tests/README.md#find-a-focused-test-for-a-change)，查找针对已变更行为的可运行示例及可复用 pytest fixture。
 
-### Spoken Language
+### 沟通语言
 
-- Use English in PRs and Commit Messages
-- For English users, you can use English in issues
+- PR 与提交信息使用英文
+- 英语用户可以在 issue 中使用英文
 
-### Contributor License Agreement (CLA)
+### 贡献者许可协议（CLA）
 
-To protect the project and every contributor, we require all code contributors to sign our [Contributor License Agreement](./CLA.md). This is standard practice in major open source projects such as Apache, Google, and Grafana: you keep full copyright of your code — the CLA only grants us a license to use and distribute your contribution.
+为保护项目及每位贡献者，所有代码贡献者均需签署[贡献者许可协议](./CLA.md)。这是 Apache、Google 和 Grafana 等主流开源项目的标准做法：您保留代码的全部版权，CLA 仅授予我们使用及分发您贡献的许可。
 
-Signing takes 10 seconds: when you open your first PR, a bot will guide you to reply with a single comment. One signature covers all repositories in this organization, permanently. Past contributions are not affected.
+签署只需 10 秒：首次提交 PR 时，机器人会引导您回复一条评论。签署一次永久覆盖该组织所有仓库。历史贡献不受影响。

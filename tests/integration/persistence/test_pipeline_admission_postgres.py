@@ -46,7 +46,16 @@ async def env(tmp_path, monkeypatch):
                 sa.text('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO admission_runtime')
             )
             await conn.execute(sa.text('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO admission_runtime'))
-        runtime = create_async_engine(URL.replace('postgres@', 'admission_runtime@'))
+        # A disposable test server may use an admin name other than postgres.
+        # Always switch to the intended unprivileged role; string replacement
+        # could accidentally execute RLS checks with the superuser connection.
+        runtime_url = sa.engine.make_url(URL).set(username='admission_runtime', password=None)
+        runtime = create_async_engine(runtime_url)
+        async with runtime.connect() as conn:
+            assert (await conn.scalar(sa.text('SELECT current_user'))) == 'admission_runtime'
+            assert not await conn.scalar(
+                sa.text('SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user')
+            )
         env.pm.db = base.NS(get_engine=lambda: runtime)
         env.runtime = runtime
         yield env

@@ -526,6 +526,36 @@ def _dingtalk_a2ui_form(
 
 
 class DingTalkAdapter(abstract_platform_adapter.AbstractMessagePlatformAdapter):
+    def encode_queue_source(self, raw):
+        from dingtalk_stream.chatbot import ChatbotMessage
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+
+        if raw is None or type(raw) is dict:
+            return 'json-v1', raw
+        if not isinstance(raw, DingTalkEvent):
+            raise UnsupportedQueueSource('Unsupported DingTalk queue source')
+        payload = dict(raw)
+        incoming = payload.get('IncomingMessage')
+        if not isinstance(incoming, ChatbotMessage):
+            raise UnsupportedQueueSource('DingTalk source lacks a serializable incoming message')
+        payload['IncomingMessage'] = incoming.to_dict()
+        return 'dingtalk-event-v1', payload
+
+    def decode_queue_source(self, codec, raw):
+        from dingtalk_stream.chatbot import ChatbotMessage
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+
+        if codec == 'json-v1':
+            return raw
+        if codec != 'dingtalk-event-v1' or not isinstance(raw, dict):
+            raise UnsupportedQueueSource('Unsupported DingTalk queue codec')
+        payload = dict(raw)
+        incoming = payload.get('IncomingMessage')
+        if not isinstance(incoming, dict):
+            raise UnsupportedQueueSource('DingTalk source lacks incoming message data')
+        payload['IncomingMessage'] = ChatbotMessage.from_dict(incoming)
+        return DingTalkEvent(payload)
+
     bot: DingTalkClient
     bot_account_id: str
     message_converter: DingTalkMessageConverter = DingTalkMessageConverter()

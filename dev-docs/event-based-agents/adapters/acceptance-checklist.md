@@ -1,26 +1,29 @@
-# EBA Adapter Acceptance Checklist
+# EBA 适配器验收检查清单
 
-This checklist is the architecture-level acceptance standard for every Event-Based Agents platform adapter. It is not platform-specific. Adapter migration is not complete until the adapter has a written result against this checklist.
+此清单是每个 Event-Based Agents 平台适配器的架构级验收标准，不针对特定平台。
+适配器必须具备对照此清单的书面结果，才能完成迁移。
 
-## Evidence Levels
+## 证据等级
 
-Use these evidence levels consistently in adapter records:
+在适配器记录中一致使用以下证据等级：
 
-| Level | Meaning | Can Mark Complete |
+| 等级 | 含义 | 能否标记完成 |
 |-------|---------|-------------------|
-| `plugin-e2e-ui` | Real SDK plugin running through standalone runtime, LangBot core, the migrated adapter, and a real platform/simulator UI action. | Yes |
-| `plugin-e2e-protocol` | Real SDK plugin running through standalone runtime, LangBot core, and the migrated adapter from a protocol-boundary event injection, such as a OneBot reverse WebSocket event. | Partial; must not be claimed as UI coverage |
-| `plugin-e2e-outbound` | Real SDK plugin calls an API and the bot output is visible in the real platform/simulator UI. | Yes for send/API coverage only |
-| `adapter-live` | Direct adapter probe connected to a real or simulator platform endpoint, bypassing plugin runtime. | No, auxiliary only |
-| `unit` | Unit/API-shape tests with mocked platform SDK objects or mocked APIs. | No, auxiliary only |
-| `not-supported` | Platform protocol or SDK has no equivalent capability. Must include reason and source. | Yes, as explicitly unsupported |
-| `blocked` | Intended capability could not be verified because of credentials, permissions, endpoint gaps, or simulator gaps. | No |
+| `plugin-e2e-ui` | 真实 SDK 插件通过独立 Runtime、LangBot Core、已迁移适配器，以及真实平台/模拟器 UI 操作运行。 | 可以 |
+| `plugin-e2e-protocol` | 真实 SDK 插件通过独立 Runtime、LangBot Core 和已迁移适配器运行，事件从协议边界注入，例如 OneBot 反向 WebSocket 事件。 | 部分；不得声称为 UI 覆盖 |
+| `plugin-e2e-outbound` | 真实 SDK 插件调用 API，机器人输出在真实平台/模拟器 UI 中可见。 | 仅发送/API 覆盖可标记完成 |
+| `adapter-live` | 直接适配器探针连接真实或模拟平台端点，绕过 Plugin Runtime。 | 不可以，仅辅助 |
+| `unit` | 使用模拟平台 SDK 对象或模拟 API 的单元/API 形状测试。 | 不可以，仅辅助 |
+| `not-supported` | 平台协议或 SDK 无对应能力。必须包含原因和来源。 | 可以，明确标记不支持 |
+| `blocked` | 因凭据、权限、端点缺口或模拟器缺口无法验证预期能力。 | 不可以 |
 
-The primary acceptance path must be `plugin-e2e-ui` for inbound UI-triggered behavior and `plugin-e2e-outbound` for bot send/API behavior. `adapter-live`, `plugin-e2e-protocol`, and `unit` tests are useful, but they must be labelled precisely.
+入站 UI 触发行为的主要验收路径必须为 `plugin-e2e-ui`，
+机器人发送/API 行为必须为 `plugin-e2e-outbound`。
+`adapter-live`、`plugin-e2e-protocol` 和 `unit` 测试有用，但必须准确标注。
 
-## Required Architecture Path
+## 必需架构路径
 
-Every adapter must prove this full path:
+每个适配器必须证明此完整路径：
 
 ```text
 Real platform / simulator UI
@@ -36,173 +39,183 @@ Real platform / simulator UI
   -> real platform / simulator UI
 ```
 
-The test plugin must record JSONL evidence containing:
+测试插件必须记录包含如下内容的 JSONL 证据：
 
-- event class and `event.type`
-- `bot_uuid` and `adapter_name` as received by the plugin
-- adapter name
-- chat type and chat ID
-- sender/user/group IDs with secrets redacted
-- message component list for received messages
-- API action name, input summary, result or error
-- raw unsupported/blocked reason when an item is skipped
+- 事件类及 `event.type`。
+- 插件收到的 `bot_uuid` 和 `adapter_name`。
+- 适配器名称。
+- 聊天类型及聊天 ID。
+- 发送者/用户/群组 ID，秘密已脱敏。
+- 接收消息的消息组件列表。
+- API 操作名称、输入摘要、结果或错误。
+- 跳过某项时原始的不支持/阻塞原因。
 
-## Required Message Receive Tests
+## 必需消息接收测试
 
-For every adapter, inbound message conversion must be tested through `plugin-e2e-ui` for each component the platform can receive. If a protocol-level injection is used, label it `plugin-e2e-protocol`; it proves the adapter/core/plugin path, but it does not prove that the user-facing platform UI can send that component. If the platform UI/simulator cannot create a component, record it as `blocked` with the endpoint limitation.
+对于每个适配器，平台能接收的每种组件均必须通过 `plugin-e2e-ui` 测试入站消息转换。
+若使用协议层注入，则标记为 `plugin-e2e-protocol`；
+它证明适配器/Core/插件路径，但不能证明面向用户的平台 UI 可发送该组件。
+若平台 UI/模拟器无法创建某组件，记录为 `blocked` 并说明端点限制。
 
-| Component | Required Receive Assertion |
+| 组件 | 必需接收断言 |
 |-----------|----------------------------|
-| `Source` | Message ID and timestamp are present and stable enough for reply/get/delete APIs. |
-| `Plain` | Text is preserved exactly, including spaces and multi-line content. |
-| `At` | Mentioned user ID is converted to common `At.target`. |
-| `AtAll` | Broadcast mention is converted to common `AtAll`, if platform supports it. |
-| `Image` | Image ID, URL, path, or base64 is represented without leaking platform-native segment shape. |
-| `Voice` | Voice/audio component is represented as `Voice` when the platform exposes it. |
-| `File` | File name, ID/URL, and size are represented as `File` when available. |
-| `Quote` | Reply/quote source ID and origin content are represented when the platform exposes it. |
-| `Face` | Native emoji/sticker/dice/rps-like components are represented as `Face` or documented as platform-specific. |
-| `Forward` | Merged/forwarded messages are represented as `Forward` when the platform exposes structured content. |
-| `Unknown` | Unsupported native segments become `Unknown` or `PlatformSpecificEvent` data, not crashes. |
-| Mixed chain | A message containing multiple component types preserves order. |
+| `Source` | 存在消息 ID 和时间戳，稳定程度满足回复/获取/删除 API。 |
+| `Plain` | 文本精确保留，包括空格和多行内容。 |
+| `At` | 被提及用户 ID 转换为通用 `At.target`。 |
+| `AtAll` | 若平台支持，广播提及转换为通用 `AtAll`。 |
+| `Image` | 表示图片 ID、URL、路径或 base64，不泄漏平台原生消息段形状。 |
+| `Voice` | 当平台暴露语音/音频组件时，将其表示为 `Voice`。 |
+| `File` | 可用时将文件名称、ID/URL 及大小表示为 `File`。 |
+| `Quote` | 当平台暴露时，表示回复/引用来源 ID 及原始内容。 |
+| `Face` | 原生表情/贴纸/骰子/猜拳类组件表示为 `Face`，或记录为平台专属。 |
+| `Forward` | 当平台暴露结构化内容时，将合并/转发消息表示为 `Forward`。 |
+| `Unknown` | 不支持的原生消息段转换为 `Unknown` 或 `PlatformSpecificEvent` 数据，而非崩溃。 |
+| 混合链 | 含多种组件类型的消息保持顺序。 |
 
-The plugin must subscribe to `MessageReceivedEvent` and assert that `message_chain` contains common `langbot_plugin.api.entities.builtin.platform.message` components, not platform-native SDK objects.
+插件必须订阅 `MessageReceivedEvent` 并断言 `message_chain` 包含通用
+`langbot_plugin.api.entities.builtin.platform.message` 组件，而非平台原生 SDK 对象。
 
-## Required Message Send Tests
+## 必需消息发送测试
 
-For every adapter, outbound message conversion must be tested through `plugin-e2e-outbound` by having the plugin call SDK platform APIs and verifying the platform UI/simulator receives the expected message.
+对于每个适配器，必须通过 `plugin-e2e-outbound` 测试出站消息转换：
+由插件调用 SDK 平台 API，并验证平台 UI/模拟器收到预期消息。
 
-| Component | Required Send Assertion |
+| 组件 | 必需发送断言 |
 |-----------|-------------------------|
-| `Plain` | Text appears exactly on the platform. |
-| `At` | User mention renders as a mention or platform equivalent. |
-| `AtAll` | Broadcast mention renders or is explicitly unsupported. |
-| `Image` | URL, path, or base64 image sends and renders/downloads correctly. |
-| `Voice` | Voice/audio sends when supported. |
-| `File` | File sends with name and content/link when supported. |
-| `Quote` | Quoted reply points to the original message when supported. |
-| `Face` | Native emoji/sticker/dice/rps sends or is explicitly unsupported. |
-| `Forward` | Forward/merged-forward sends when supported; otherwise fallback behavior is documented. |
-| Mixed chain | A mixed chain preserves component order as closely as the platform allows. |
+| `Plain` | 文本在平台准确显示。 |
+| `At` | 用户提及渲染为提及或平台对应表现。 |
+| `AtAll` | 广播提及可渲染或明确不支持。 |
+| `Image` | URL、路径或 base64 图片正确发送及渲染/下载。 |
+| `Voice` | 支持时发送语音/音频。 |
+| `File` | 支持时发送带名称及内容/链接的文件。 |
+| `Quote` | 支持时，引用回复指向原始消息。 |
+| `Face` | 发送原生表情/贴纸/骰子/猜拳，或明确不支持。 |
+| `Forward` | 支持时发送转发/合并转发，否则记录回退行为。 |
+| 混合链 | 在平台允许范围内尽可能保留组件顺序。 |
 
-If a platform supports a component only in one direction, the adapter record must say so explicitly.
+若平台仅在一个方向支持某种组件，适配器记录必须明确说明。
 
-## Required Event Tests
+## 必需事件测试
 
-The plugin must subscribe to every event declared in `manifest.yaml -> spec.supported_events` and record one of `plugin-e2e-ui`, `plugin-e2e-protocol`, `not-supported`, or `blocked`.
+插件必须订阅 `manifest.yaml -> spec.supported_events` 中声明的每个事件，
+并记录 `plugin-e2e-ui`、`plugin-e2e-protocol`、`not-supported` 或 `blocked` 之一。
 
-| Event | Required Assertion |
+| 事件 | 必需断言 |
 |-------|--------------------|
-| `message.received` | Real message reaches plugin as `MessageReceivedEvent`. |
-| `message.edited` | Edited message reaches plugin with message ID and new content, if declared. |
-| `message.deleted` | Deleted/recalled message reaches plugin with message ID and operator when available, if declared. |
-| `message.reaction` | Reaction add/remove reaches plugin with message ID, user, reaction, and direction, if declared. |
-| `feedback.received` | Feedback payload reaches plugin with feedback type and message/session IDs, if declared. |
-| `group.member_joined` | Join event reaches plugin with group and member. |
-| `group.member_left` | Leave/kick event reaches plugin with group, member, and kick flag. |
-| `group.member_banned` | Mute/ban event reaches plugin with group, member, operator, and duration. |
-| `group.info_updated` | Group metadata update reaches plugin with changed fields, if declared. |
-| `friend.request_received` | Friend request reaches plugin with request ID and message. |
-| `friend.added` | Friend-added event reaches plugin. |
-| `friend.removed` | Friend-removed event reaches plugin, if declared. |
-| `bot.invited_to_group` | Bot invite/join request reaches plugin with group and inviter/request ID. |
-| `bot.removed_from_group` | Bot removal reaches plugin with group and operator when available. |
-| `bot.muted` | Bot mute reaches plugin with duration. |
-| `bot.unmuted` | Bot unmute reaches plugin. |
-| `platform.specific` | At least one unmapped native event is delivered as structured platform-specific data, if declared. |
+| `message.received` | 真实消息作为 `MessageReceivedEvent` 到达插件。 |
+| `message.edited` | 若声明，编辑后的消息携带消息 ID 及新内容到达插件。 |
+| `message.deleted` | 若声明，删除/撤回消息携带消息 ID 和可用的操作人到达插件。 |
+| `message.reaction` | 若声明，反应添加/移除携带消息 ID、用户、反应及方向到达插件。 |
+| `feedback.received` | 若声明，反馈载荷携带反馈类型及消息/会话 ID 到达插件。 |
+| `group.member_joined` | 加入事件携带群组及成员到达插件。 |
+| `group.member_left` | 离开/踢出事件携带群组、成员及踢出标记到达插件。 |
+| `group.member_banned` | 禁言/封禁事件携带群组、成员、操作人及持续时间到达插件。 |
+| `group.info_updated` | 若声明，群组元数据更新携带变更字段到达插件。 |
+| `friend.request_received` | 好友申请携带请求 ID 和消息到达插件。 |
+| `friend.added` | 好友添加事件到达插件。 |
+| `friend.removed` | 若声明，好友移除事件到达插件。 |
+| `bot.invited_to_group` | 机器人邀请/加入请求携带群组及邀请人/请求 ID 到达插件。 |
+| `bot.removed_from_group` | 机器人移除事件携带群组及可用的操作人到达插件。 |
+| `bot.muted` | 机器人禁言携带持续时间到达插件。 |
+| `bot.unmuted` | 机器人解除禁言事件到达插件。 |
+| `platform.specific` | 若声明，至少一个未映射的原生事件作为结构化平台专属数据投递。 |
 
-Do not declare an event in the manifest unless there is an implementation path and an acceptance entry.
+除非已有实现路径及验收条目，否则不得在 Manifest 中声明事件。
 
-## Required Common API Tests
+## 必需通用 API 测试
 
-The plugin must call every common API declared in `manifest.yaml -> spec.supported_apis.required` and `optional`. Each call must be recorded with input summary and result.
+插件必须调用 `manifest.yaml -> spec.supported_apis.required` 和 `optional` 中声明的每个通用 API。
+每次调用均须记录输入摘要及结果。
 
-| API | Required Assertion |
+| API | 必需断言 |
 |-----|--------------------|
-| `send_message` | Plugin sends to private and group/channel targets where supported. |
-| `reply_message` | Plugin replies to the triggering message, with quoted mode tested when supported. |
-| `edit_message` | Plugin edits a bot-sent message, if declared. |
-| `delete_message` | Plugin deletes/recalls a bot-sent message, if declared and permissions allow. |
-| `forward_message` | Plugin forwards or emulates forwarding a real message, if declared. |
-| `get_message` | Plugin retrieves a real message and receives common `MessageReceivedEvent` shape. |
-| `get_group_info` | Plugin receives `UserGroup` with ID/name/count where available. |
-| `get_group_list` | Plugin receives joined groups/channels list where supported. |
-| `get_group_member_list` | Plugin receives list of `UserGroupMember` where supported. |
-| `get_group_member_info` | Plugin receives one member with role/display name where available. |
-| `set_group_name` | Plugin changes and restores a disposable group name, if declared. |
-| `mute_member` | Plugin mutes a disposable target, if declared. |
-| `unmute_member` | Plugin unmutes the same target, if declared. |
-| `kick_member` | Plugin kicks a disposable target only in destructive test mode, if declared. |
-| `leave_group` | Plugin leaves only in destructive test mode and only at the end, if declared. |
-| `get_user_info` | Plugin receives common `User` shape. |
-| `get_friend_list` | Plugin receives friend/contact list where supported. |
-| `approve_friend_request` | Plugin accepts/rejects a disposable friend request, if declared. |
-| `approve_group_invite` | Plugin accepts/rejects a disposable group invite, if declared. |
-| `upload_file` | Plugin uploads a real small file, if declared. |
-| `get_file_url` | Plugin resolves a real file ID to a URL, if declared. |
-| `call_platform_api` | Plugin calls every declared platform-specific action with safe parameters. |
+| `send_message` | 支持时，插件发送至私聊和群聊/频道目标。 |
+| `reply_message` | 插件回复触发消息；支持时测试引用模式。 |
+| `edit_message` | 若声明，插件编辑机器人发送的消息。 |
+| `delete_message` | 若声明且权限允许，插件删除/撤回机器人发送的消息。 |
+| `forward_message` | 若声明，插件转发或模拟转发真实消息。 |
+| `get_message` | 插件获取真实消息并收到通用 `MessageReceivedEvent` 形状。 |
+| `get_group_info` | 插件接收带 ID/名称/可用成员数的 `UserGroup`。 |
+| `get_group_list` | 支持时，插件接收已加入群组/频道列表。 |
+| `get_group_member_list` | 支持时，插件接收 `UserGroupMember` 列表。 |
+| `get_group_member_info` | 插件接收单个成员，包含可用角色/显示名称。 |
+| `set_group_name` | 若声明，插件变更并恢复一次性测试群组名称。 |
+| `mute_member` | 若声明，插件禁言一次性测试目标。 |
+| `unmute_member` | 若声明，插件解除同一目标禁言。 |
+| `kick_member` | 若声明，仅在破坏性测试模式下踢出一次性测试目标。 |
+| `leave_group` | 若声明，仅在破坏性测试模式且最后一步退出。 |
+| `get_user_info` | 插件接收通用 `User` 形状。 |
+| `get_friend_list` | 支持时，插件接收好友/联系人列表。 |
+| `approve_friend_request` | 若声明，插件接受/拒绝一次性测试好友申请。 |
+| `approve_group_invite` | 若声明，插件接受/拒绝一次性测试群邀请。 |
+| `upload_file` | 若声明，插件上传一个真实小文件。 |
+| `get_file_url` | 若声明，插件将真实文件 ID 解析为 URL。 |
+| `call_platform_api` | 插件使用安全参数调用每个声明的平台专属操作。 |
 
-Destructive APIs must be opt-in and documented with the exact target used.
+破坏性 API 必须显式选择加入，并记录使用的准确目标。
 
-The SDK must expose a plugin-side platform API escape hatch for adapter-specific actions. The acceptance plugin should call it from the same EBA event handler that received the real platform event, so the evidence proves both directions of the path:
+SDK 必须暴露插件侧平台 API 的扩展入口以执行适配器专属操作。
+验收插件应从接收真实平台事件的同一 EBA 事件处理函数调用，
+从而使证据证明双向路径：
 
 ```text
 plugin -> SDK call_platform_api -> LangBot core -> adapter call_platform_api -> platform SDK/API
 ```
 
-The result must be serialized into JSON-safe values before it is returned to the plugin runtime.
+结果返回 Plugin Runtime 前必须序列化为 JSON 安全值。
 
-## Platform-Specific API Tests
+## 平台专属 API 测试
 
-Every action listed in `manifest.yaml -> spec.platform_specific_apis` must have one acceptance entry:
+`manifest.yaml -> spec.platform_specific_apis` 中列出的每个操作均必须有一个验收条目：
 
-- `plugin-e2e-ui` or `plugin-e2e-outbound`: called by the plugin against the live/simulator endpoint.
-- `plugin-e2e-protocol`: called by the plugin after a protocol-boundary injected event; useful for endpoint-specific simulators but must be labelled.
-- `not-supported`: removed from manifest or explained if the platform SDK exposes it but this adapter intentionally does not.
-- `blocked`: endpoint did not implement it, permissions missing, or safe fixture unavailable.
+- `plugin-e2e-ui` 或 `plugin-e2e-outbound`：由插件针对实时/模拟器端点调用。
+- `plugin-e2e-protocol`：由插件在协议边界注入事件后调用；
+  对端点专属模拟器有用，但必须标记。
+- `not-supported`：从 Manifest 移除，或者在平台 SDK 暴露但此适配器有意不支持时说明原因。
+- `blocked`：端点未实现、缺少权限或无安全夹具。
 
-Do not leave a platform-specific API in the manifest without a corresponding test record.
+不得在 Manifest 保留无对应测试记录的平台专属 API。
 
-## Required Compatibility Tests
+## 必需兼容性测试
 
-Each migrated adapter must also prove:
+每个已迁移适配器还必须证明：
 
-- Manifest supported events match `adapter.get_supported_events()`.
-- Manifest supported APIs match `adapter.get_supported_apis()`.
-- Manifest platform-specific actions match `PLATFORM_API_MAP`.
-- Legacy `FriendMessage` / `GroupMessage` listeners still work when the core registers them.
-- EBA listener dispatch prefers the most specific event class, then `EBAEvent`, then base `Event`.
-- Self-message filtering prevents bot echo loops without dropping edit/delete/moderation events needed for API tests.
-- `source_platform_object` is present for reply/debug but not required by plugins for common behavior.
+- Manifest 支持事件与 `adapter.get_supported_events()` 匹配。
+- Manifest 支持 API 与 `adapter.get_supported_apis()` 匹配。
+- Manifest 平台专属操作与 `PLATFORM_API_MAP` 匹配。
+- Core 注册旧版 `FriendMessage` / `GroupMessage` 监听器时，仍可正常工作。
+- EBA 监听器分派优先最具体事件类，其次 `EBAEvent`，再次基类 `Event`。
+- 自身消息过滤防止机器人回显循环，同时不丢弃 API 测试所需编辑/删除/管理事件。
+- `source_platform_object` 存在供回复/调试，但插件通用行为不需要它。
 
-## Required Documentation Per Adapter
+## 每个适配器的必需文档
 
-Each adapter document must include:
+每个适配器文档必须包含：
 
-- adapter directory and manifest name
-- config table
-- supported event table with evidence level per event
-- supported common API table with evidence level per API
-- platform-specific API table with evidence level per action
-- receive component table with evidence level per component
-- send component table with evidence level per component
-- exact test date
-- exact platform endpoint or simulator used
-- standalone runtime command
-- plugin path/name used for testing
-- evidence JSONL path
-- destructive operations performed or explicitly skipped
-- blocked items and reasons
+- 适配器目录及 Manifest 名称
+- 配置表
+- 各事件附证据等级的支持事件表
+- 各 API 附证据等级的支持通用 API 表
+- 各操作附证据等级的平台专属 API 表
+- 各组件附证据等级的接收组件表
+- 各组件附证据等级的发送组件表
+- 准确测试日期
+- 使用的准确平台端点或模拟器
+- 独立 Runtime 命令
+- 测试使用的插件路径/名称
+- 证据 JSONL 路径
+- 已执行或明确跳过的破坏性操作
+- 阻塞项及原因
 
-## Acceptance Rule
+## 验收规则
 
-An adapter can be marked migrated only when:
+仅在以下条件满足时，适配器可标记为已迁移：
 
-1. All declared events have `plugin-e2e-ui`, justified `plugin-e2e-protocol`, or `not-supported` evidence.
-2. All declared APIs have `plugin-e2e-outbound` or `not-supported` evidence.
-3. All platform-supported receive components have `plugin-e2e-ui` evidence; protocol-only receive coverage keeps the status partial.
-4. All platform-supported send components have `plugin-e2e-outbound` evidence.
-5. Unit tests cover conversion and API-shape boundaries.
-6. The adapter document lists every blocked or skipped item honestly.
+1. 全部声明事件均有 `plugin-e2e-ui`、有充分理由的 `plugin-e2e-protocol` 或 `not-supported` 证据。
+2. 全部声明 API 均有 `plugin-e2e-outbound` 或 `not-supported` 证据。
+3. 全部平台支持的接收组件均有 `plugin-e2e-ui` 证据；仅协议接收覆盖时保持部分状态。
+4. 全部平台支持的发送组件均有 `plugin-e2e-outbound` 证据。
+5. 单元测试覆盖转换及 API 形状边界。
+6. 适配器文档如实列出每个阻塞或跳过事项。
 
-If any declared capability is only covered by `adapter-live` or `unit`, the adapter status must remain partial.
+若任一声明能力仅由 `adapter-live` 或 `unit` 覆盖，适配器状态必须保持部分迁移。

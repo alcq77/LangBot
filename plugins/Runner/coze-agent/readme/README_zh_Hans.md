@@ -1,6 +1,6 @@
 # Coze Agent
 
-> **Community maintained.** This plugin is not maintained by the LangBot team. It stays in the repository for existing users and is maintained by the community. The official team does not fix bugs in, test, or guarantee compatibility for it, and automated tests and certification do not cover it. Community pull requests are welcome.
+> **社区维护。** 该插件不由 LangBot 团队维护，保留在仓库中供现有用户使用，由社区维护。官方团队不负责修复其缺陷、测试或保证兼容性，自动化测试及认证不覆盖该插件。欢迎社区提交 PR。
 >
 > **社区维护。** 本插件不由 LangBot 官方维护，保留在仓库中供现有用户继续使用，由社区维护。官方不负责修复问题、不做测试，也不保证兼容性，自动化测试和认证不覆盖本插件。欢迎社区提交 PR。
 
@@ -55,17 +55,16 @@ uv run --no-sync pytest -q
 uv run --no-sync ruff check .
 ```
 
-### Provider identity compatibility (`user-id-source`)
+### 供应商身份兼容性（`user-id-source`）
 
-Per-pipeline Runner parameter, not plugin-global configuration. `sender` remains the default.
-A `sender` run whose Host actor is missing or empty is refused before any upstream request, instead of minting a per-run provider user; select `legacy-session` explicitly when a conversation-scoped provider user is intended.
-Explicit `legacy-session` preserves native provider identity using trusted Host run context only;
-missing identity fails before any upstream request, never falls back to the sender or business params.
-`legacy-session` uses `conversation.launcher_type` (`group`/`person`) plus `_` plus the exact `conversation.launcher_id`. Host must project the Query launcher for Coze into those fields, including interaction/resume runs. Upgrade older Hosts that omit these fields for chat messages.
+这是每流水线 Runner 参数，不是插件全局配置。`sender` 仍为默认值。
+Host actor 缺失或为空的 `sender` 运行在任何上游请求之前被拒绝，而非为每次运行生成供应商用户；需要会话范围供应商用户时，显式选择 `legacy-session`。
+显式 `legacy-session` 仅使用可信 Host 运行上下文保留原生供应商身份；身份缺失在任何上游请求之前失败，永不回退至发言者或业务参数。
+`legacy-session` 使用 `conversation.launcher_type`（`group`/`person`）加 `_` 加精确的 `conversation.launcher_id`。Host 必须将Coze 的 Query launcher投影至这些字段，包括交互/恢复运行。对于聊天消息省略这些字段的旧 Host，需要升级。
 
 定时会话没有 launcher 时，`legacy-session` 使用 Host 提供的 `delivery.reply_target` 标识群聊或私聊。普通消息和交互恢复仍需 Host 提供 launcher。
 
-Provider conversation/session persistence remains Runner-owned. Configuration migration does not import old conversation IDs, threads, transcripts, pending forms or files; finish/cancel pending work or perform a separately authorized state migration. Changing identity on an existing stored provider conversation requires an explicit reset/migration decision.
+供应商对话/会话持久化仍由 Runner 负责。配置迁移不会导入旧对话 ID、线程、转录、待处理表单或文件；完成/取消待处理工作，或进行单独授权的状态迁移。变更现有已存供应商对话的身份要求显式重置/迁移决策。
 
 本轮授权的输入附件会将原件上传到扣子，并在用户消息中传入扣子文件 ID。v3 对话协议把助手的 answer 定义为文本；文件详情接口返回上传文件的元数据。回复正文中的链接保留为文本。[消息类型](https://docs.coze.cn/developer_guides_message_type) · [文件详情](https://docs.coze.cn/developer_guides_retrieve_files)
 

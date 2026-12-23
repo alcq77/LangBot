@@ -1,6 +1,6 @@
 # EBA 分阶段实施计划
 
-> Implementation update (2026-09-08): the EventListener observer-broadcast proposal below is superseded by [Event processors](09-event-processors.md). Legacy EventListener hooks run only inside Pipeline. New EBA handlers use explicitly created and bound Runner instances, a third peer processor type alongside Agent and Pipeline.
+> 实现更新（2026-09-08）：下文 EventListener 观察者广播提案已由[事件处理器](09-event-processors.md)取代。旧版 EventListener 钩子只在流水线内运行。新的 EBA handler 使用显式创建并绑定的 Runner 实例，是与智能体及流水线并列的第三种处理器类型。
 
 > 更新：2026-09-05。P0–P4 的主要实现已落入 `dev/4.11.x`，P5 仍需按当前版本验收；下文工作项用于维护实现边界，不表示全部待开发。文件名沿用早期设计，但这里的“迁移”仅指代码架构逐步接入 EBA，不代表 LangBot 3.x 数据库或配置升级。当前提交、定向测试及发布缺口见 [STATUS.md](../agent-runner-pluginization/STATUS.md)。
 

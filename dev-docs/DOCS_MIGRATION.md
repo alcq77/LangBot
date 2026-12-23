@@ -1,72 +1,60 @@
-# Documentation publication after the repository migration
+# 仓库迁移后的文档发布
 
-Public docs live in `LangBot/docs/`; internal notes live in `dev-docs/`. The
-original 27 top-level internal entries (87 files) were moved without loss.
-The unsquashed subtree import retains all 888 commits, including 452 signed
-objects, from `51dddcb3f891d60bc38645e88b2dbd515344da81`. Use
-`git log 51dddcb3f891d60bc38645e88b2dbd515344da81 -- <original-path>` to inspect
-the original authors. The import is already merged; do not rewrite that history.
+公开文档位于 `LangBot/docs/`，内部笔记位于 `dev-docs/`。
+原有 27 个顶层内部条目（87 个文件）均无损迁移。
+未压缩的子树导入保留了 `51dddcb3f891d60bc38645e88b2dbd515344da81` 的全部 888 次提交，
+包括 452 个签名对象。使用 `git log 51dddcb3f891d60bc38645e88b2dbd515344da81 -- <original-path>`
+检查原作者。导入已经合并，不得重写该历史。
 
-## Publication source
+## 发布来源
 
-`langbot-app/langbot-docs` is a historical archive, not a writable mirror.
-No publication step splits or pushes to that repository. The landing repository
-keeps its submodule **path** `docs`, but its **URL** is
-`https://github.com/langbot-app/LangBot.git`, tracking `master`. Consequently,
-the landing build runs the documentation package inside `docs/docs/` and copies
-`docs/docs/dist/public` to `public/docs`. The public URL stays
-`https://langbot.app/docs/`; Vite's base path and canonical site URL are unchanged.
+`langbot-app/langbot-docs` 是历史归档，而不是可写镜像。
+发布过程中不拆分或推送内容到该仓库。
+落地页仓库保留其子模块**路径** `docs`，但其 **URL** 为 `https://github.com/langbot-app/LangBot.git`，
+跟踪 `master`。因此落地页构建在 `docs/docs/` 内运行文档包，
+并将 `docs/docs/dist/public` 复制到 `public/docs`。
+公网 URL 仍为 `https://langbot.app/docs/`；Vite 基础路径及规范站点 URL 保持不变。
 
-The main-repository synchronization job advances only the landing gitlink to
-LangBot `master` and then synchronizes `RockChinQ/LangBot-LandingPage-Vue`.
-It checks `.gitmodules` on the exact landing revision it updates, refuses old
-repository configurations, and rejects rewinds/divergence. It never force-pushes.
+主仓库同步任务只将落地页的 gitlink 推进到 LangBot `master`，随后同步
+`RockChinQ/LangBot-LandingPage-Vue`。
+它检查所更新的确切落地页修订版本上的 `.gitmodules`，拒绝旧仓库配置以及倒退/分叉。
+绝不强制推送。
 
-## Cutover order
+## 切换顺序
 
-1. Merge the paired landing PR: change `.gitmodules`, the pinned `docs` gitlink,
-   and `scripts/build-embedded-docs.mjs` together. Verify its full `pnpm build`.
-2. Merge the main-repository publication changes. Keep publishers disabled until
-   both repositories are ready; the new flag is `DOCS_PUBLISH_ENABLED`, not
-   `DOCS_MIRROR_ENABLED`. The old flag does not enable these jobs.
-3. Stop the old repository's Blog, Wiki and landing workflows and let any active
-   writers finish. The owner can archive `langbot-app/langbot-docs` once the
-   new publication chain is verified. Never write disabling commits to it as
-   part of the new publication chain.
-4. Verify `LANGBOT_WIKI_PUSH_TOKEN`, or the existing `RELEASE_UPLOAD_GITHUB_TOKEN`
-   fallback, has access to LangBot, landing, production fork and Wiki. No token
-   value belongs in logs. Publication only updates gitlinks/content, never
-   workflow files in another repository, and no docs-mirror permission is needed.
-5. Set `DOCS_PUBLISH_ENABLED=true` in LangBot. Dispatch
-   `sync-landing-submodule.yml` on **master**. It also brings the production fork
-   up to date; confirm the fork matches landing main and observe Cloudflare's
-   resulting deployment before accepting the cutover.
-6. Dispatch `sync-github-wiki.yml` and `sync-blog-articles.yml` on **master**.
-   The Blog job commits only `docs/` article paths to LangBot using a token whose
-   pushes trigger subsequent landing/Wiki workflows. Wiki images and attribution
-   now point to LangBot `master/docs`, so new assets do not depend on the archive.
-7. Check `/docs/`, the en/zh/ja guide pages, assets, sitemap, Markdown exports,
-   Wiki content and Blog idempotency. A successful Wiki build is not proof of
-   publication: inspect the separate publish job.
+1. 合并配套落地页 PR：同时修改 `.gitmodules`、已固定的 `docs` gitlink 和 `scripts/build-embedded-docs.mjs`。
+   验证其完整 `pnpm build`。
+2. 合并主仓库发布变更。两个仓库均准备就绪前保持发布器禁用；
+   新开关为 `DOCS_PUBLISH_ENABLED`，而非 `DOCS_MIRROR_ENABLED`。旧开关不启用这些任务。
+3. 停止旧仓库 Blog、Wiki 及落地页工作流，并等待正在写入的任务结束。
+   新发布链验证后，所有者可归档 `langbot-app/langbot-docs`。
+   不要将禁用提交写入旧仓库作为新发布链的一部分。
+4. 验证 `LANGBOT_WIKI_PUSH_TOKEN` 或已有的 `RELEASE_UPLOAD_GITHUB_TOKEN` 回退令牌
+   有权访问 LangBot、落地页、生产 Fork 以及 Wiki。不在日志中记录任何令牌值。
+   发布仅更新 gitlink/内容，永远不修改其他仓库工作流文件，无须文档镜像权限。
+5. 在 LangBot 设置 `DOCS_PUBLISH_ENABLED=true`。在 **master** 分支触发
+   `sync-landing-submodule.yml`。该工作流还会更新生产 Fork；确认其与落地页 main 一致，
+   并观察对应 Cloudflare 部署，之后才验收切换。
+6. 在 **master** 分支触发 `sync-github-wiki.yml` 和 `sync-blog-articles.yml`。
+   Blog 任务仅提交 LangBot 的 `docs/` 文章路径，使用能触发后续落地页/Wiki 工作流的推送令牌。
+   Wiki 图片及归属信息现在指向 LangBot 的 `master/docs`，新资源不再依赖归档仓库。
+7. 检查 `/docs/`、en/zh/ja 指南页面、资源、网站地图、Markdown 导出、Wiki 内容及 Blog 幂等性。
+   Wiki 构建成功并非已发布的证据：应检查独立发布任务。
 
 ## Context7
 
-The root `context7.json` follows the published Context7 schema and selects
-`master:docs/en`. Context7's current parser indexes English documentation.
-The old nested ownership configuration belonged to the legacy repository and
-has been removed; it does not transfer ownership of a Context7 library.
-The owner must add/refresh `https://github.com/langbot-app/LangBot` in Context7
-and verify a result from `docs/en` after merge. The existing
-`/langbot-app/langbot-docs` index is only a historical snapshot after archival.
-Do not report an index refresh as complete solely because this config exists.
+根目录 `context7.json` 遵循已发布的 Context7 模式并选择 `master:docs/en`。
+Context7 当前解析器索引英文文档。旧嵌套所有权配置属于旧仓库，已移除；它不会转移 Context7 库所有权。
+所有者必须在 Context7 中添加/刷新 `https://github.com/langbot-app/LangBot`，
+合并后验证来自 `docs/en` 的结果。归档后，现有 `/langbot-app/langbot-docs` 索引仅是历史快照。
+不可仅因该配置存在而报告索引刷新已完成。
 
-## Local validation and recovery
+## 本地验证与恢复
 
-Use Node.js 24. In `docs/`, run `npm ci`, `npm run typecheck`, `npm test`, and
-`npm run build`. In landing, initialize the submodule and run `pnpm install
---frozen-lockfile`, `pnpm test`, and `pnpm build`.
+使用 Node.js 24。在 `docs/` 中运行 `npm ci`、`npm run typecheck`、`npm test` 和 `npm run build`。
+在落地页初始化子模块并运行 `pnpm install
+--frozen-lockfile`、`pnpm test` 和 `pnpm build`。
 
-Disable `DOCS_PUBLISH_ENABLED` to pause publication. If landing still points at
-the legacy repository or the production fork has diverged, reconcile through
-reviewed changes; do not bypass the synchronization checks. Keep the last
-working deployment available until the replacement passes verification.
+禁用 `DOCS_PUBLISH_ENABLED` 可暂停发布。
+若落地页仍指向旧仓库或生产 Fork 已分叉，应通过审查过的变更协调，不可绕过同步检查。
+在替代部署通过验证之前，保留上一个可用部署。

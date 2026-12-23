@@ -1,25 +1,26 @@
-# SeekDB Vector Database Integration
+# SeekDB 向量数据库集成
 
-This document describes how to use OceanBase SeekDB as the vector database backend for LangBot's knowledge base feature.
+本文介绍如何将 OceanBase SeekDB 用作 LangBot 知识库功能的向量数据库后端。
 
-## What is SeekDB?
+## 什么是 SeekDB？
 
-**OceanBase SeekDB** is an AI-native search database that unifies relational, vector, text, JSON and GIS in a single engine, enabling hybrid search and in-database AI workflows. It's developed by OceanBase and released under Apache 2.0 license.
+**OceanBase SeekDB** 是一个 AI 原生搜索数据库，在单一引擎内统一关系、向量、文本、JSON 和 GIS，
+实现混合搜索及数据库内 AI 工作流。它由 OceanBase 开发，依据 Apache 2.0 许可证发布。
 
-### Key Features
+### 主要特性
 
-- **Hybrid Search**: Combine vector search, full-text search and relational query in a single statement
-- **Multi-Model Support**: Support relational, vector, text, JSON and GIS in a single engine
-- **Lightweight**: Requires as little as 1 CPU core and 2 GB of memory
-- **Multiple Deployment Modes**: Supports both embedded mode and client/server mode
-- **MySQL Compatible**: Powered by OceanBase engine with full ACID compliance and MySQL compatibility
+- **混合搜索**：在单条语句中结合向量搜索、全文搜索和关系查询。
+- **多模型支持**：单一引擎支持关系、向量、文本、JSON 和 GIS。
+- **轻量**：最低仅需 1 个 CPU 核心和 2 GB 内存。
+- **多种部署模式**：支持嵌入式和客户端/服务器模式。
+- **兼容 MySQL**：由 OceanBase 引擎驱动，完全符合 ACID 并兼容 MySQL。
 
-## Installation
+## 安装
 
-SeekDB is an optional LangBot feature. A normal LangBot installation uses
-Chroma by default and does not install `pyseekdb` or its native bindings.
+SeekDB 是 LangBot 的可选功能。标准 LangBot 安装默认使用 Chroma，
+不会安装 `pyseekdb` 或其原生绑定。
 
-Choose the command that matches how you run LangBot:
+请选择与 LangBot 运行方式匹配的命令：
 
 ```bash
 # PyPI / uvx
@@ -32,50 +33,49 @@ pip install 'langbot[seekdb]'
 uv sync --extra seekdb
 ```
 
-## ⚠️ Platform Compatibility
+## ⚠️ 平台兼容性
 
-### Embedded Mode
+### 嵌入式模式
 
-| Platform | Status | Notes |
+| 平台 | 状态 | 备注 |
 |----------|--------|-------|
-| Linux x86_64 / ARM64 | ✅ Supported | Full embedded mode support via `pylibseekdb` |
-| macOS 15+ on Apple Silicon | ✅ Supported | Requires the macOS ARM64 `pylibseekdb` wheel |
-| macOS 14 or earlier on Apple Silicon | ❌ Not currently supported | The published native wheel requires macOS 15+; follow [oceanbase/seekdb#1324](https://github.com/oceanbase/seekdb/issues/1324) |
-| macOS on Intel | ❌ Not currently supported | No embedded binding is selected by `pyseekdb` |
-| Windows | ❌ Not currently supported | No Windows `pylibseekdb` wheel is published |
+| Linux x86_64 / ARM64 | ✅ 支持 | 通过 `pylibseekdb` 完整支持嵌入式模式 |
+| Apple Silicon 上的 macOS 15+ | ✅ 支持 | 需要 macOS ARM64 的 `pylibseekdb` wheel 包 |
+| Apple Silicon 上的 macOS 14 或更早版本 | ❌ 目前不支持 | 发布的原生 wheel 包要求 macOS 15+；关注 [oceanbase/seekdb#1324](https://github.com/oceanbase/seekdb/issues/1324) |
+| Intel 上的 macOS | ❌ 目前不支持 | `pyseekdb` 未选择嵌入式绑定 |
+| Windows | ❌ 目前不支持 | 未发布 Windows 的 `pylibseekdb` wheel 包 |
 
-**Important**: Embedded mode requires a compatible `pylibseekdb` wheel. Do not
-force-install or retag a wheel built for a newer macOS release: the bundled
-binaries also declare macOS 15 as their minimum deployment target.
+**重要**：嵌入式模式要求兼容的 `pylibseekdb` wheel 包。
+请勿强制安装或更改为较新 macOS 版本构建的 wheel 包的标签：其中的二进制文件也将 macOS 15 声明为最低部署目标。
 
-### Server Mode (Docker)
+### 服务器模式（Docker）
 
-| Platform | Status | Notes |
+| 平台 | 状态 | 备注 |
 |----------|--------|-------|
-| Linux | ✅ Supported | Full Docker support |
-| macOS | ✅ Supported by Docker Desktop | The previous slow-disk startup issue was fixed upstream in [oceanbase/seekdb#36](https://github.com/oceanbase/seekdb/issues/36) |
-| Windows | ⚠️ Depends on the container runtime | Use a Linux container and follow the upstream image documentation |
+| Linux | ✅ 支持 | 完整 Docker 支持 |
+| macOS | ✅ Docker Desktop 支持 | 此前磁盘慢导致的启动问题已在上游 [oceanbase/seekdb#36](https://github.com/oceanbase/seekdb/issues/36) 中修复 |
+| Windows | ⚠️ 取决于容器运行环境 | 使用 Linux 容器并遵循上游镜像文档 |
 
-### Server Mode (Remote Connection)
+### 服务器模式（远程连接）
 
-| Platform | Status | Notes |
+| 平台 | 状态 | 备注 |
 |----------|--------|-------|
-| Linux | ✅ Supported | Install the `seekdb` extra and connect to the remote server |
-| macOS 15+ on Apple Silicon | ✅ Supported | Install the `seekdb` extra and connect to the remote server |
-| macOS 14 or earlier on Apple Silicon | ⚠️ Blocked by upstream packaging | `pyseekdb` currently requires the unavailable native wheel even for server-only use; follow [#1324](https://github.com/oceanbase/seekdb/issues/1324) |
-| macOS on Intel / Windows | ✅ Server mode only | Embedded bindings are not available |
+| Linux | ✅ 支持 | 安装 `seekdb` extra 并连接远程服务器 |
+| Apple Silicon 上的 macOS 15+ | ✅ 支持 | 安装 `seekdb` extra 并连接远程服务器 |
+| Apple Silicon 上的 macOS 14 或更早版本 | ⚠️ 受上游打包限制 | 即便仅用于服务器模式，`pyseekdb` 目前也需要无法获得的原生 wheel 包；关注 [#1324](https://github.com/oceanbase/seekdb/issues/1324) |
+| Intel 上的 macOS / Windows | ✅ 仅支持服务器模式 | 无嵌入式绑定 |
 
-Remote server mode does not use embedded storage at runtime. However, whether
-the Python client can be installed still depends on `pyseekdb`'s package
-metadata for the current platform.
+远程服务器模式运行时不使用嵌入式存储。
+但能否安装 Python 客户端仍取决于当前平台的 `pyseekdb` 包元数据。
 
-## Configuration
+## 配置
 
-### Embedded Mode (Recommended for Development)
+### 嵌入式模式（推荐用于开发）
 
-Embedded mode runs SeekDB directly within the LangBot process, storing data locally. This is the simplest setup and requires no external services.
+嵌入式模式直接在 LangBot 进程内运行 SeekDB 并在本地存储数据。
+此为最简单的设置，无需外部服务。
 
-Edit your `config.yaml`:
+编辑 `config.yaml`：
 
 ```yaml
 vdb:
@@ -86,11 +86,11 @@ vdb:
     database: 'langbot'    # Database name
 ```
 
-### Server Mode (For Production)
+### 服务器模式（用于生产）
 
-Server mode connects to a remote SeekDB server or OceanBase server. This is recommended for production deployments.
+服务器模式连接远程 SeekDB 服务器或 OceanBase 服务器。推荐用于生产部署。
 
-#### SeekDB Server
+#### SeekDB 服务器
 
 ```yaml
 vdb:
@@ -104,9 +104,9 @@ vdb:
     password: ''  # Can also use SEEKDB_PASSWORD env var
 ```
 
-#### OceanBase Server
+#### OceanBase 服务器
 
-If you're using OceanBase with seekdb capabilities:
+如果您使用具有 seekdb 能力的 OceanBase：
 
 ```yaml
 vdb:
@@ -121,89 +121,93 @@ vdb:
     password: ''
 ```
 
-## Configuration Parameters
+## 配置参数
 
-| Parameter  | Required | Default      | Description |
+| 参数 | 必填 | 默认值 | 说明 |
 |-----------|----------|--------------|-------------|
-| `mode`    | No       | `embedded`   | Deployment mode: `embedded` or `server` |
-| `path`    | No       | `./data/seekdb` | Data directory for embedded mode |
-| `database` | No      | `langbot`    | Database name |
-| `host`    | No       | `localhost`  | Server host (server mode only) |
-| `port`    | No       | `2881`       | Server port (server mode only) |
-| `user`    | No       | `root`       | Username (server mode only) |
-| `password` | No      | `''`         | Password (server mode only) |
-| `tenant`  | No       | None         | OceanBase tenant (optional, server mode only) |
+| `mode` | 否 | `embedded` | 部署模式：`embedded` 或 `server` |
+| `path` | 否 | `./data/seekdb` | 嵌入式模式的数据目录 |
+| `database` | 否 | `langbot` | 数据库名称 |
+| `host` | 否 | `localhost` | 服务器主机（仅服务器模式） |
+| `port` | 否 | `2881` | 服务器端口（仅服务器模式） |
+| `user` | 否 | `root` | 用户名（仅服务器模式） |
+| `password` | 否 | `''` | 密码（仅服务器模式） |
+| `tenant` | 否 | None | OceanBase 租户（可选，仅服务器模式） |
 
-## Usage
+## 使用
 
-Once configured, SeekDB will be used automatically for all knowledge base operations in LangBot:
+配置后，LangBot 的所有知识库操作将自动使用 SeekDB：
 
-1. **Creating Knowledge Bases**: Vectors will be stored in SeekDB collections
-2. **Adding Documents**: Document embeddings will be indexed in SeekDB
-3. **Searching**: Vector similarity search will use SeekDB's efficient indexing
-4. **Deleting**: Document removal will delete vectors from SeekDB
+1. **创建知识库**：向量将存储于 SeekDB 集合中。
+2. **添加文档**：将在 SeekDB 中索引文档嵌入。
+3. **搜索**：向量相似度搜索将使用 SeekDB 的高效索引。
+4. **删除**：移除文档将删除 SeekDB 中的向量。
 
-No code changes are required - just update your configuration!
+无需修改代码，只需更新配置！
 
-## Architecture Details
+## 架构细节
 
-### Implementation
+### 实现
 
-The SeekDB adapter is implemented in `src/langbot/pkg/vector/vdbs/seekdb.py` and follows the same `VectorDatabase` interface as Chroma and Qdrant adapters.
+SeekDB 适配器在 `src/langbot/pkg/vector/vdbs/seekdb.py` 中实现，遵循与 Chroma 和 Qdrant 适配器相同的 `VectorDatabase` 接口。
 
-Key methods:
-- `add_embeddings()`: Add vectors with metadata to a collection
-- `search()`: Perform vector similarity search
-- `delete_by_file_id()`: Delete vectors by file ID metadata
-- `get_or_create_collection()`: Manage collections
-- `delete_collection()`: Remove entire collections
+主要方法：
 
-### Vector Storage
+- `add_embeddings()`：向集合添加带元数据的向量。
+- `search()`：进行向量相似度搜索。
+- `delete_by_file_id()`：根据文件 ID 元数据删除向量。
+- `get_or_create_collection()`：管理集合。
+- `delete_collection()`：移除整个集合。
 
-- Collections are created with HNSW (Hierarchical Navigable Small World) index
-- Default distance metric: Cosine similarity
-- Default vector dimension: 384 (adjusts automatically based on embeddings)
-- Metadata is stored alongside vectors for filtering
+### 向量存储
 
-## Advantages Over Other Vector Databases
+- 使用 HNSW（分层可导航小世界）索引创建集合。
+- 默认距离度量：余弦相似度。
+- 默认向量维度：384（根据嵌入自动调整）。
+- 元数据与向量共同存储，供过滤使用。
 
-### vs. ChromaDB
-- ✅ Better MySQL compatibility
-- ✅ Hybrid search capabilities (vector + full-text + SQL)
-- ✅ Production-grade distributed mode support
-- ✅ Lightweight embedded mode
+## 相比其他向量数据库的优势
 
-### vs. Qdrant
-- ✅ SQL query support
-- ✅ MySQL ecosystem integration
-- ✅ Simpler deployment (no Docker required for embedded mode)
-- ✅ Multi-model data support (not just vectors)
+### 对比 ChromaDB
+- ✅ 更好的 MySQL 兼容性
+- ✅ 混合搜索能力（向量 + 全文 + SQL）
+- ✅ 生产级分布式模式支持
+- ✅ 轻量嵌入式模式
 
-## Troubleshooting
+### 对比 Qdrant
+- ✅ SQL 查询支持
+- ✅ MySQL 生态集成
+- ✅ 更简单的部署（嵌入式模式不需 Docker）
+- ✅ 多模型数据支持（不限于向量）
 
-### Import Error
+## 故障排查
 
-If you see: `SeekDB support is not installed`
+### 导入错误
 
-Solution:
+如果看到：`SeekDB support is not installed`
+
+解决方案：
+
 ```bash
 uv sync --extra seekdb
 # or: uvx --from 'langbot[seekdb]@latest' langbot
 ```
 
-### Embedded Mode Is Unavailable on the Current Platform
+### 当前平台无法使用嵌入式模式
 
-**Error**:
+**错误**：
+
 ```
 RuntimeError: Embedded Client is not available because pylibseekdb is not available.
 ```
 
-**Cause**: No compatible `pylibseekdb` wheel is installed for the current OS,
-CPU architecture, Python version, and macOS deployment target.
+**原因**：未为当前操作系统、CPU 架构、Python 版本及 macOS 部署目标安装兼容的 `pylibseekdb` wheel 包。
 
-**Solution**: Use server mode instead:
-1. Deploy SeekDB on a Linux server or VM
-2. Configure LangBot to use server mode:
+**解决方案**：改用服务器模式：
+
+1. 在 Linux 服务器或虚拟机上部署 SeekDB。
+2. 配置 LangBot 使用服务器模式：
+
 ```yaml
 vdb:
   use: seekdb
@@ -216,35 +220,38 @@ vdb:
     password: ''
 ```
 
-**Alternative**: Use ChromaDB or Qdrant, which work on all platforms:
+**替代方案**：使用可在所有平台运行的 ChromaDB 或 Qdrant：
+
 ```yaml
 vdb:
   use: chroma  # or qdrant
 ```
 
-### Connection Error (Server Mode)
+### 连接错误（服务器模式）
 
-If SeekDB server is not reachable, check:
-1. Server is running: `ps aux | grep observer`
-2. Port is accessible: `nc -zv localhost 2881`
-3. Credentials are correct in config
-4. Firewall allows connections on port 2881
+若 SeekDB 服务器不可达，请检查：
 
-### Performance Issues
+1. 服务器正在运行：`ps aux | grep observer`
+2. 端口可访问：`nc -zv localhost 2881`
+3. 配置中的凭据正确。
+4. 防火墙允许 2881 端口的连接。
 
-For large datasets:
-- Use server mode instead of embedded mode
-- Ensure adequate memory allocation
-- Consider using OceanBase distributed mode for very large scale
-- Adjust HNSW index parameters if needed
+### 性能问题
 
-## Resources
+对于大型数据集：
+
+- 使用服务器模式而非嵌入式模式。
+- 确保分配充足内存。
+- 对于极大规模，考虑 OceanBase 分布式模式。
+- 按需调整 HNSW 索引参数。
+
+## 资源
 
 - SeekDB GitHub: https://github.com/oceanbase/seekdb
 - pyseekdb SDK: https://github.com/oceanbase/pyseekdb
-- OceanBase Documentation: https://oceanbase.ai
-- LangBot Documentation: https://langbot.app/docs
+- OceanBase 文档：https://oceanbase.ai
+- LangBot 文档：https://langbot.app/docs
 
-## License
+## 许可证
 
-SeekDB is licensed under Apache License 2.0.
+SeekDB 采用 Apache License 2.0 许可证。

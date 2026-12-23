@@ -1,63 +1,76 @@
-# Legacy and Omni adapter mainline audit
+# 旧版和 Omni 适配器主线审计
 
-Audit date: 2026-09-10.
+审计日期：2026-09-10。
 
-- Destination: `dev/4.11.x`, starting at `5ba25c39af85844283f7049beddc54ea71afea76`.
-- Upstream: refreshed `origin/master`, `ce6b647fe7e620031c3dd9d16a8e8c08ba13b4b1`.
-- Scope: adapter changes since the first Omni fork in March 2026, including shared platform clients, configuration manifests, and shutdown/resource handling.
-- Existing local changes, including the Omni identifier rename, are preserved.
+- 目标：`dev/4.11.x`，起始版本为 `5ba25c39af85844283f7049beddc54ea71afea76`。
+- 上游：已刷新的 `origin/master`，`ce6b647fe7e620031c3dd9d16a8e8c08ba13b4b1`。
+- 范围：自 2026 年 3 月首次 Omni 分叉以来的适配器变更，包括共享平台客户端、配置 Manifest、关闭/资源处理。
+- 保留已有本地变更，包括 Omni 标识符重命名。
 
-The two implementations do not inherit behavior automatically. A commit in `sources/` does not update `adapters/`. The audit compares the current legacy source with master, then checks its actual equivalent in the Omni converter, transport, client, configuration, and lifecycle code. Native interaction handling continues to use `interaction.request` and typed callbacks; old Dify runner-private state is not copied into the new event architecture.
+两套实现不会自动继承行为。`sources/` 中的提交不会更新 `adapters/`。
+审计将当前旧版源码与 master 比较，再检查 Omni 转换器、传输、客户端、配置和生命周期代码中的实际对应实现。
+原生交互处理继续使用 `interaction.request` 和类型化回调；
+旧 Dify runner 私有状态不复制到新事件架构。
 
-## Platforms with an Omni adapter
+## 具有 Omni 适配器的平台
 
-| Platform | Relevant mainline work | Legacy result | Omni result |
+| 平台 | 相关主线工作 | 旧版结果 | Omni 结果 |
 | --- | --- | --- | --- |
-| OneBot / aiocqhttp | JSON cards (`c75890874`, `0963fd544`), base64 (`ccc51522c`), group metadata (`cc7a13158`), listener lifecycle (`2c3e52c16`), bounded lookups (`e1ac5e0fc`), original image URLs (`463b12092`) | Already present | Added JSON-card parsing and normalization for image, voice, and file payloads. Reused the cached, timeout-bounded group/member lookup per adapter instance. Preserved native handler registration, typed events, and original image URLs. |
-| Telegram | Streaming (`0755beebc`), bounded media/state (`e1ac5e0fc`), token-bearing image URLs (`9df021eb8`) | Already present | Shares the legacy message converter; ported persistent-message streaming, throttling/size fallback, bounded state, and shutdown. Token-bearing download URLs remain absent from the public Image component. |
-| Discord | Streaming (`0755beebc`), media/resource limits (`e1ac5e0fc`), original image URLs (`463b12092`) | Already present | Added snapshot-based send/edit streaming with bounded state. Enforced the mainline media limit on Omni image, voice, and file loading. Incoming public attachment URLs are preserved. |
-| Feishu / Lark | Files (`e06fac2bb`), proactive sends (`3680a8024`), service domain (`c7cb42bd7`), tables (`1d15798e5`), nonblocking connection discovery (`48952206d`), resource bounds (`e1ac5e0fc`), final duplicate text (`5ca30133a`), feedback association (`f8010a20e`) | Applied final-text fix; retained the newer SDK cache-task cleanup | Added identical domestic/international/custom domain fields and applied the selected domain to both HTTP and WebSocket clients. Reused nonblocking connection discovery and bounded upload helpers; bounded incoming downloads and callback tasks. Added table cards and feedback-to-monitoring association. The final card contains one text element and exits streaming mode; it does not use the legacy duplicate-placeholder layout. |
-| DingTalk | Voice recognition (`de4d14fee`), files (`e06fac2bb`), interactive cards (`0755beebc`), task/card bounds (`e1ac5e0fc`), automatic layout (`8cf001550`) | Applied layout fix in the shared client | Shared client fix reaches both `create_and_card` and native interaction cards. Retained typed file/voice conversion and native callbacks, bounded normal stream cards, cleared callback/card state on shutdown, and exposed the template download. |
-| QQ Official | Optional token (`cb45807b1`), Markdown (`c87548c0b`), complete stream snapshots (`79634772d`), resource bounds (`e1ac5e0fc`), original image URLs (`463b12092`) | Applied optional-token fix | Removed the token requirement in constructor and manifest. Added Markdown configuration and sending. Stream and non-stream fallback replace full snapshots instead of appending deltas. Restored original image URLs, bounded state, and closed the owned client on shutdown. |
-| WeCom application | Media ID key (`d942bfe19`), original image URLs (`463b12092`), client lifetime (`e1ac5e0fc`) | Applied the `media_id` send fix | Media dispatch already used `media_id`; restored original image URLs and client shutdown. |
-| WeCom AI Bot | WS/files/feedback (`d9378c3a8`, `14b1e0d33`, `c7efa4dd7`, `83ccb33fd`), sandbox media (`e934f08ad`), WS loading (`e69a80f5e`) | Already present | Outbound conversion now retains media items. Replies and final stream chunks use the shared upload/reply implementation instead of `[Image]` / `[File]` placeholders. Existing native inbound file/voice/quote handling, feedback, and shared WS fixes remain active. |
-| WeCom customer service | Proactive text (`13dba887d`), `open_kfid` and unique outbound `msgid` (`cabde423a`), client limits (`e1ac5e0fc`) | Already present | Existing target parsing and generated outbound message IDs already match. Added owned-client shutdown and cache clearing; removed a shadowed obsolete image-send definition, retaining the bounded active implementation. |
-| Slack | Original image URLs (`463b12092`), shared HTTP session (`e1ac5e0fc`) | Already present | Restored original image URLs alongside downloaded data. Existing shared-client behavior remains active; bounded retained typed-event caches. |
-| KOOK | Bounded gateway decompression, HTTP responses, and shared sessions (`e1ac5e0fc`) | Already present | Reuses the bounded gateway decoder off the event loop and limited JSON response reader. Existing URL-based image conversion does not eagerly download media. |
-| WeChat Official Account | Resource/state cleanup (`e1ac5e0fc`) and outbound IP display (`bca710dbd`) | Already present | Calls the shared client's cleanup on shutdown, bounds typed-event caches, and exposes the outbound IP configuration field. |
+| OneBot / aiocqhttp | JSON 卡片（`c75890874`、`0963fd544`）、base64（`ccc51522c`）、群元数据（`cc7a13158`）、监听器生命周期（`2c3e52c16`）、有界查询（`e1ac5e0fc`）、原始图片 URL（`463b12092`） | 已存在 | 为图片、语音及文件载荷新增 JSON 卡片解析和规范化。复用每适配器实例的带缓存、有超时界限的群组/成员查询。保留原生处理函数注册、类型化事件及原始图片 URL。 |
+| Telegram | 流式处理（`0755beebc`）、有界媒体/状态（`e1ac5e0fc`）、带令牌图片 URL（`9df021eb8`） | 已存在 | 共享旧版消息转换器；移植持久消息流式处理、节流/大小回退、有界状态及关闭逻辑。公开 Image 组件仍不包含带令牌的下载 URL。 |
+| Discord | 流式处理（`0755beebc`）、媒体/资源限制（`e1ac5e0fc`）、原始图片 URL（`463b12092`） | 已存在 | 添加基于快照、状态有界的发送/编辑流式处理。对 Omni 图片、语音及文件加载实施主线媒体限额。保留入站公开附件 URL。 |
+| 飞书 / Lark | 文件（`e06fac2bb`）、主动发送（`3680a8024`）、服务域名（`c7cb42bd7`）、表格（`1d15798e5`）、非阻塞连接发现（`48952206d`）、资源界限（`e1ac5e0fc`）、最终重复文本（`5ca30133a`）、反馈关联（`f8010a20e`） | 应用最终文本修复；保留更新的 SDK 缓存任务清理 | 添加完全相同的国内/国际/自定义域名字段，将所选域名应用于 HTTP 和 WebSocket 客户端。复用非阻塞连接发现及有界上传辅助工具；限制入站下载和回调任务。添加表格卡片及反馈与监控关联。最终卡片仅包含一个文本元素并退出流式模式，不使用旧版重复占位符布局。 |
+| 钉钉 | 语音识别（`de4d14fee`）、文件（`e06fac2bb`）、交互卡片（`0755beebc`）、任务/卡片界限（`e1ac5e0fc`）、自动布局（`8cf001550`） | 在共享客户端应用布局修复 | 共享客户端修复同时覆盖 `create_and_card` 和原生交互卡片。保留类型化文件/语音转换及原生回调，限制普通流式卡片，关闭时清除回调/卡片状态，并暴露模板下载。 |
+| QQ 官方机器人 | 可选令牌（`cb45807b1`）、Markdown（`c87548c0b`）、完整流式快照（`79634772d`）、资源界限（`e1ac5e0fc`）、原始图片 URL（`463b12092`） | 应用可选令牌修复 | 移除构造函数及 Manifest 的令牌必填要求。新增 Markdown 配置和发送。流式和非流式回退替换完整快照，而非追加增量。恢复原始图片 URL、限制状态并在关闭时关闭自有客户端。 |
+| 企业微信应用 | 媒体 ID 键（`d942bfe19`）、原始图片 URL（`463b12092`）、客户端生命周期（`e1ac5e0fc`） | 应用 `media_id` 发送修复 | 媒体分派已使用 `media_id`；恢复原始图片 URL 及客户端关闭。 |
+| 企业微信智能机器人 | WS/文件/反馈（`d9378c3a8`、`14b1e0d33`、`c7efa4dd7`、`83ccb33fd`）、沙箱媒体（`e934f08ad`）、WS 加载（`e69a80f5e`） | 已存在 | 出站转换现保留媒体项。回复和最终流式分块使用共享上传/回复实现，而非 `[Image]` / `[File]` 占位符。已有原生入站文件/语音/引用处理、反馈及共享 WS 修复保持有效。 |
+| 企业微信客服 | 主动文本（`13dba887d`）、`open_kfid` 及唯一出站 `msgid`（`cabde423a`）、客户端限制（`e1ac5e0fc`） | 已存在 | 已有目标解析和生成的出站消息 ID 已匹配。添加自有客户端关闭及缓存清理；移除被遮蔽的旧图片发送定义，保留有界的有效实现。 |
+| Slack | 原始图片 URL（`463b12092`）、共享 HTTP 会话（`e1ac5e0fc`） | 已存在 | 在下载数据旁恢复原始图片 URL。保留已有共享客户端行为；限制保留的类型化事件缓存。 |
+| KOOK | 有界网关解压缩、HTTP 响应及共享会话（`e1ac5e0fc`） | 已存在 | 在事件循环之外复用有界网关解码器及受限 JSON 响应读取器。已有基于 URL 的图片转换不主动下载媒体。 |
+| 微信公众号 | 资源/状态清理（`e1ac5e0fc`）及出站 IP 显示（`bca710dbd`） | 已存在 | 关闭时调用共享客户端清理逻辑，限制类型化事件缓存，并暴露出站 IP 配置字段。 |
 
-All 12 Omni manifests include the corresponding legacy configuration field names and current deployment help links. The Feishu/Lark `domain` and `custom_domain` fields are structurally identical, including labels, descriptions, options, defaults, and conditional display. Display names are unchanged.
+全部 12 个 Omni Manifest 包含对应旧版配置字段名称及当前部署帮助链接。
+飞书/Lark 的 `domain` 和 `custom_domain` 字段结构完全相同，包括标签、说明、选项、默认值及条件显示。
+显示名称不变。
 
-## Platforms with no separate Omni implementation
+## 无独立 Omni 实现的平台
 
-| Platform | Result |
+| 平台 | 结果 |
 | --- | --- |
-| Matrix | Applied `fc1c99843` to fix the unbound logout command during re-login. Existing connection/media/resource fixes already match master. |
-| Mattermost | Added the complete mainline adapter, manifest, icon, and regression tests from `d6443b10b`. |
-| LINE | Stable source-based sessions (`777fe1f20`), mention conversion (`855ae2bdb`), and resource limits already match master. |
-| OpenClaw Weixin | Mainline adapter, outbound IP display, and resource/lifecycle changes already present. |
-| WeChatPad | Mainline media/download and resource/lifecycle changes already present. |
-| Satori | Mainline lifecycle/resource changes already present. |
-| HTTP Bot | Mainline standalone HTTP integration and workspace/resource changes already present. |
-| WebPage Bot | Delegated stream helpers and embedded-session behavior already match master. |
-| WebSocket / browser debug | Mainline session isolation, scoped history, resource bounds, and routing work already present. Retained 4.11's image-reference retention and pipeline metadata additions. |
-| Archived Gewechat, Nakuru, QQBotPy sources | Mainline source changes already present; no separate Omni counterpart exists. |
+| Matrix | 应用 `fc1c99843` 修复重新登录期间未绑定的退出登录命令。已有连接/媒体/资源修复已与 master 一致。 |
+| Mattermost | 从 `d6443b10b` 添加完整主线适配器、Manifest、图标及回归测试。 |
+| LINE | 稳定的基于来源会话（`777fe1f20`）、提及转换（`855ae2bdb`）和资源限制已与 master 一致。 |
+| OpenClaw Weixin | 主线适配器、出站 IP 显示及资源/生命周期变更已存在。 |
+| WeChatPad | 主线媒体/下载及资源/生命周期变更已存在。 |
+| Satori | 主线生命周期/资源变更已存在。 |
+| HTTP Bot | 主线独立 HTTP 集成和 Workspace/资源变更已存在。 |
+| WebPage Bot | 委托的流式辅助工具及嵌入会话行为已与 master 一致。 |
+| WebSocket / 浏览器调试 | 主线会话隔离、有作用域历史、资源界限及路由工作已存在。保留 4.11 的图片引用保留及流水线元数据新增项。 |
+| 已归档 Gewechat、Nakuru、QQBotPy 来源 | 主线源码变更已存在；无独立 Omni 对应项。 |
 
-Documentation-link updates `1cfe87186` and `ec63978ec` were also applied to legacy manifests and matching Omni manifests.
+文档链接更新 `1cfe87186` 和 `ec63978ec` 也应用于旧版 Manifest 及匹配的 Omni Manifest。
 
-## Intentional architectural differences
+## 有意保留的架构区别
 
-- New typed events and platform APIs remain in the Omni modules. Legacy Pipeline message/context conversion stays in the established compatibility path.
-- Native interaction delivery uses the generic interaction request/callback protocol. The current 4.11 pipeline/provider code no longer emits `_form_data` or `_resume_from_form`; copying old Dify callback internals would reconnect the wrong execution model.
-- This audit establishes parity for the mainline changes in scope, not a claim that every pre-fork legacy-only extension has a typed Omni API. For example, Discord voice-channel management still belongs to the legacy source; sending voice attachments and the post-fork streaming/resource fixes are covered here.
-- Shared platform clients retain 4.11-specific return values and additional APIs instead of being overwritten with entire master files.
+- 新类型化事件和平台 API 保留在 Omni 模块内。旧版 Pipeline 消息/上下文转换仍位于既定兼容路径。
+- 原生交互投递使用通用交互请求/回调协议。
+  当前 4.11 Pipeline/Provider 代码不再发出 `_form_data` 或 `_resume_from_form`；
+  复制旧 Dify 回调内部逻辑会重新接入错误执行模型。
+- 此审计证明范围内主线变更的一致性，不声称分叉前所有旧版专属扩展都有类型化 Omni API。
+  例如 Discord 语音频道管理仍属于旧版来源；本文涵盖发送语音附件及分叉后的流式/资源修复。
+- 共享平台客户端保留 4.11 特有返回值及额外 API，而非被整个 master 文件覆盖。
 
-## Verification
+## 验证
 
-- Full backend unit suite: **3751 passed, 1 skipped**. This includes platform transport tests, Pipeline/event routing, service validation, plugin actions, workspace isolation, and resource handling.
-- Dedicated mainline-parity regression suite: **62 passed**. Coverage for configuration coverage, OneBot JSON/base64/metadata, QQ Markdown/snapshots, WeCom media replies, bounded media/gateway reads, lifecycle cleanup, streaming, and Feishu/Lark region selection.
-- Ruff formatting and checks pass on the affected Python files.
-- Restarted the local backend on port 5399; `/healthz` returns success and reports the plugin runtime connected. All 12 Omni icon endpoints and the new Mattermost icon return HTTP 200.
-- Vendor requests in automated tests are mocked. Real delivery to every external platform has not been tested. The instance contains pre-existing incomplete Feishu and WeCom AI Bot configurations; the same missing-credential errors were present before this audit.
+- 完整后端单元测试套件：**3751 项通过，1 项跳过**。包括平台传输测试、Pipeline/事件路由、
+  服务验证、插件动作、Workspace 隔离及资源处理。
+- 专用主线一致性回归套件：**62 项通过**。覆盖配置、OneBot JSON/base64/元数据、
+  QQ Markdown/快照、企业微信媒体回复、有界媒体/网关读取、生命周期清理、流式处理及飞书/Lark 区域选择。
+- 受影响 Python 文件通过 Ruff 格式检查和其他检查。
+- 在 5399 端口重启本地后端；`/healthz` 返回成功并报告插件 Runtime 已连接。
+  全部 12 个 Omni 图标端点及新的 Mattermost 图标返回 HTTP 200。
+- 自动化测试模拟供应商请求。未测试向每个外部平台的真实投递。
+  实例含已有不完整的飞书和企业微信智能机器人配置；相同的缺少凭据错误在本次审计前已存在。
 
-Tests: `tests/unit_tests/platform/test_omni_mainline_parity.py`, the platform-specific test files, and the imported Mattermost/WeCom/Lark/DingTalk regressions.
+测试：`tests/unit_tests/platform/test_omni_mainline_parity.py`、平台专属测试文件，
+以及导入的 Mattermost/WeCom/Lark/DingTalk 回归测试。

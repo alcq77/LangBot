@@ -186,6 +186,24 @@ class LINEEventConverter(abstract_platform_adapter.AbstractEventConverter):
 
 
 class LINEAdapter(abstract_platform_adapter.AbstractMessagePlatformAdapter):
+    def encode_queue_source(self, raw):
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+
+        if raw is None or type(raw) is dict:
+            return 'json-v1', raw
+        if not isinstance(raw, MessageEvent):
+            raise UnsupportedQueueSource('Unsupported LINE queue source')
+        return 'line-message-v1', raw.to_dict()
+
+    def decode_queue_source(self, codec, raw):
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+
+        if codec == 'json-v1':
+            return raw
+        if codec != 'line-message-v1' or not isinstance(raw, dict):
+            raise UnsupportedQueueSource('Unsupported LINE queue codec')
+        return MessageEvent.from_dict(raw)
+
     bot: MessagingApi
     api_client: ApiClient
     parser: WebhookParser

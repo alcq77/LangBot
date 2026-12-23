@@ -30,6 +30,22 @@ from langbot.pkg.plugin.connector import (
 from langbot.pkg.plugin.errors import PluginNotInstalledError, PluginRuntimeNotConnectedError, PluginTombstonedError
 
 
+@pytest.fixture(autouse=True)
+def reconciliation_plan(monkeypatch):
+    """The reconciliation unit suite uses a synthetic plan without resource caps.
+
+    Finite extension admission, upgrade and MCP competition are exercised against
+    real SQLite in test_resource_admission, rather than mocked reconciliation I/O.
+    """
+    from langbot.pkg.api.http.service import workspace_limits
+    from langbot.pkg.persistence.repositories.resource_admission import ResourceQuota
+
+    monkeypatch.setattr(
+        workspace_limits, 'resolve_resource_quota',
+        AsyncMock(return_value=ResourceQuota('extensions', -1)),
+    )
+
+
 def connection_result_connector(execute_async: AsyncMock) -> PluginRuntimeConnector:
     app = SimpleNamespace(
         instance_config=SimpleNamespace(data={'plugin': {'enable': True}}),

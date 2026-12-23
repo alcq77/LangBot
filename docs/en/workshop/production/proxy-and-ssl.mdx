@@ -1,29 +1,29 @@
 ---
-title: "Configure HTTP Reverse Proxy or Access LangBot Through Gateway"
+title: "配置 HTTP 反向代理或通过网关访问 LangBot"
 ---
 
-LangBot does not have built-in SSL support for HTTPS services. If you need to resolve a domain name to a LangBot instance, or need to use HTTPS to access LangBot WebUI and webhook addresses for various bots, please refer to this document to deploy NGINX or Caddy to implement HTTP reverse proxy.
+LangBot 内部未支持内置 SSL 提供 HTTPS 服务，若您需要解析域名到 LangBot 实例，或需要使用 HTTPS 访问 LangBot WebUI 和各个机器人的 Webhook 地址，请参考此文档部署 NGINX 或 Caddy 实现 HTTP 反向代理。
 
-You need to deploy LangBot on a host with a public IP address, purchase a domain name, and resolve the domain name to the host's public IP.
+您需要将 LangBot 部署在具有公网 IP 的主机上，并购买域名，将域名解析到主机公网 IP 上。
 
 <Tip>
-**Too much hassle?** [LangBot Cloud](https://space.langbot.app/cloud) comes with built-in domain and HTTPS — no need to buy a server, domain, or configure reverse proxies. Sign up and start using webhook-based platforms like Slack, LINE, and WeCom immediately.
+**觉得配置麻烦？** [LangBot Cloud](https://space.langbot.app/cloud) 已自带域名和 HTTPS，无需自行购买服务器、域名或配置反向代理，注册即可使用 Slack、LINE、企业微信等 Webhook 类平台。
 </Tip>
 
 <Warning>
-If you need to use bots that require Webhook callback addresses such as QQ Official Bot, WeChat Official Account, WeCom, Slack, LINE, etc., you must configure HTTP reverse proxy according to this document.
+若您需要使用 QQ官方机器人、微信公众号、企业微信、Slack、LINE 等需要 Webhook 回调地址的机器人，请务必按照本文档配置 HTTP 反向代理。
 </Warning>
 
-## Caddy
+## Caddy [#caddy]
 
-Caddy is a modern HTTP server that supports automatic HTTPS certificate application and renewal, reverse proxy, and automatic DNS resolution configuration.
+Caddy 是一个现代的 HTTP 服务器，支持自动 HTTPS 证书申请和续期，支持反向代理，支持自动配置 DNS 解析。
 
-[Caddy Installation Documentation](https://caddy2.dengxiaolong.com/docs/install). Select the installation steps corresponding to your operating system and proceed with the installation.
+[Caddy 安装文档](https://caddy2.dengxiaolong.com/docs/install)。选择对应自己操作系统的安装步骤，进行安装。
 
-### Configure Caddyfile
+### 填写 Caddyfile [#configure-caddyfile]
 
-This document assumes using the Ubuntu system to deploy LangBot. In the system, the default location of Caddyfile is `/etc/caddy/Caddyfile`.
-Use vim or nano to edit Caddyfile, and fill in the Caddyfile as follows:
+本文假设使用 ubuntu 系统部署 LangBot ，那么在系统中，Caddyfile 的默认位置为 `/etc/caddy/Caddyfile`。
+使用 vim 或 nano 编辑 Caddyfile ，Caddyfile文件填写为：
 
 ```json
 your.domain.com {
@@ -32,46 +32,46 @@ your.domain.com {
 ```
 
 <Info>
-If your Caddy and LangBot are deployed using containers, please check [Container Network Configuration Details](/en/workshop/network-details)
+若您的 Caddy 和 LangBot 使用容器部署，请查看[容器网络配置详解](/en/workshop/network-details)
 </Info>
 
-Now, you can access LangBot WebUI through your browser at `https://your.domain.com`.
+现在，您即可通过浏览器访问 `https://your.domain.com` 访问 LangBot WebUI。
 
-### Set Bot Callback Address Prefix
+### 设置机器人回调地址前缀 [#set-bot-callback-address-prefix] [#set-bot-callback-address-prefix]
 
-If you need to use bots that require Webhook callback addresses such as QQ Official Bot, WeChat Official Account, WeCom, Slack, LINE, etc., please set `api.webhook_prefix` in the data/config.yaml file to your domain name. For example: `https://your.domain.com`.
+若您需要使用 QQ官方机器人、微信公众号、企业微信、Slack、LINE 等需要 Webhook 回调地址的机器人，请在 data/config.yaml 文件中设置`api.webhook_prefix`为您的域名。例如：`https://your.domain.com`。
 
-After that, you will see the correctly displayed callback address on the bot management page.
+之后，在机器人管理页面，您将看到正确显示的回调地址。
 
-## NGINX
+## NGINX [#nginx]
 
-NGINX is also a commonly used HTTP server and reverse proxy tool that can be used to implement HTTPS access to LangBot.
+NGINX 也是常用的 HTTP 服务器和反向代理工具，可以用来实现 LangBot 的 HTTPS 接入。
 
-### Install NGINX
+### 安装 NGINX [#install-nginx]
 
-On Ubuntu, you can install NGINX with the following commands:
+在 Ubuntu 上可以通过以下命令安装 NGINX：
 
 ```bash
 sudo apt update
 sudo apt install nginx
 ```
 
-### Prepare SSL Certificate
+### 准备 SSL 证书 [#prepare-ssl-certificate]
 
-You can use [Let's Encrypt](https://letsencrypt.org/) to apply for a free SSL certificate. It is recommended to use the [Certbot](https://certbot.eff.org/) tool to obtain a certificate:
+您可以使用 [Let’s Encrypt](https://letsencrypt.org/) 免费申请 SSL 证书。推荐使用 [Certbot](https://certbot.eff.org/) 工具来获取证书：
 
 ```bash
 sudo apt install certbot python3-certbot-nginx
 sudo certbot --nginx
 ```
 
-Follow the prompts to enter your domain name, and certificate application and NGINX configuration will be completed automatically. Please refer to the following content to complete the NGINX configuration.
+按照提示输入域名，证书申请与 NGINX 配置会自动完成。请参考如下内容完成 NGINX 配置。
 
-### Configure NGINX Reverse Proxy
+### 配置 NGINX 反向代理 [#configure-nginx-reverse-proxy]
 
-LangBot's Chat debugging feature requires using WebSocket connections, so NGINX needs to be configured to support WebSocket.
+LangBot 的聊天调试功能需要使用 WebSocket 连接，因此需要配置 NGINX 支持 WebSocket。
 
-Edit the NGINX configuration file `/etc/nginx/sites-available/langbot` (you can use vim or nano editor):
+编辑 NGINX 配置文件 `/etc/nginx/sites-available/langbot`（可以使用 vim 或 nano 编辑器）：
 
 ```nginx
 # WebSocket connection upgrade mapping (place outside server block)
@@ -114,9 +114,9 @@ server {
 }
 ```
 
-Replace `your.domain.com` with your actual domain name.
+将 `your.domain.com` 替换为您实际的域名。
 
-Enable this configuration and restart NGINX:
+启用此配置并重启 NGINX：
 
 ```bash
 sudo ln -s /etc/nginx/sites-available/langbot /etc/nginx/sites-enabled/langbot
@@ -124,8 +124,8 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-### Set Bot Callback Address Prefix
+### 设置机器人回调地址前缀
 
-Similarly, set `api.webhook_prefix` to `https://your.domain.com` in the `data/config.yaml` configuration file, so that the bot Webhook callback address will be correct.
+同样，在 `data/config.yaml` 配置文件中将 `api.webhook_prefix` 设置为 `https://your.domain.com`，这样机器人 Webhook 回调地址才会正确。
 
-After completing the above configuration, you can securely access LangBot WebUI and bot Webhook services through `https://your.domain.com`.
+完成上述配置后，即可通过 `https://your.domain.com` 安全访问 LangBot WebUI 和机器人 Webhook 服务。

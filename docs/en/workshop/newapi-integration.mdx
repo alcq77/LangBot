@@ -1,20 +1,20 @@
 ---
-title: "Integrating LangBot with New API"
+title: "LangBot 接入 New API"
 ---
 
-New API is a next-generation large model gateway and AI asset management system, designed to address issues such as fragmented access to multiple AI service providers, difficulty in cost control, and insufficient service stability. Its core advantages are focused on three aspects:
+New API 是新一代大模型网关与 AI 资产管理系统，旨在解决多 AI 服务商接入分散、成本难管控、服务稳定性不足等问题，核心优势集中在三点：
 
-1. **Multi-provider compatibility**: It has integrated **over 30 AI service providers** and achieved **100% OpenAI compatibility** (that is, it supports calling models from other service providers in the OpenAI interface format, reducing development costs);
-2. **High availability**: It promises **99.9% service availability** to meet enterprise-level stability requirements;
-3. **Ease of use and controllability**: It supports "one-click deployment" for quick access, and also provides a "flexible billing" function to help users control AI usage costs, while taking into account "security and stability" features.
+1. **多服务商兼容**：已整合 **30+ AI 服务商**，且实现 **100% OpenAI 兼容**（即支持按 OpenAI 接口格式调用其他服务商模型，降低开发成本）；
+2. **高可用性**：承诺 **99.9% 服务可用性**，满足企业级稳定需求；
+3. **易用与可控**：支持 “一键部署” 快速接入，同时提供 “灵活计费” 功能，帮助用户管控 AI 使用成本，兼顾 “安全稳定” 特性。
 
-## 1. Deploy New API Locally (Docker Container Method)
+## 一、本地部署 New API（Docker 容器方式） [#1-deploy-new-api-locally-docker-container-method]
 
-> For more deployment methods, refer to the [New API Deployment Guide](https://docs.newapi.pro/installation/)
+> 更多部署方式，参考 [New API 部署指南](https://docs.newapi.pro/installation/)
 
-This deployment method uses an SQLite database (lightweight, no additional deployment required).
+本部署方式使用 SQLite 数据库（轻量无需额外部署）
 
-Enter in the command line:
+命令行中输入
 
 ```bash
 docker run --name new-api -d --restart always \
@@ -24,23 +24,23 @@ docker run --name new-api -d --restart always \
   calciumion/new-api:latest
 ```
 
-> ⚠️ Note:
-> - Replace `./new-api/data` with the actual folder you want to use.
+> ⚠️ 注意：
+> - 把 `./new-api/data` 替换成你要使用的实际文件夹
 
-After deployment, open `http://server-IP:3000` to configure New API.
+部署完成后，打开`http://server-IP:3000`进行配置 New API
 
-## 2. Connect LangBot to Local New API
+## 二、LangBot 连接本地 New API [#2-connect-langbot-to-local-new-api]
 
-1. **Add New API Model**
-   - Model Name: Enter the model name configured in New API
-   - Model Provider: Select New API
-   - Request URL: Enter `http://server-IP:3000/v1`
-   - API Key: Enter the token created in New API
+1. **添加 New API 模型**
+   - 模型名称：输入 New API 中配置的模型名称
+   - 模型供应商：选择 New API
+   - 请求 URL：输入`http://server-IP:3000/v1`
+   - API Key：输入 New API 中创建的令牌
 
 ![](/images/zh/workshop/newapi-integration/model.png)
 
-2. **Select the newly configured model in the Chat**
+2. **在聊天中选择刚才配置的模型**
 
 ![](/images/zh/workshop/newapi-integration/model2.png)
 
-3. Now you can use the models in New API.
+3. 接下来就可以使用 New API 中的模型了

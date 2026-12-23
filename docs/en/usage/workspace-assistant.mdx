@@ -1,14 +1,14 @@
 ---
-title: "Workspace Assistant"
-description: "Describe a goal in the workspace and the Workspace assistant checks existing resources, installs plugins when needed and sets up the bot step by step."
+title: "工作区助手"
+description: "在工作区里用一句话描述目标，工作区助手会查看现有资源、按需安装插件，并一步步搭好聊天机器人。"
 ---
 
-In your Workspace, describe the result to the assistant in the bottom right corner. For example: “Build a knowledge-base assistant for my Lark group that replies only when mentioned.” The assistant checks existing models, adapters, Agents/Pipelines and plugins. When a knowledge engine, LocalAgent or another required capability is missing, it searches the Marketplace, proposes installation and continues configuration afterward. It asks you to choose the bot's model, then creates the required resources and connects the message route. The model used for the management conversation is a separate choice.
+进入工作区后，可以向右下角的工作区助手描述目标，例如“帮我搭建一个飞书群里的知识库问答助手，只在被 @ 时回复”。助手会查看现有模型、适配器、Agent/Pipeline和插件；缺少知识库引擎、LocalAgent 或其他所需能力时，会搜索扩展市场、提出安装建议，安装后继续配置。随后助手会询问你选择用于机器人的模型，逐步创建所需资源并连接消息路由。助手对话使用的模型与目标机器人的模型是两项独立设置。
 
-Review the exact arguments before confirming each plugin installation, permission change or resource creation. Installation may continue in the background; resume the same conversation when it finishes. Complete platform QR scanning, OAuth authorization and secret entry in the bot configuration page linked by the assistant. Do not send credentials in chat. Finally, send a real message on the IM platform to verify the connection and reply; configuration checks alone do not establish that the bot works end to end.
+每次安装插件、修改权限或创建资源时，先核对助手展示的操作参数再确认。插件安装可能在后台继续；完成后可在同一会话中让助手接着配置。平台扫码、OAuth 授权和密钥填写通过机器人配置页完成，助手会给出对应配置页面的链接；不要把密钥发到聊天中。最后在实际聊天平台发送消息验证连接和回复，助手的配置检查不能代替真实消息测试。
 
-The assistant keeps the full conversation and operation history while condensing older context for the model. A fixed 16-step limit no longer interrupts the task. If it repeats the same check several times, it pauses with progress saved so you can continue in the same conversation. It can read installed Workspace skills when relevant; repository operation skills can be previewed and installed after your confirmation.
+助手会保留完整对话和操作记录，并整理较早的内容供模型继续参考。固定的 16 步限制不再中断任务；如果连续重复同一项检查，会暂停并保留进度，供你在原会话中继续。助手可按需读取工作区已安装的技能；仓库中的操作技能也可先预览，再经你确认安装。
 
-You can drag JSON, YAML, TXT, CSV, DOCX, XLSX or PDF files, or PNG, JPEG, GIF and WebP images, into the composer, or select them with the paperclip beside the model selector. Text and documents are sent as extracted text; images are previewed and sent as image content to the selected model. Each message supports up to five attachments and 10 MiB total; text files are limited to 1 MiB and documents and images to 5 MiB each. DOCX, XLSX (legacy XLS is not supported), and unencrypted PDFs up to 100 pages are supported. Office macros and formulas are not executed. PDFs and Office files are sent as extracted text, not rendered pages or sheets.
+你也可以将 JSON、YAML、TXT、CSV、DOCX、XLSX、PDF 文件或 PNG、JPEG、GIF、WebP 图片拖入输入框，或点击模型选择框旁的回形针选择附件。文本和文档会提取文本后随消息发送；图片会显示预览并作为图像内容发送给所选模型。每条消息最多 5 个附件，总大小最多 10 MiB；文本文件最大 1 MiB，文档和图片各自最大 5 MiB。支持 DOCX、XLSX（不支持旧版 XLS）和未加密、最多 100 页的 PDF；Office 文件不会执行宏或公式，PDF/Office 文件仅发送提取出的文本，不会将页面或工作表渲染成图片。
 
-The Cloud workspace assistant uses a temporary sandbox. Export files you want to keep before the sandbox is reclaimed. The assistant uses the workspace provider: platform sandboxes are billed for running time; bringing your own E2B account uses no platform credits. Free workspaces share one global sandbox between the assistant and Agents. Workspaces with custom reuse scopes use a separate assistant session.
+Cloud 工作区的助手使用临时沙盒。需要保留的文件请在沙盒回收前导出。助手沿用工作区选择的供应来源：平台沙盒按运行时间计费，使用自己的 E2B 账号不消耗平台积分。Free 的助手和 Agent 共用全局沙盒；允许自定义复用范围的工作区使用独立的助手会话。

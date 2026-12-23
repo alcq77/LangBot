@@ -1,10 +1,10 @@
-# Curation Workflow
+# 整理工作流程
 
-Use this checklist when the repository starts accumulating repeated cases, copied steps, or overlapping troubleshooting entries.
+当仓库开始积累重复用例、复制的步骤或重叠的故障排查条目时，使用该检查清单。
 
-## Audit Pass
+## 审计流程
 
-1. Inspect the current surface:
+1. 检查当前资源：
    - `bin/lbs case list`
    - `bin/lbs case list --json --priority p0 --automation`
    - `bin/lbs case list --ready`
@@ -13,45 +13,49 @@ Use this checklist when the repository starts accumulating repeated cases, copie
    - `bin/lbs fixture list`
    - `rg "sandbox|provider|pipeline|plugin|knowledge|mcp" skills`
    - `rg "If .* fails|Known Pitfalls|Debug Chat|/api/v1" skills`
-2. Group nearby assets by intent, not by file path:
-   - user-facing scenario
-   - backend or provider dependency
-   - failure signature
-   - pass/fail evidence
-3. Pick one canonical owner:
-   - stable procedures belong in `references/`
-   - deterministic files and packages belong in `fixtures/` plus `fixtures/fixtures.json`
-   - repeated failure signatures belong in `troubleshooting/`
-   - runnable QA paths belong in `cases/`
-   - reusable groups of QA paths belong in `suites/`
-   - skill entry points belong in `SKILL.md`
+2. 按意图而非文件路径将相近资源分组：
+   - 面向用户的场景
+   - 后端或服务商依赖
+   - 故障特征
+   - 通过/失败证据
+3. 选定唯一权威归属：
+   - 稳定操作流程放置于 `references/`。
+   - 确定性的文件及软件包归 `fixtures/`，并在 `fixtures/fixtures.json` 中登记。
+   - 重复的故障特征放置于 `troubleshooting/`。
+   - 可运行的 QA 路径放置于 `cases/`。
+   - 可复用的 QA 路径组合放置于 `suites/`。
+   - 技能入口放置于 `SKILL.md`。
 
-## Merge Or Split
+## 合并或拆分
 
-Merge when two files share the same trigger, root cause, and fix. Keep the stronger id and move missing patterns into it.
+两个文件的触发条件、根因和修复方式相同时进行合并。保留更完善的 ID，并将缺少的特征迁入。
 
-Split when a file mixes unrelated failure modes or requires different fixes. Each troubleshooting id should map to one diagnosis path.
+如果文件混合无关故障模式或需要不同修复措施，则进行拆分。每个故障排查 ID 应对应一条诊断路径。
 
-Move repeated step lists out of cases and into a reference when more than one case would need the same prompt, UI path, or log interpretation.
+若多个用例需要相同提示词、UI 路径或日志解释，将重复步骤从用例移入参考文档。
 
-Add or update a suite when developers repeatedly run the same ordered group of cases. Do not copy case steps into suites; use `bin/lbs suite plan <suite-id>` to expand the group.
-Use `bin/lbs suite start <suite-id>` and `bin/lbs suite report <suite-id> --evidence-dir <dir>` when validating that a suite is operational end to end.
+当开发者反复运行同一组有序用例时，新增或更新测试套件。勿将用例步骤复制到套件，使用
+`bin/lbs suite plan <suite-id>` 展开组合。
+端到端验证套件可用性时，使用 `bin/lbs suite start <suite-id>`
+及 `bin/lbs suite report <suite-id> --evidence-dir <dir>`。
 
-Add or update `fixtures/fixtures.json` when a case depends on a deterministic file, plugin package, or local test server. The manifest should use repo-relative paths under the owning skill and should not contain machine-local absolute paths.
+当用例依赖确定性文件、插件包或本地测试服务器时，新增或更新 `fixtures/fixtures.json`。
+清单应使用归属技能下的仓库相对路径，不包含机器专用绝对路径。
 
-When adding Debug Chat Playwright automation, reuse `scripts/e2e/lib/debug-chat.mjs` for navigation, prompt send, response leaf matching, and known failure classification. Keep case-specific prompts and expected sentinels in case YAML automation fields when possible.
+添加调试聊天 Playwright 自动化时，复用 `scripts/e2e/lib/debug-chat.mjs` 进行导航、提示词发送、
+响应叶节点匹配及已知故障分类。尽量将用例专属提示词及预期哨兵标记置于用例 YAML 自动化字段中。
 
-## Case Review
+## 用例审查
 
-For every changed case:
+对每个变更用例：
 
-1. Ensure `steps` describe what to execute, not every command in the underlying implementation.
-2. Ensure `checks` contain observable UI, log, network, or filesystem evidence.
-3. Ensure `diagnostics` are fallback investigation hints, not pass criteria.
-4. Ensure `priority`, `risk`, `ci_eligible`, and `evidence_required` match the actual repeatability and evidence burden.
-5. Put must-have env vars in `env` / `automation_env`; put one-of choices such as URL-or-name in `env_any` / `automation_env_any`.
-6. Ensure linked `skills` and `troubleshooting` ids exist.
-7. Run:
+1. 确认 `steps` 描述执行内容，而非底层实现的每条命令。
+2. 确认 `checks` 包含可观察的 UI、日志、网络或文件系统证据。
+3. 确认 `diagnostics` 是回退调查提示，而非通过标准。
+4. 确认 `priority`、`risk`、`ci_eligible` 和 `evidence_required` 与实际可重复性及证据要求一致。
+5. 在 `env` / `automation_env` 中放置必需环境变量；在 `env_any` / `automation_env_any` 中放置择一选项，例如 URL 或名称。
+6. 确认链接的 `skills`、`troubleshooting` ID 存在。
+7. 运行：
 
    ```bash
    bin/lbs validate
@@ -60,11 +64,11 @@ For every changed case:
    bin/lbs test plan <case-id>
    ```
 
-## Final Gate
+## 最终门禁
 
-Before handing off:
+交接之前：
 
-- `git diff --stat` should show a focused change set.
-- `skills.index.json` should be regenerated only by `bin/lbs index`.
-- No new asset should contain local credentials, OAuth tokens, API keys, or copied localStorage values.
-- The final note should say which checks ran and which cases or troubleshooting ids changed.
+- `git diff --stat` 应显示聚焦的变更集合。
+- `skills.index.json` 只能通过 `bin/lbs index` 重新生成。
+- 新资源不得包含本地凭据、OAuth 令牌、API 密钥或复制的 localStorage 值。
+- 最终说明应标明运行过的检查，以及变更了哪些用例或故障排查 ID。

@@ -10,7 +10,9 @@ import pytest
 import sqlalchemy
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from langbot.pkg.entity import persistence
 from langbot.pkg.entity.persistence.base import Base
+from langbot.pkg.utils import importutil
 from langbot.pkg.entity.persistence.user import User
 from langbot.pkg.entity.persistence.workspace import (
     Workspace,
@@ -39,6 +41,9 @@ pytestmark = pytest.mark.asyncio
 @pytest.fixture
 async def collaboration_context(tmp_path):
     engine = create_async_engine(f'sqlite+aiosqlite:///{tmp_path / "workspace-collaboration.db"}')
+    # Match production model registration; the fixture must not depend on
+    # another test module having imported foreign-key target tables.
+    importutil.import_modules_in_pkg(persistence)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 

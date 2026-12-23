@@ -1,47 +1,35 @@
-# Follow-up: continuation budgets, PDF fixtures and shared process acceptance
+# 后续修复：继续读取预算、PDF 测试数据及共享进程验收
 
-This follow-up corrects three confirmed problems in `a5459e02`:
+本次后续修复解决了 `a5459e02` 中三项已确认的问题：
 
-1. A 256 KiB text resource exhausted the 1 MiB run source budget after four
-   8 KiB slices. Successful verified source registration is now charged once per
-   immutable Artifact/run. Returned JSON UTF-8 (including media) has its own
-   cumulative 1 MiB ceiling. Every continuation still reauthorizes and rereads.
-   Host-private per-run counters cannot be reset through Runner variables.
-   Registration itself receives the remaining/per-file limit; manifest size is
-   checked before archive IO or reference insertion. Successful registration stays
-   charged when a subsequent read/render/cancellation fails.
-2. The native PDF fixtures were only header-shaped bytes. Both now use genuine
-   single-page PdfWriter output. Against PR #3064's strict reader at
-   `ea29df737d22c1b744590754812fd490636e045e`, loaded only in memory without changing
-   the checkout or merging that PR, the targeted suite passed 18 cases; 2 unavailable
-   PostgreSQL/MinIO variants skipped. This checks fixture/reader compatibility, not
-   the entire combined branch or actual-model understanding.
-3. The new process test started a second function-scoped Core pair with another
-   instance UUID against the same database. Both phases now run in one marked
-   acceptance entry using the same pair and database binding. Stage four fetches
-   the actual current revision and preserves its independent assertions. A unit
-   regression locks in same-pair execution and ordering. No database deletion,
-   binding rewrite, or relaxed instance fence was introduced.
+1. 一个 256 KiB 文本资源读取四个 8 KiB 分片后便耗尽 1 MiB 的运行来源预算。
+   现在，来源注册成功且经验证后，每个不可变 Artifact 在每次运行中只计费一次。
+   返回的 JSON UTF-8（含媒体）拥有独立的累计 1 MiB 上限。每次继续读取仍重新授权及读取。
+   Host 私有的运行级计数无法通过 Runner 变量重置。注册本身接收剩余/单文件限额；
+   在归档 IO 或插入引用前检查清单大小。成功注册后，即使后续读取/渲染/取消失败，仍保留已计入预算的额度。
+2. 原生 PDF 测试数据过去只是类似文件头的字节。两个测试数据均改为真实的单页 PdfWriter 输出。
+   针对 PR #3064 的严格读取器（`ea29df737d22c1b744590754812fd490636e045e`），
+   仅在内存中加载，不修改检出目录或合并该 PR，专项套件通过 18 项测试；
+   不可用的 2 个 PostgreSQL/MinIO 变体跳过。此检查验证测试数据/读取器兼容性，
+   而非完整合并分支或实际模型的理解能力。
+3. 新进程测试曾在同一数据库上以另一个实例 UUID 启动第二组函数作用域 Core 对。
+   现在两个阶段在同一个已标记验收入口中使用相同 Core 对与数据库绑定。
+   第四阶段获取实际当前修订版本，并保留独立断言。单元回归测试保证同一 Core 对执行及顺序。
+   未引入数据库删除、绑定重写或放宽实例隔离屏障。
 
-## Validation
+## 验证
 
-- Broader changed-boundary regression: **240 passed, 63 skipped, 0 failures**,
-  74.86 seconds. [Console](followup-evidence/regression.log),
-  [JUnit](followup-evidence/regression.xml).
-- Strict #3064 reader compatibility: **18 passed, 2 skipped**.
-  [Console](followup-evidence/strict-pdf-compatibility.log),
-  [JUnit](followup-evidence/strict-pdf-compatibility.xml).
-- Independent read-only review and focused run: **38 passed**, no additional
-  blocking issue in the changed paths.
-- Ruff check/format, whitespace and generated Workspace proxy checks passed.
+- 更广泛的变更边界回归：**240 通过、63 跳过、0 失败**，74.86 秒。
+  [控制台](followup-evidence/regression.log)、[JUnit](followup-evidence/regression.xml)。
+- #3064 严格读取器兼容性：**18 通过、2 跳过**。
+  [控制台](followup-evidence/strict-pdf-compatibility.log)、[JUnit](followup-evidence/strict-pdf-compatibility.xml)。
+- 独立只读审查及专项运行：**38 通过**，变更路径中无额外阻塞问题。
+- Ruff 检查/格式化、空白及生成的 Workspace 代理检查通过。
 
-The regression includes large-file end-to-end 32-slice continuation, actual
-source/output exhaustion, UTF-8 accounting, concurrent requests, variable
-mutation, query reuse across runs, failed registration/read/render, cancellation,
-pre-registration byte-limit/no-row behavior, SQLite loader integration, existing
-Artifact/Skill behavior and migrations. Historical evidence is preserved, not
-rewritten to suggest earlier failures or skipped cases passed.
+回归包括大文件端到端 32 分片继续读取、真实来源/输出预算耗尽、UTF-8 计数、并发请求、
+变量变更、跨运行查询复用、注册/读取/渲染失败、取消、注册前字节限制及无记录行为、
+SQLite 加载器集成、现有 Artifact/Skill 行为及迁移。
+历史证据保留原样，不通过重写声称早期失败或跳过的用例通过。
 
-Real PostgreSQL/two-Core execution must be confirmed by the new CI run. Local
-skips and the mocked process-entry unit regression do not establish that it passed.
-The existing real-model and long-lived endurance gaps remain. Do not merge yet.
+真实 PostgreSQL/双 Core 执行必须由新 CI 运行确认。本地跳过用例及模拟进程入口单元回归无法证明其通过。
+已有的真实模型和长运行耐久验收缺口仍然存在。暂不要合并。

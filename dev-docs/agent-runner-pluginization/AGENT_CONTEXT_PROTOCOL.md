@@ -41,11 +41,11 @@ LangBot 不提供 host-side inline history window。简单 runner 如果需要�
 
 默认 `RunnerContext`（PROTOCOL_V1 §5.2）应尽量小且稳定。默认规则：
 
-- Host MUST NOT inline full history by default.
-- Host SHOULD inline only current event / input and context handles.
-- Runner owns working-context assembly.
-- Runner MAY use Host history / event / state / storage API and sandbox/workspace file tools when authorized.
-- Official runners MUST consume Host infrastructure through the same public API as third-party runners.
+- Host 默认不得内联完整历史。
+- Host 应仅内联当前事件/输入及上下文句柄。
+- Runner 负责组装工作上下文。
+- 经过授权时，Runner 可以使用 Host 历史/事件/状态/存储 API 及沙箱/工作区文件工具。
+- 官方 Runner 必须通过与第三方 Runner 相同的公开 API 使用 Host 基础设施。
 
 ### 2.1 必须 inline 的内容
 
@@ -100,7 +100,7 @@ Search 可先用数据库全文索引，后续接 embedding recall。它是 host
 
 大文件、多模态输入和工具产物不要内联进 prompt 或 tool result：message/content 里只放小文本和必要摘要；当前事件附件由 Host staged 到授权 sandbox/workspace，并在 input attachment 中给出轻量 metadata/path。工具之间传递大结果时传 sandbox path 或 attachment ref，不传完整 blob。Host 只保证当前 run 授权范围，默认不允许插件直接读任意本地路径；临时文件由 sandbox 生命周期和清理机制管理。
 
-### 4.5 External harness context projection
+### 4.5 外部测试框架上下文投影
 
 外部 harness 的总体边界以 [HOST_SDK_INFRASTRUCTURE.md](./HOST_SDK_INFRASTRUCTURE.md) §4.8 为准。本节只描述 context projection 的推荐形态。
 

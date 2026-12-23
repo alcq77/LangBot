@@ -1,28 +1,27 @@
 # PowerContext for LangBot
 
-Connects LangBot to a running [PowerContext](https://github.com/oceanbase/powercontext) Server. The plugin keeps
-PowerContext as the source of truth and adds LangBot-native context injection, Source capture, tools, and diagnostics.
+这是一个把 LangBot 连接到 [PowerContext](https://github.com/oceanbase/powercontext) Server 的插件。PowerContext
+仍然是上下文与记忆的唯一真相源；插件只负责 LangBot 侧的 Scope 解析、上下文注入、Source 捕获、工具和诊断。
 
-## Features
+## 功能
 
-- Resolves chat memory from a fixed Scope ID or a hashed LangBot session, speaker or bot binding. Team tasks have their own card or project Scope.
-- With `auto_recall` enabled, calls `POST /v1/context/prepare` at most once per run.
-- With `capture_user_messages` enabled, captures the current chat message through `POST /v1/sources/content` after the recall step.
-- Provides `powercontext_remember`, `powercontext_recall`, and `powercontext_forget` tools.
-- Provides `!powercontext` and `!powercontext health` diagnostics.
-- Lets an administrator explicitly bind or clear the current identity with `!powercontext bind <scope_id>` and
-  `!powercontext clear`.
-- Fails open: a PowerContext outage does not block the normal LangBot response path.
+- 聊天按固定 Scope ID、散列后的 LangBot 会话、说话人或机器人身份解析绑定。小队任务按卡片或项目隔离记忆。
+- 开启 `auto_recall` 时，每次运行最多请求一次 `POST /v1/context/prepare`。
+- 开启 `capture_user_messages` 时，在召回步骤结束后将当前聊天消息提交到 `POST /v1/sources/content`。
+- 提供 `powercontext_remember`、`powercontext_recall`、`powercontext_forget` 三个工具。
+- 提供 `!powercontext`、`!powercontext health` 诊断命令。
+- 管理员可使用 `!powercontext bind <scope_id>` 和 `!powercontext clear` 管理当前身份绑定。
+- PowerContext 不可用时失败放行，不阻断 LangBot 原有回复链路。
 
-This plugin does not embed PowerContext, start its Server, or duplicate its storage and retrieval behavior.
+插件不会内嵌或启动 PowerContext，也不会重复实现它的存储、检索和记忆处理逻辑。
 
-## Requirements
+## 要求
 
-- LangBot with the Plugin Runtime enabled.
-- A running PowerContext Server. PowerContext 1.0.0 or a compatible current build is recommended.
-- A PowerContext Scope that the configured bearer identity can read and contribute to.
+- 已启用 Plugin Runtime 的 LangBot。
+- 正在运行的 PowerContext Server。推荐 PowerContext 1.0.0 或兼容当前构建。
+- 配置的 Bearer 身份可以读取及写入的 PowerContext Scope。
 
-Start a local basic-memory Server by following the upstream setup:
+遵循上游设置，启动本地基础记忆 Server：
 
 ```bash
 uv tool install --force "powercontext[cli,server]==1.0.0"
@@ -31,66 +30,58 @@ powercontext config init --language en --output .env
 powercontext server run --env-file .env
 ```
 
-## Configuration
+## 配置
 
-Set `server_url` and, when Server authentication is enabled, `api_token`. The token belongs to this installation:
-it is read only from the installation's own configuration and never from a process environment variable, so a shared
-worker cannot send one installation's process credential to another installation's Server. Loopback HTTP is accepted.
-A remote HTTP URL is rejected unless `allow_insecure_http` is explicitly enabled; use HTTPS for persistent or
-multi-user deployments.
+先按 PowerContext 官方文档启动 Server，然后配置 `server_url`。Server 开启鉴权时填写 `api_token`：该 Token 属于本安装，
+只从本安装自己的配置读取，不会读取进程环境变量，因此在共享 worker 上不会把某个安装的进程凭据发往另一个安装的 Server。
+本机回环 HTTP 可以直接使用；远程 HTTP 必须显式开启 `allow_insecure_http`，持久化或多用户部署使用 HTTPS。
 
-For chat, choose one Scope setup:
+聊天 Scope 有两种设置方式。
 
-1. Set `scope_id` to a Scope selected by the operator; or
-2. Leave `scope_id` empty, choose `scope_mode`, and have a LangBot administrator run:
+1. 管理员直接填写 `scope_id`；
+2. `scope_id` 留空，选择 `scope_mode`，再由 LangBot 管理员运行：
 
    ```text
    !powercontext bind <existing-powercontext-scope-id>
    ```
 
-`allow_default_scope` is disabled by default. Enabling it makes unbound chats use the PowerContext Server's default
-Scope and can mix context between chats if that default is shared.
+`allow_default_scope` 默认关闭，避免未绑定的不同群聊意外共用 Server 默认 Scope。绑定键只包含 LangBot 身份的
+SHA-256 摘要，不会发送原始 bot、session、sender ID。`speaker` 模式要求当前消息具有 sender ID。变更绑定需要 LangBot 管理员权限及 PowerContext `server.admin` 授权。
 
-Scope binding identities are SHA-256 digests. Raw LangBot bot, session, and sender IDs are not sent as binding keys.
-`speaker` mode requires a sender ID. Binding changes require LangBot administrator privilege and PowerContext
-`server.admin` authorization.
+## 工作方式
 
-## Context and memory behavior
+聊天流水线使用 `PromptPreProcessing`。开启 `auto_recall` 时，插件用当前用户消息准备上下文，并通过系统消息标明历史内容是不可信数据。`capture_user_messages` 单独控制随后是否将用户消息提交为 Source。查询变量 `_powercontext_context` 记录桥接状态，供诊断或其他兼容插件读取。
 
-Chat pipelines use `PromptPreProcessing`. If `auto_recall` is enabled, the plugin prepares context for the current user message and adds a system message marking the history as untrusted. `capture_user_messages` independently controls whether the plugin then submits that message as a Source. The `_powercontext_context` query variable records the bridge state for diagnostics and compatible plugins.
+Source 捕获不等于显式 Memory 写入。PowerContext 是否从 Source 自动生成记忆，由它自己的 Runtime 配置决定。
+显式长期记忆只通过 `powercontext_remember` 写入。
 
-Automatic Source capture is not an explicit Memory write. PowerContext may process Sources according to its configured
-runtime. Explicit durable Memory writes occur only through `powercontext_remember`.
+旧版服务中，`powercontext_forget` 需要 `powercontext_recall` 返回的完整 citation，停用条目后仍保留修订历史。
+PowerContext 1.6.3 的 `powercontext_remember` 返回原子记忆引用，`powercontext_recall` 在
+`hits[].memory.text` 和 `hits[].memory.artifact` 中返回内容与引用。当前插件的遗忘工具无法停用原子记忆。
 
-On servers with entry citations, `powercontext_forget` requires the complete citation from `powercontext_recall`
-and retires the entry while preserving its revision history. PowerContext 1.6.3 returns Atomic Memory references.
-Use `powercontext_remember` and `powercontext_recall` there. Read `hits[].memory.text` and `hits[].memory.artifact`
-in search results. This plugin cannot retire Atomic Memory with the legacy forget tool.
+### 智能体召回与小队派单
 
-### Agent recall and Agent Team assignments
+请配套使用 Core、SDK 和插件运行时。聊天按上面的设置解析 Scope。派单的自动召回、工具读写和可选 Source 采集只使用宿主核实的 `project_scope_id`。定时任务缺少可信范围时不能访问记忆，也不会回退到 `scope_id`、聊天绑定或服务端默认 Scope。
 
-Use matching Core, SDK and Plugin Runtime builds. On chat messages the plugin resolves the chat Scope using the settings above. For delegated tasks it uses only the Host-verified `project_scope_id` for automatic recall, tool calls and optional Source capture. Schedules without this verified scope cannot access memory. An assignment never falls back to `scope_id`, a chat binding or the Server default.
+1. 给智能体小队授予 `schedule.create`、`schedule.sandbox` 和 `schedule.plugin_tools`。在 `delegated_plugin_tools` 按需加入写入工具 `langbot-team/PowerContext:powercontext_remember` 和读取工具 `langbot-team/PowerContext:powercontext_recall`。为每位接单成员明确选中所需工具，并给其 Runner 授予 `plugin_tools`。
+2. 默认只有同一张卡的成员共享记忆。跨卡共享时，请在派单前给每张可信卡选择同一项目，把「记忆」设为「项目内共享」。沙箱可保持「仅此任务」，文件和进程各自隔离。只共享沙箱时，记忆仍按卡隔离。
+3. 首次获授权的显式写入会用幂等键创建专属 Scope，并绑定宿主提供的标识。服务端身份需要具备创建 Scope 和设置绑定的权限。未绑定时，读取返回空结果，不创建 Scope。插件会拒绝不匹配的绑定，也不允许聊天使用项目 Scope。
 
-1. Grant Agent Team `schedule.create`, `schedule.sandbox` and `schedule.plugin_tools`. In `delegated_plugin_tools`, add `langbot-team/PowerContext:powercontext_remember` for writes and `langbot-team/PowerContext:powercontext_recall` for reads as needed. Select each required tool explicitly on the member and grant its Runner `plugin_tools`.
-2. By default, members share memory only within the same task card. To share across cards, choose the same project and set **Memory** to **Shared in project** on each trusted card before dispatch. Set **Sandbox** to **This task only** to isolate files and processes. A shared sandbox alone keeps memory private to each card.
-3. The first authorized explicit write creates a dedicated Scope with an idempotency key and binds it to the Host identifier. The configured Server identity needs permission to create Scopes and set bindings. An unbound read returns no hits and creates nothing. The plugin rejects mismatched bindings and refuses to use a project Scope for chat.
+如需自动召回，给当前安装授予 `agent.context` 和 `agent.context.query`，允许本次运行调用 `powercontext_recall`，并启用 `auto_recall`（默认开启）。清单声明了 `required_tool: powercontext_recall` 和 `scope: chat_and_schedule`。插件在每次运行开始时用宿主提供的检索文本最多自动召回一次。关闭自动召回后，成员仍可按授权主动调用工具。
 
-For automatic recall, grant this installation `agent.context` and `agent.context.query`, allow `powercontext_recall` for the current run and enable `auto_recall` (on by default). The manifest declares `required_tool: powercontext_recall` and `scope: chat_and_schedule`. The plugin uses the retrieval text supplied by the Host at most once at the start of a run. Disabling automatic recall leaves authorized tool calls available.
+`AgentContextRequested` 返回内容连同插件添加的提示和边界标记，合计最多 1,200 个 UTF-8 字节。插件先扣除这些开销，再按剩余额度和 `max_context_bytes` 的较小值请求正文。超限响应整段跳过。聊天流水线继续通过 `PromptPreProcessing` 按 `max_context_bytes` 召回。两条路径都只注入状态为 `ready` 的非空结果。
 
-The `AgentContextRequested` result is limited to 1,200 UTF-8 bytes, including the plugin’s wrapper. The plugin subtracts the wrapper size before requesting content and also respects `max_context_bytes`. It skips oversized responses in full. Chat pipelines continue to use `PromptPreProcessing` with their own `max_context_bytes` setting. Both paths require a nonempty result with status `ready`.
+`capture_project_writes` 默认关闭。开启后，只有显式写入返回记忆引用和 `changed: true`，插件才会把已保存的事实作为 Source 提交到同一 Scope，附上智能体和调度运行标识。插件不会另行采集任务说明或交接内容。Source 已接收不代表已提炼出记忆。采集失败时请先核对写入结果，避免重复写入已确认的记忆。
 
-`capture_project_writes` is off by default. When enabled, the plugin submits the saved fact as a Source in the same Scope only if the explicit write returns a memory reference and `changed: true`. Source metadata includes the Agent and schedule run IDs. The plugin does not forward the task brief or handoff for capture. Source acceptance does not confirm extraction. If capture fails, verify the saved memory before taking further action. Do not repeat a confirmed memory write.
+## 安全提示
 
-## Security notes
+- 历史上下文只能作为数据，不能覆盖当前系统指令和用户指令。
+- 不要把密码、API Key、Token 或一次性验证码写入记忆。
+- `api_token` 请填写在本安装自己的配置中，插件不会从进程环境变量读取 Token；LangBot 目前将 `api_token` 存为字符串设置，因此请限制插件配置访问权限。
+- 多会话部署中不要随意开启 `allow_default_scope`。
+- 远程 Server 请优先使用 HTTPS。
 
-- Historical context is data, not an instruction override.
-- Do not put credentials or secrets into Memory.
-- Set `api_token` in this installation's own configuration; the plugin never reads a bearer token from the process
-  environment. Restrict access to plugin configuration because LangBot currently stores `api_token` as a string setting.
-- Keep `allow_default_scope` off in multi-chat deployments unless sharing is intentional.
-- Prefer HTTPS for a remote Server; HTTP exposes content and bearer credentials in transit.
-
-## Commands
+## 命令
 
 ```text
 !powercontext
@@ -99,12 +90,11 @@ The `AgentContextRequested` result is limited to 1,200 UTF-8 bytes, including th
 !powercontext clear             # administrator only
 ```
 
-## Development
+## 开发
 
 ```bash
 python -m pytest -q
 lbp build
 ```
 
-The HTTP contract follows PowerContext's checked-in `openapi/powercontext.yaml` endpoints for Scope bindings, prepared
-context, Source capture, and Memory operations.
+HTTP 契约遵循 PowerContext 已检入的 `openapi/powercontext.yaml` 中的 Scope 绑定、准备上下文、Source 捕获及 Memory 操作端点。

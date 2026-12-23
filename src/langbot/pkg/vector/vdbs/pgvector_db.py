@@ -89,7 +89,10 @@ def _build_pg_conditions(filter_dict: dict[str, Any]) -> list:
         if op == '$eq':
             conditions.append(col == value)
         elif op == '$ne':
-            conditions.append(col != value)
+            # SQL NULL represents absent metadata. Match absent keys for
+            # negative value predicates, as the canonical filter does.
+            # Preserve explicit NULL operands' existing SQL semantics.
+            conditions.append(col.is_not(None) if value is None else sqlalchemy.or_(col.is_(None), col != value))
         elif op == '$gt':
             conditions.append(col > value)
         elif op == '$gte':
@@ -101,7 +104,8 @@ def _build_pg_conditions(filter_dict: dict[str, Any]) -> list:
         elif op == '$in':
             conditions.append(col.in_(value))
         elif op == '$nin':
-            conditions.append(col.notin_(value))
+            predicate = col.notin_(value)
+            conditions.append(predicate if None in value else sqlalchemy.or_(col.is_(None), predicate))
     return conditions
 
 
@@ -277,8 +281,8 @@ class PgVectorDatabase(VectorDatabase):
                     'embedding_dimension': expected_dimension,
                     'embedding': embeddings_list[index],
                     'text': metadata.get('text', document or ''),
-                    'file_id': metadata.get('file_id', ''),
-                    'chunk_uuid': metadata.get('uuid', metadata.get('chunk_uuid', '')),
+                    'file_id': metadata.get('file_id'),
+                    'chunk_uuid': metadata.get('uuid', metadata.get('chunk_uuid')),
                 }
             )
 

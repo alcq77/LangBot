@@ -1,50 +1,44 @@
-# LangRAG Offline Benchmarks
+# LangRAG 离线基准
 
-This directory contains a reproducible retrieval benchmark harness for LangRAG.
-It does not start LangBot and does not require external model services.
+本目录包含可复现的 LangRAG 检索基准测试工具。
+不启动 LangBot，也不需要外部模型服务。
 
-## Purpose
+## 用途
 
-These benchmarks are intended to help iterate LangRAG with controlled,
-repeatable comparisons. Use them to check whether a code or configuration
-change improves retrieval behavior under the same dataset and runtime
-conditions.
+这些基准旨在通过受控、可重复的比较帮助迭代 LangRAG。
+用于检查代码或配置变更是否在相同数据集及运行时条件下改善检索行为。
 
-They are especially useful for:
+尤其适用于：
 
-- catching retrieval regressions before release
-- comparing chunking, parent-child, QA index, rewrite, rerank, and hybrid settings
-- comparing LangRAG's fallback parser with the external GeneralParsers plugin
-- exposing multi-hop failures where one relevant document is retrieved but not
-  all required evidence is found
-- tracking cost and performance signals such as chunk count, vector count,
-  embedding calls, LLM calls, and latency
+- 发布前发现检索回归
+- 比较分块、父子块、QA 索引、改写、重排序及混合设置
+- 比较 LangRAG 兜底解析器与外部 GeneralParsers 插件
+- 揭示多跳失败，即只检索到一份相关文档而未找到所有必需证据
+- 跟踪成本及性能指标，如文本块数、向量数、嵌入调用、LLM 调用及延迟
 
-They are not intended to produce an absolute production quality score. Real
-deployment quality still depends on the actual embedding model, vector store,
-parser configuration, document corpus, and user query distribution. For
-production decisions, run the same benchmark shape with representative data and
-the real provider stack.
+并不旨在生成绝对的生产质量分数。
+真实部署质量仍取决于实际嵌入模型、向量存储、解析器配置、文档语料及用户查询分布。
+生产决策时，应使用具代表性的数据及真实服务商技术栈运行相同基准形态。
 
-## Run
+## 运行
 
 ```bash
 python3 -m benchmarks.run
 ```
 
-The default run uses:
+默认运行使用：
 
-- dataset: `benchmarks/datasets/mini_zh.json`
-- config: `benchmarks/configs/local_retrieval.json`
-- output: `benchmarks/runs/<run_id>/results.json`
+- 数据集：`benchmarks/datasets/mini_zh.json`
+- 配置：`benchmarks/configs/local_retrieval.json`
+- 输出：`benchmarks/runs/<run_id>/results.json`
 
-You can pin a run ID for exact comparisons:
+可以固定运行 ID 进行精确比较：
 
 ```bash
 python3 -m benchmarks.run --run-id local-dev
 ```
 
-To compare LangRAG's fallback parser with the external GeneralParsers plugin:
+比较 LangRAG 兜底解析器与外部 GeneralParsers 插件：
 
 ```bash
 python3 -m benchmarks.run \
@@ -53,16 +47,13 @@ python3 -m benchmarks.run \
   --run-id parser-compare-local
 ```
 
-The parser directory defaults to `misc/GeneralParsers` in this repository. Override it with
-`--parser-repo /path/to/GeneralParsers` or the `LANGBOT_PARSER_REPO`
-environment variable.
+解析器目录默认为本仓库中的 `misc/GeneralParsers`。可通过
+`--parser-repo /path/to/GeneralParsers` 或环境变量 `LANGBOT_PARSER_REPO` 覆盖。
 
-The bundled parser comparison dataset uses raw HTML so it can run in a minimal
-Python environment. PDF, DOCX, Markdown, and vision/OCR parser benchmarks can be
-added as separate datasets once those parser dependencies and representative
-files are available.
+随附解析器比较数据集使用原始 HTML，因此可以在最小 Python 环境下运行。
+待具备解析器依赖及有代表性的文件后，可将 PDF、DOCX、Markdown 与视觉/OCR 解析器基准作为独立数据集加入。
 
-To run the harder multi-hop / distractor retrieval set:
+运行难度较高的多跳/干扰项检索集：
 
 ```bash
 python3 -m benchmarks.run \
@@ -71,76 +62,71 @@ python3 -m benchmarks.run \
   --run-id hard-local
 ```
 
-## What It Measures
+## 测量内容
 
-The runner evaluates document-level retrieval quality:
+运行器评估文档级检索质量：
 
-- `hit@k`: whether any relevant document appears in the top `k`
-- `all_relevant@k`: whether all relevant documents appear in the top `k`
-- `precision@k`: relevant retrieved documents divided by `k`
-- `recall@k`: relevant retrieved documents divided by all relevant documents
-- `mrr@k`: reciprocal rank of the first relevant document
-- `ndcg@k`: binary relevance ranking quality
+- `hit@k`：前 `k` 项是否出现任意相关文档
+- `all_relevant@k`：前 `k` 项是否出现所有相关文档
+- `precision@k`：检索到的相关文档数除以 `k`
+- `recall@k`：检索到的相关文档数除以所有相关文档数
+- `mrr@k`：第一份相关文档的排名倒数
+- `ndcg@k`：二元相关性排名质量
 
-Parser comparison datasets can also include `relevant_headings`, which enables
-`heading_hit@k` to measure whether retrieved chunks carry the expected
-section heading metadata.
+解析器比较数据集还可包含 `relevant_headings`，从而启用
+`heading_hit@k` 衡量检索到的文本块是否携带预期章节标题元数据。
 
-It also records operational counters:
+还记录运行计数：
 
-- chunks created
-- vectors stored
-- vectors with `heading_path`
-- parsed section count
-- embedding calls
-- LLM calls
-- parser time
-- ingestion and retrieval wall-clock seconds
+- 已创建文本块
+- 已存储向量
+- 带有 `heading_path` 的向量
+- 已解析章节数
+- 嵌入调用
+- LLM 调用
+- 解析器耗时
+- 摄取及检索墙钟秒数
 
-## Reproducibility
+## 可复现性
 
-The local runtime in `benchmarks/local_runtime.py` provides deterministic
-substitutes for Host capabilities:
+`benchmarks/local_runtime.py` 中的本地运行时提供确定性 Host 能力替代：
 
-- hashing-vector embeddings
-- in-memory vector/full-text/hybrid search
-- simple deterministic LLM responses for QA, query rewriting, and reranking
+- 散列向量嵌入
+- 内存向量/全文/混合搜索
+- 用于 QA、查询改写及重排序的简单确定性 LLM 响应
 
-Every `results.json` includes:
+每份 `results.json` 包含：
 
-- dataset path and SHA-256
-- config path and SHA-256
-- git commit and dirty flag
-- Python and platform information
-- per-query retrieved document order and metrics
+- 数据集路径及 SHA-256
+- 配置路径及 SHA-256
+- Git 提交及工作树脏标记
+- Python 及平台信息
+- 每查询检索文档顺序及指标
 
-This makes runs comparable without depending on LangBot, a vector database, or
-remote LLM/provider state.
+如此无需依赖 LangBot、向量数据库或远程 LLM/服务商状态即可比较运行。
 
-## Realism
+## 真实性
 
-The harness executes LangRAG's real ingestion and retrieval code, including the
-selected chunk/index/rewrite/rerank paths. The Host side is intentionally
-simulated with deterministic local adapters, so these results are best treated
-as regression and relative-comparison signals. They are not a replacement for
-production evaluation with the actual embedding model, vector database, parser
-configuration, and representative user queries.
+测试工具执行 LangRAG 真实摄取及检索代码，包括选定的分块/索引/改写/重排序路径。
+Host 侧有意通过确定性本地适配器模拟，因此这些结果最适合作为回归及相对比较信号。
+不能替代采用实际嵌入模型、向量数据库、解析器配置及代表性用户查询的生产评估。
 
-## Hard Dataset Design
+## 高难度数据集设计
 
-`benchmarks/datasets/hard_multihop_zh.json` follows common retrieval benchmark
-patterns used by multi-hop and heterogeneous IR datasets such as HotpotQA,
-BEIR, and MIRACL: questions may require two supporting documents, include
-comparison/constraint wording, and sit among near-duplicate distractors. For
-these cases `all_relevant@k` is more informative than `hit@k`, because
-retrieving only one of two gold documents is insufficient for the downstream
-answer.
+`benchmarks/datasets/hard_multihop_zh.json` 遵循 HotpotQA、BEIR、MIRACL 等多跳及异构信息检索数据集的常见基准模式：
+问题可能需要两份支持文档，包含比较/约束措辞，并混有近似重复干扰项。
+对于这些用例，`all_relevant@k` 比 `hit@k` 更具参考价值，因为只检索到两份标准文档中的一份不足以支撑下游回答。
 
-## Compare live full-text, expanded and hybrid retrieval
+## 比较真实全文、扩展全文及混合检索 <a id="compare-live-full-text-expanded-and-hybrid-retrieval"></a>
 
-`benchmarks.compare_live` uses 12 Chinese user-manual pages in this checkout. The answer key contains 11 answerable questions (5 terminology, 5 colloquial and 1 requiring two documents) and 1 question the manual cannot answer. Each fact has accepted answer spellings, a source document and one or more evidence passages. Review those labels when a source page changes.
+`benchmarks.compare_live` 使用当前检出版本的 12 页中文用户手册。
+答案键包含 11 个可答问题（5 个术语问题、5 个口语问题及 1 个需要两个文档的问题）及 1 个手册无法回答的问题。
+每个事实均有可接受的答案拼写、一份源文档及一段或多段证据。源页面改变时审核这些标签。
 
-Use a **disposable workspace** with the candidate Core, LangRAG, an enabled vector backend, a configured rewrite LLM and a configured embedding model. Run from the plugin directory using the Core environment, which contains `httpx`. The runner creates two knowledge bases, uploads the published manual pages via the Artifact API, waits for indexing and removes the temporary knowledge bases on exit. It sends each question and the retrieved public passages to the OpenAI-compatible answer endpoint you specify.
+使用**一次性 Workspace**，其中包含候选 Core、LangRAG、已启用的向量后端、已配置的改写 LLM 及嵌入模型。
+从插件目录使用包含 `httpx` 的 Core 环境运行。
+运行器创建两个知识库，通过 Artifact API 上传已发布手册页面，等待索引并在退出时删除临时知识库。
+它将每个问题与检索到的公开段落发送至指定 OpenAI 兼容回答端点。
 
 ```bash
 cd plugins/KnowledgeEngine/LangRAG
@@ -153,15 +139,25 @@ cd plugins/KnowledgeEngine/LangRAG
   --output /tmp/langrag-manual-result
 ```
 
-Use a new output directory for each run. All arms share 420-character chunks and 60-character overlap. The two full-text arms use the same knowledge base, one with `query_rewrite=off` (default) and one with `keywords`. The hybrid arm uses the configured embeddings with the same source files. Inspect LangRAG’s plugin log for accepted expansions and fallbacks, and record the actual model names and revisions from the providers. A valid UUID alone does not prove the model answered.
+每次运行使用新输出目录。全部实验组共享 420 字符文本块及 60 字符重叠。
+两组全文检索使用相同知识库，一组 `query_rewrite=off`（默认），另一组为 `keywords`。
+混合组使用已配置嵌入及相同源文件。
+检查 LangRAG 插件日志中已接受的扩展及回退，并记录服务商实际模型名称和修订版。
+仅有效 UUID 不能证明模型已回答。
 
-For each query, the runner takes up to five **chunks**. It computes recall and MRR over their **deduplicated document order**, then passes the returned chunk texts to the answer model with numbered source labels and an identical prompt across arms. Gold facts are withheld from the model. Identical answer prompts for one question reuse the same prediction. `answer_correct` requires all expected answer tokens and a sufficient answer. `grounded_correct` also requires a matching fact passage in a cited gold document for every fact. Unsupported questions are scored separately for abstention. These are strict, small-sample fact and citation checks. Examine per-question predictions for contradictions, equivalent wording and unsupported extra claims before changing defaults.
+对每个查询，运行器获取最多五个**文本块**。
+在**去重后的文档顺序**上计算召回率及 MRR，然后将返回的块文本与编号来源标签及各组相同提示词交给回答模型。
+标准事实不提供给模型。同一问题的相同回答提示词复用相同预测。
+`answer_correct` 要求所有预期答案 token 及足够充分的回答。
+`grounded_correct` 还要求每个事实均在引用的标准文档中有匹配的事实段落。
+无法回答的问题单独评估拒答。这些是严格的小样本事实及引用检查。
+变更默认设置前，检查每问题预测有无矛盾、等价措辞及无依据额外主张。
 
-To apply an updated evidence rubric uniformly to saved predictions:
+统一将更新后的证据评分规则应用到已保存预测：
 
 ```bash
 ../../../.venv/bin/python -m benchmarks.compare_live rescore \
   /tmp/langrag-manual-result/results.json /tmp/langrag-manual-result/rescored.json
 ```
 
-The [Chinese manual comparison](manual-zh-results.md) records the evaluated models, per-mode scores and observed misses.
+[中文手册对比](manual-zh-results.md) 记录已评估模型、每模式分数及观察到的漏检。

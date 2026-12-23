@@ -1,15 +1,36 @@
-# Recall policy
+# 召回策略
 
-Explicit `recall_memory` and KnowledgeEngine retrieval use the same bounded record selector. Pipeline and Agent automatic recall share `recall_for_context`. Delegated assignments use the Host’s card or project scope and omit personal profiles.
+显式 `recall_memory` 与 KnowledgeEngine 检索共用同一个有界记录选择器。
+流水线及 Agent 自动召回共用 `recall_for_context`。
+委托任务使用 Host 的卡片或项目作用域，省略个人档案。
 
-The `AgentContextRequested` result has an additional 1,200 UTF-8 byte limit per plugin. The plugin reserves space for the wrapper and separators and skips any complete block that does not fit. This limit applies only to Agent context. Explicit tool responses keep their own budgets below.
+`AgentContextRequested` 结果额外受每插件 1,200 个 UTF-8 字节限制。
+插件为包装内容及分隔符预留空间，跳过无法完整容纳的块。
+该限制仅适用于 Agent 上下文。显式工具响应保留如下独立预算。
 
-- Backend result order is the primary relevance signal. Backend scores and distances are preserved for transport but are not compared on an assumed universal scale. Importance and explicit event recency are small secondary signals; an old recorded timestamp alone does not decay a stable or legacy fact.
-- Exact IDs, speaker identity, tags, and literal content matches can boost a result. This is not a semantic relevance classifier, and no universal similarity threshold or semantic abstention guarantee is claimed.
-- Current recall honors `[valid_from, valid_until)`. Missing validity fields keep legacy records eligible. Explicit malformed bounds fail closed for current recall. Hidden lifecycle status queries and explicit `time_after`/`time_before` bounds allow historical inspection.
-- `time_after`/`time_before` retain their old meaning: recorded `timestamp`, not event time. Scope and identity equality filters are sent to the backend and rechecked locally. String timestamps and string importance use local range checks, since Chroma range operators require numeric metadata.
-- Retrieval considers a bounded window of 50–80 backend candidates and returns at most 20 complete records. Local time/status filtering may therefore return fewer results even when eligible records exist beyond that window. Exhaustive historical inspection remains available through the management/export paths.
-- Repeated records with the same content, speaker, and time are collapsed. Different actors or event times remain distinct. Similar wording only receives a small diversity penalty; it never marks a memory replaced or deleted. A selected consolidation summary and its source records do not consume the same result budget twice. An overlapping summary is skipped as a whole, so selection does not guarantee coverage of every source represented in that summary.
-- Complete serialized record candidates share an 8,000-character budget. Tool profile blocks each have a 2,000-character serialized budget. Oversized records/blocks are omitted, never sliced into partial facts or invalid JSON. Tool responses report omitted profile blocks in `profiles_omitted_for_budget`. The raw-record budget is conservative: it includes backend metadata that may not appear in the rendered answer. These are deterministic character limits, not exact tokenizer accounting.
+- 后端结果顺序是主要相关性信号。后端分数和距离在传输时保留，但不会假设存在统一尺度进行比较。
+  重要性及显式事件的新近程度为较弱的次要信号；仅因记录时间戳较旧，不会衰减稳定或旧版事实。
+- 精确 ID、说话者身份、标签及字面内容匹配可提升结果优先级。
+  这不是语义相关性分类器，不声称存在通用相似度阈值，也不保证对语义不相关结果弃答。
+- 当前召回遵守 `[valid_from, valid_until)`。缺少有效期字段时旧记录仍有资格。
+  显式且格式错误的边界在当前召回中按拒绝处理。隐藏的生命周期状态查询及显式
+  `time_after`/`time_before` 边界允许历史检查。
+- `time_after`/`time_before` 保留旧有含义：记录的 `timestamp`，并非事件发生时间。
+  作用域及身份的等值过滤条件被发送至后端并在本地重新检查。
+  字符串类型的时间戳和重要性采用本地范围检查，因为 Chroma 范围操作符要求数值元数据。
+- 检索考虑 50–80 个后端候选项的有界窗口，最多返回 20 条完整记录。
+  因此即使窗口外仍有合格记录，本地时间/状态过滤也可能导致返回数量减少。
+  通过管理/导出路径仍可穷尽检查历史。
+- 合并内容、说话者及时间均相同的重复记录。不同主体或事件时间的记录保持独立。
+  相似措辞只接受轻微多样性惩罚，绝不将记忆标记为已替换或删除。
+  已选中的整合摘要和其来源记录不会重复占用同一结果预算。
+  存在重叠的摘要会整体跳过，因此不保证选择覆盖该摘要代表的每个来源。
+- 完整序列化记录候选项共享 8,000 字符预算。每个工具档案块拥有 2,000 字符序列化预算。
+  超尺寸记录或块直接省略，不会切割成不完整事实或无效 JSON。
+  工具响应在 `profiles_omitted_for_budget` 中报告因预算而省略的档案块。
+  原始记录预算较保守，计入可能不出现在渲染答案中的后端元数据。
+  这些是确定性的字符限额，并非精确分词器计数。
 
-The deterministic regressions cover scope and time boundaries, score-scale invariance, retention of old preferences, secondary importance/recency signals, distinct speakers/events, complete-record budgets, and summary/source diversity. They do not replace real-model extraction or answer-quality evaluation.
+确定性回归涵盖作用域与时间边界、分数尺度不变性、旧偏好保留、重要性/新近程度次要信号、
+不同说话者/事件、完整记录预算及摘要/来源多样性。
+这些回归不能替代真实模型提取或回答质量评估。

@@ -1,14 +1,14 @@
 ---
-title: "Platform APIs"
+title: "平台 API"
 ---
 
-Call platform adapter APIs using a bot UUID. Continue using `self.plugin.send_message()` for message chains; use the API below for groups, users, and other platform features.
+通过机器人 UUID 调用平台适配器的 API。发送消息链可继续使用 `self.plugin.send_message()`；查询群组、用户及其他平台能力使用下面的接口。
 
-## Send messages, replies, and threads
+## 发送消息、回复与线程 [#send-messages-replies-and-threads]
 
-The standard `send_message` API returns a `MessageResult`, whose `message_id` identifies the sent message when the platform provides one. `self.plugin.send_message()` returns its serialized dictionary, so read `result["message_id"]` rather than an object attribute. The ID may be `None` or empty when the platform does not return one.
+标准 `send_message` API 返回 `MessageResult`；平台提供消息 ID 时，`message_id` 表示已发送的消息。`self.plugin.send_message()` 返回其序列化字典，因此应读取 `result["message_id"]`，而不是对象属性。平台不返回消息 ID 时，该值可能为 `None` 或空字符串。
 
-Use the standard `Quote` component to express a reply or thread reference in a message chain. `Quote.id` is the referenced message or thread root ID; `origin` is the quoted message chain and may be empty. Support and reply/thread behavior depend on the adapter. For example, Slack returns the message `ts` as `message_id`, sends a chain with `Quote(id=ts)` into that thread, and appends `Quote(id=thread_ts)` to inbound channel thread replies. This uses standard message APIs, not a Slack-specific action.
+使用标准消息组件 `Quote` 表达回复或线程引用：`Quote.id` 为被引用消息或线程根消息的 ID，`origin` 为被引用的消息链，可以为空。具体支持情况和回复／线程行为由适配器决定。例如，Slack 将消息的 `ts` 作为 `message_id` 返回，带 `Quote(id=ts)` 的消息链会发到对应线程，入站频道线程回复的消息链末尾会附加 `Quote(id=thread_ts)`。这些操作使用标准消息 API，而非 Slack 专属 action。
 
 ```python
 from langbot_plugin.api.entities.builtin.platform.message import MessageChain, Plain, Quote
@@ -32,15 +32,15 @@ if message_id is not None and message_id != "":
     )
 ```
 
-Use IDs from the same bot and conversation. `Quote` preserves reference metadata in serialization but adds no text to `str(message_chain)`, so it does not change command or keyword matching.
+请使用同一机器人、同一会话中的消息 ID。`Quote` 在序列化时保留引用元数据，但不会向 `str(message_chain)` 添加文本，因此不会影响命令或关键词匹配。
 
-### Read the thread ID of an incoming message
+### 读取入站消息的线程 ID [#read-the-thread-id-of-an-incoming-message]
 
-In private and group chats, `MessageReceivedEvent.thread_id` holds the platform's thread or topic ID as a string. Ordinary messages and older events may omit the field. It defaults to `None`.
+私聊和群聊中的 `MessageReceivedEvent.thread_id` 是平台提供的线程或话题 ID，以字符串形式提供。普通消息和旧版事件可省略该字段，默认值为 `None`。
 
-Slack uses `thread_ts` and Lark uses `thread_id`. Telegram uses `message_thread_id` only when `is_topic_message` is true. This field describes the incoming message only. It leaves `chat_id`, Runner session scope, and message routing for sends and replies unchanged.
+Slack 使用 `thread_ts`，飞书使用 `thread_id`。Telegram 仅在 `is_topic_message` 为 true 时使用 `message_thread_id`。该字段只描述收到的消息，`chat_id`、Runner 会话范围以及发送和回复方式保持不变。
 
-## Call a platform API
+## 调用平台 API [#call-a-platform-api]
 
 ```python
 async def call_platform_api(
@@ -52,7 +52,7 @@ async def call_platform_api(
     ...
 ```
 
-Call through `self.plugin` in Command, EventListener, Tool, and other regular components. Results are serialized dictionaries, lists, scalars, or `None`, depending on the action, rather than platform SDK objects.
+在 Command、EventListener、Tool 等组件中通过 `self.plugin` 调用。返回值为可序列化的字典、列表、标量或 `None`，具体取决于动作；不是平台 SDK 对象。
 
 ```python
 group = await self.plugin.call_platform_api(
@@ -62,9 +62,9 @@ group = await self.plugin.call_platform_api(
 )
 ```
 
-`bot_uuid` comes from `await self.plugin.get_bots()` or `await event_context.get_bot_uuid()` in a message lifecycle event. Use platform IDs from real events or platform configuration.
+`bot_uuid` 可从 `await self.plugin.get_bots()` 获取，消息生命周期事件中也可使用 `await event_context.get_bot_uuid()`。平台 ID 的值应来自实际事件或平台配置。
 
-### Common actions
+### 常用动作 [#common-actions]
 
 | `action` | `params` |
 | --- | --- |
@@ -84,11 +84,11 @@ group = await self.plugin.call_platform_api(
 | `get_file_url` | `file_id` |
 
 
-Supported actions vary by platform and may require bot administrator permissions. `duration` is in seconds; the meaning of `0` is platform-specific, not a universal permanent mute. Queries may depend on platform caches. Calls raise an exception if the bot is not running, the action is unsupported, or parameters are invalid.
+每个平台支持的动作不同，也可能要求机器人管理员权限。`duration` 单位为秒，`0` 的含义依平台而异，不应作为通用的永久禁言值。查询结果可能依赖平台缓存。机器人未运行、动作不受支持或参数不正确时，调用会抛出异常。
 
-## Platform-specific APIs
+## 平台专有 API [#platform-specific-apis]
 
-Set the outer `action` to `call_platform_api` and put the platform action and parameters inside `params`. For example, read the bot account using OneBot Omni:
+将外层 `action` 设为 `call_platform_api`，在 `params` 中填写平台动作及其参数。例如，使用 OneBot Omni 读取机器人账号信息：
 
 ```python
 account = await self.plugin.call_platform_api(
@@ -98,13 +98,13 @@ account = await self.plugin.call_platform_api(
 )
 ```
 
-Only actions declared by the adapter are allowed; this is not unrestricted pass-through to every platform endpoint. Plugins call the Host through the runtime, rather than accessing `ctx.query.adapter` or `adapter.bot`.
+只能调用适配器已声明的动作，并非任意平台接口都能透传。插件通过运行时调用宿主，不直接访问 `ctx.query.adapter` 或 `adapter.bot`。
 
-## Runner
+## 运行器 [#runner]
 
-During Runner execution, model, tool, knowledge-base, storage, and platform calls through `self.plugin` automatically use the current run and its authorization. Do not pass `run_id`. Concurrent runs remain isolated. Do not continue these run-bound calls after the handler returns.
+运行器执行期间，`self.plugin` 的模型、工具、知识库、存储和平台调用自动关联当前运行并执行授权检查，无需传入 `run_id`。同一插件的并发运行互相隔离。不要在处理函数返回后继续调用这些运行关联的 API。
 
-Use `await ctx.get_bot_uuid()` for the current bot. Platform calls must match the tool grants for this invocation. Event-target grants cannot access another target. Ungranted actions, including platform-specific actions, are rejected. These calls also use Mock delivery in debug mode.
+通过 `await ctx.get_bot_uuid()` 获取当前机器人。平台调用必须匹配本次工具授权：仅授权当前事件目标时，不能改传其他目标；未授权的动作（包括平台专有动作）会被拒绝。调试中的这些调用同样使用 Mock。
 
 ```python
 tools = await ctx.get_available_tools()

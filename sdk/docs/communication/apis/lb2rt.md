@@ -1,13 +1,10 @@
-# LangBot to Plugin Runtime API Definition
+# LangBot 至 Plugin Runtime API 定义
 
-## Connection and authorization contract
+## 连接与授权契约
 
-The control transport is authenticated before action RPC begins. The newest
-authenticated handler takes ownership immediately; any older handler is fenced
-and closed.
+控制传输在操作 RPC 开始前完成认证。最新通过认证的处理器立即取得所有权；旧处理器被隔离并关闭。
 
-LangBot must then call the instance-scoped `set_runtime_config` action without a
-`context` envelope:
+随后 LangBot 必须调用实例范围的 `set_runtime_config` 操作，不附带 `context` 信封：
 
 ```json
 {
@@ -28,13 +25,9 @@ LangBot must then call the instance-scoped `set_runtime_config` action without a
 }
 ```
 
-`runtime_identity` and `worker_policy` are frozen for the lifetime of the
-Runtime process. Reconnects may replay the exact values; a changed value is
-rejected.
+`runtime_identity` 与 `worker_policy` 在 Runtime 进程生命周期中保持冻结。重连允许重放完全相同的值，拒绝改变的值。
 
-`get_debug_info` and `reconcile_plugin_installations` are also instance-scoped
-and do not accept tenant context. Every tenant-scoped LangBot-to-Runtime action
-must carry this full context envelope alongside (not inside) its request data:
+`get_debug_info` 与 `reconcile_plugin_installations` 同样为实例范围，不接受租户上下文。每个租户范围的 LangBot 到 Runtime 操作必须在请求数据旁（而非内部）携带以下完整上下文信封：
 
 ```json
 {
@@ -47,30 +40,18 @@ must carry this full context envelope alongside (not inside) its request data:
 }
 ```
 
-`placement_generation` is the compatibility wire name for execution generation.
-The Runtime rejects missing fields, cross-instance actions, cross-Workspace
-installation moves, and stale generation or revision transitions. Artifact
-digest changes are accepted only as part of a newer revision or generation.
+`placement_generation` 是执行代次的兼容传输字段名。Runtime 拒绝缺失字段、跨实例操作、跨 Workspace 移动安装及过期代次或修订版转换。仅在较新修订版或代次中接受制品摘要变化。
 
-### Runtime profiles and worker isolation
+### 运行时配置档与 worker 隔离
 
-The `shared` profile indexes plugins by the complete installation binding. Code
-is digest-verified and shared read-only by digest, while every installation has
-its own process and writable `home`, `tmp`, and `data` directories. Worker
-registration uses a short-lived, one-use capability bound to that same tuple.
-When `worker_policy.require_hard_limits` is true, configuration fails if nsjail
-or delegated cgroup v2 controllers are unavailable. The `oss_dev` profile is the
-default and retains direct local processes and artifact `.env` loading.
-The legacy `install_plugin`, `restart_plugin`, `delete_plugin`, and
-`upgrade_plugin` actions are rejected in `shared`; shared lifecycle changes use
-only `apply_plugin_installation`, `remove_plugin_installation`, and reconcile.
+`shared` 配置档按完整安装绑定索引插件。代码经过摘要验证后按摘要只读共享，而每个安装拥有独立进程及可写的 `home`、`tmp` 和 `data` 目录。worker 注册使用绑定到同一元组的短时、一次性能力凭据。
+当 `worker_policy.require_hard_limits` 为 true 时，若 nsjail 或委派的 cgroup v2 控制器不可用，配置失败。`oss_dev` 配置档为默认值，保留直接本地进程及制品 `.env` 加载。`shared` 拒绝旧版 `install_plugin`、`restart_plugin`、`delete_plugin` 及 `upgrade_plugin` 操作；共享生命周期变更仅使用 `apply_plugin_installation`、`remove_plugin_installation` 与 reconcile。
 
 ## `reconcile_plugin_installations`
 
-This instance-scoped action replays the authoritative desired state and carries
-no context envelope.
+此实例范围操作重放权威期望状态，不携带上下文信封。
 
-### Request
+### 请求
 
 ```json
 {
@@ -90,7 +71,7 @@ no context envelope.
 }
 ```
 
-### Response
+### 响应
 
 ```json
 {
@@ -109,11 +90,9 @@ no context envelope.
 
 ## `apply_plugin_installation`
 
-This tenant-scoped action carries the installation binding in the context
-envelope. If the artifact is not cached, transfer it first with `file_chunk`
-using the same context and pass the resulting opaque file key.
+此租户范围操作在上下文信封中携带安装绑定。若制品尚未缓存，需要先使用相同上下文通过 `file_chunk` 传输，再传入所得的不透明文件键。
 
-### Request
+### 请求
 
 ```json
 {
@@ -122,9 +101,9 @@ using the same context and pass the resulting opaque file key.
 }
 ```
 
-`artifact_file_key` may be omitted when the digest is already cached.
+摘要已缓存时可以省略 `artifact_file_key`。
 
-### Response
+### 响应
 
 ```json
 {
@@ -134,41 +113,36 @@ using the same context and pass the resulting opaque file key.
 }
 ```
 
-`state` is `starting`, `disabled`, `artifact_missing`, `failed`, or `superseded`.
-The artifact path is omitted for `artifact_missing`. `superseded` means a newer
-concurrent desired-state transition fenced the apply while its dependencies were
-being prepared. A dependency preparation failure returns the stable
-`error_code=dependency_prepare_failed` plus a safe message and never launches a
-worker. Reapplying the same desired revision retries the preparation.
+`state` 为 `starting`、`disabled`、`artifact_missing`、`failed` 或 `superseded`。`artifact_missing` 时省略制品路径。`superseded` 表示准备依赖期间，更新的并发期望状态转换隔离了此次应用操作。依赖准备失败返回稳定的 `error_code=dependency_prepare_failed` 及安全消息，不启动 worker。重新应用同一期望修订版将重试准备。
 
 ## `remove_plugin_installation`
 
-This tenant-scoped action carries the exact current binding in the context
-envelope. A stale removal is rejected.
+此租户范围操作在上下文信封中携带完全匹配的当前绑定。过期移除请求被拒绝。
 
-### Request
+### 请求
 
 ```json
 {}
 ```
 
-### Response
+### 响应
 
 ```json
 {
   "installation_uuid": "installation-id",
   "state": "removed"
 }
+```
 
 ## `list_plugins`
 
-### Request
+### 请求
 
 ```json
 {}
 ```
 
-### Response
+### 响应
 
 ```json
 {
@@ -184,19 +158,19 @@ envelope. A stale removal is rejected.
 
 ## `install_plugin`
 
-### Request
+### 请求
 
 ```json
 ```
 
-### Response
+### 响应
 
 ```json
 ```
 
 ## `emit_event`
 
-### Request
+### 请求
 
 ```json
 {
@@ -205,7 +179,7 @@ envelope. A stale removal is rejected.
 }
 ```
 
-### Response
+### 响应
 
 ```json
 {
@@ -223,44 +197,35 @@ envelope. A stale removal is rejected.
 }
 ```
 
-`emitted_plugins` contains plugins whose event handlers ran. `response_sources`
-attributes event-context changes to the plugin that made them:
+`emitted_plugins` 包含其事件处理器已经运行的插件。`response_sources` 将事件上下文变更归因于实施该变更的插件：
 
-- `reply_message_chain`: the plugin changed the deferred reply on the event.
-- `prevent_default`: the plugin turned on `prevent_default`, i.e. took the
-  message over from the pipeline. Only the first plugin that sets the flag is
-  reported.
+- `reply_message_chain`：插件修改了事件上的延迟回复。
+- `prevent_default`：插件启用了 `prevent_default`，即从流水线接管该消息。仅报告第一个设置此标记的插件。
 
-Consumers must ignore `kind` values they do not know.
+消费方必须忽略未知 `kind` 值。
 
-When the Host sets `origin_attribution: true` on the event context, plugin-level
-`invoke_llm`, `invoke_llm_stream` and `send_message` calls made while the event
-handler runs add `origin_query_uuid` (the event's `query_uuid`) to their action
-payload. Hosts that do not set the flag never receive the field, so their strict
-input schemas keep working. LangBot uses it only to attribute monitoring records to the
-triggering message, never for authorization. Calls made after the handler
-returns (for example from a detached task) do not carry it.
+当 Host 在事件上下文设置 `origin_attribution: true` 时，事件处理器运行期间发起的插件级 `invoke_llm`、`invoke_llm_stream` 及 `send_message` 调用向其操作载荷添加 `origin_query_uuid`（事件的 `query_uuid`）。未设置标记的 Host 绝不会收到该字段，因此严格输入模式仍正常工作。LangBot 仅用于将监控记录归因于触发消息，绝不用于授权。处理器返回后发起的调用（如来自分离任务）不携带它。
 
 ## `list_tools`
 
-### Request
+### 请求
 
 ```json
 ```
 
-### Response
+### 响应
 
 ```json
 ```
 
 ## `call_tool`
 
-### Request
+### 请求
 
 ```json
 ```
 
-### Response
+### 响应
 
 ```json
 ```

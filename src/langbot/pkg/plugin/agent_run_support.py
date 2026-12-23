@@ -128,6 +128,9 @@ def _get_run_authorization(session: dict[str, Any]) -> dict[str, Any]:
 def _run_matches_run_scope(session: dict[str, Any], run: dict[str, Any]) -> bool:
     authorization = _get_run_authorization(session)
     session_run_id = session.get('run_id')
+    workspace = authorization.get('workspace_id')
+    if not isinstance(workspace, str) or not workspace.strip() or run.get('workspace_id') != workspace:
+        return False
     if run.get('run_id') == session_run_id:
         return True
     session_runner_id = session.get('runner_id') or authorization.get('runner_id')

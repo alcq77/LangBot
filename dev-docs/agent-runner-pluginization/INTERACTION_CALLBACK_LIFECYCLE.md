@@ -1,44 +1,34 @@
-# Interaction Callback Lifecycle: Follow-up Design
+# 交互回调生命周期：后续设计
 
-## Current Issue
+## 当前问题
 
-The DingTalk A2UI adapter stores `outTrackId` callback context only in process
-memory. The callback is ignored after an adapter restart even though the
-interaction request and hashed callback token are persisted. The in-memory
-context uses a fixed 30-minute expiry, while a Host interaction may remain
-valid for up to 24 hours. Expired contexts are pruned only when another card is
-sent, and there is no capacity limit.
+钉钉 A2UI 适配器仅将 `outTrackId` 回调上下文保存在进程内存中。
+即使交互请求和哈希后的回调令牌已持久化，适配器重启之后仍会忽略回调。
+内存上下文采用固定 30 分钟有效期，但 Host 交互的有效期可能长达 24 小时。
+只有发送另一张卡片时才会清理过期上下文，且没有容量限制。
 
-The legacy DingTalk Dify form path has separate in-memory `card_state` and
-requires its own migration assessment.
+旧版钉钉 Dify 表单路径有独立的内存 `card_state`，需要单独评估迁移。
 
-## Intended Contract
+## 预期契约
 
-1. `InteractionStore` remains authoritative for callback token, request,
-   delivery target, status, and expiry. An in-memory cache miss must never
-   invalidate a pending card.
-2. Parse the callback token and `outTrackId` from DingTalk's card callback.
-   Resolve the stored request and delivery result, then validate the bot,
-   conversation, actor, and card identity before consuming the submission.
-   Reconstruct field types and option values from the stored request.
-3. If profiling justifies a cache, bound it globally and per bot, cache only
-   small derived metadata, and use a short TTL with LRU eviction. Starting
-   limits to evaluate: 4,096 entries per process, 512 per bot, and five
-   minutes. Cache eviction affects performance only.
-4. Waiting cards are database records, not queued in-memory tasks. Bound
-   concurrent callback execution separately. Persist callback admission and
-   the resume intent atomically before acknowledging delivery; a durable
-   worker queue with leases can then resume after process restart. A bounded
-   in-memory queue alone cannot close the crash gap after submission commit.
-5. Track pending-card count, callback backlog, processing latency, cache
-   occupancy, and expired/rejected callbacks. Apply workspace-level admission
-   limits and database retention separately from the cache bounds.
+1. `InteractionStore` 继续作为回调令牌、请求、投递目标、状态及有效期的权威数据来源。
+   内存缓存未命中绝不能导致待处理卡片失效。
+2. 从钉钉卡片回调解析回调令牌及 `outTrackId`。解析已存储的请求及投递结果，
+   然后在消费提交数据前校验机器人、会话、行动主体及卡片身份。
+   从已存储请求重建字段类型和选项值。
+3. 若性能分析表明缓存合理，应设置全局和每机器人容量上限，仅缓存少量派生元数据，
+   并使用短 TTL 及 LRU 淘汰。待评估的初始限制：每进程 4,096 个条目、每机器人 512 个条目、
+   有效期五分钟。缓存淘汰仅影响性能。
+4. 等待中的卡片是数据库记录，而非内存任务队列。单独限制并发回调执行。
+   应在确认接收投递之前以原子方式持久化回调准入及恢复意图；
+   带租约的持久工作队列随后可在进程重启后继续执行。
+   仅有有界内存队列，无法消除提交数据写入后发生崩溃的时间窗口。
+5. 跟踪待处理卡片数、回调积压、处理延迟、缓存占用量以及过期/被拒绝的回调。
+   独立于缓存容量限制，实施工作区级准入限制和数据库保留策略。
 
-## Verification Needed
+## 待验证事项
 
-- A pending card still submits after adapter restart and after cache eviction.
-- A card remains usable until its actual persisted expiry, including when
-  other cards are sent.
-- Replayed callbacks resume the processor once; crashes between admission and
-  execution recover the queued work once.
-- Forged card, conversation, actor, or option identifiers are rejected.
+- 适配器重启及缓存淘汰后，待处理卡片仍可提交。
+- 卡片在实际持久化有效期内始终可用，包括发送其他卡片后的情况。
+- 重放回调只恢复一次处理器；准入和执行之间发生崩溃后，仅恢复一次已排队工作。
+- 拒绝伪造的卡片、会话、行动主体或选项标识。

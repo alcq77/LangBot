@@ -1,53 +1,51 @@
-# Chat Debug Chat
+# 聊天调试
 
-## Goal
+## 目标
 
-Verify that a Chat can receive a private debug message and return a bot response through the configured frontend.
+验证聊天能够接收私聊调试消息，并通过配置的前端返回机器人回复。
 
-## Path
+## 操作路径
 
-1. Open `LANGBOT_FRONTEND_URL` from `skills/.env` or the active user-provided environment.
-2. Navigate to `Processors`.
-3. Open the target pipeline.
-4. Select `Debug Chat`.
-5. Send a short deterministic prompt, for example:
+1. 打开 `skills/.env` 或用户当前提供的环境中的 `LANGBOT_FRONTEND_URL`。
+2. 进入 `Processors`（处理器）。
+3. 打开目标流水线。
+4. 选择 `Debug Chat`（调试聊天）。
+5. 发送一条简短、结果确定的提示词，例如：
 
    ```text
    请只回复 OK，用于前端调试测试。
    ```
 
-## Success Criteria
+## 成功标准
 
-The UI should show:
+界面应显示：
 
-- A `User` message containing the prompt.
-- A `Bot` message containing the expected response, for example `OK`.
+- 一条包含提示词的 `User`（用户）消息。
+- 一条包含预期回复的 `Bot`（机器人）消息，例如 `OK`。
 
-When the prompt itself contains a sentinel token, do not treat `document.body` containing that token as success. Confirm the token appears in a `Bot`/assistant message, WebSocket history entry, or backend completion log.
+当提示词本身包含哨兵标记时，不要仅凭 `document.body` 中出现该标记就判定成功。应确认该标记出现在 `Bot`/助手消息、WebSocket 历史条目或后端完成日志中。
 
-For `scripts/e2e/pipeline-debug-chat.mjs`, inspect
-`automation-result.json` when a sentinel is present in the prompt. A pass should
-show the expected text in a new assistant message; the
-`after_assistant_expected_count` value must increase beyond
-`before_assistant_expected_count`. If only the user prompt contains the
-sentinel, the run is a failure even when the page body contains enough total
-occurrences.
+针对 `scripts/e2e/pipeline-debug-chat.mjs`，如果提示词含有哨兵标记，应检查
+`automation-result.json`。通过时，新出现的助手消息须包含预期文本；
+`after_assistant_expected_count` 必须大于
+`before_assistant_expected_count`。即使页面正文中该标记的总出现次数足够，
+如果只有用户提示词包含该标记，仍判定运行失败。
 
-The backend log should include:
+后端日志应包含：
 
 ```text
 Processing request from person_websocket...
 Streaming completed
 ```
 
-## Failure Criteria
+## 失败标准
 
-Treat the test as failed if:
+以下情况应判定测试失败：
 
-- Only the user message appears.
-- The page shows `Agent runner temporarily unavailable`.
-- Backend logs contain `All models failed during streaming setup`.
-- Backend logs contain `Action invoke_llm_stream call timed out`.
-- Backend logs contain `Action list_plugins call timed out`.
+- 只显示用户消息。
+- 页面显示 `Agent runner temporarily unavailable`。
+- 后端日志包含 `All models failed during streaming setup`。
+- 后端日志包含 `Action invoke_llm_stream call timed out`。
+- 后端日志包含 `Action list_plugins call timed out`。
 
-When failures match these signatures, read `troubleshooting.md`.
+若出现这些失败特征，请查阅 `troubleshooting.md`。

@@ -1047,6 +1047,24 @@ CARD_ID_CACHE_MAX_LIFETIME = 20 * 60  # 20分钟
 
 
 class LarkAdapter(abstract_platform_adapter.AbstractMessagePlatformAdapter):
+    def encode_queue_source(self, raw):
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+
+        if raw is None or type(raw) is dict:
+            return 'json-v1', raw
+        if not isinstance(raw, lark_oapi.im.v1.P2ImMessageReceiveV1):
+            raise UnsupportedQueueSource('Unsupported Lark queue source')
+        return 'lark-message-v1', json.loads(lark_oapi.JSON.marshal(raw))
+
+    def decode_queue_source(self, codec, raw):
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+
+        if codec == 'json-v1':
+            return raw
+        if codec != 'lark-message-v1' or not isinstance(raw, dict):
+            raise UnsupportedQueueSource('Unsupported Lark queue codec')
+        return lark_oapi.JSON.unmarshal(json.dumps(raw), lark_oapi.im.v1.P2ImMessageReceiveV1)
+
     bot: lark_oapi.ws.Client = pydantic.Field(exclude=True)
     api_client: lark_oapi.Client = pydantic.Field(exclude=True)
     ap: typing.Any = pydantic.Field(exclude=True, default=None)

@@ -1,97 +1,94 @@
 # RAGFlowConnector
 
-> **Community maintained.** This plugin is not maintained by the LangBot team. It stays in the repository for existing users and is maintained by the community. The official team does not fix bugs in, test, or guarantee compatibility for it, and automated tests and certification do not cover it. Community pull requests are welcome.
->
 > **社区维护。** 本插件不由 LangBot 官方维护，保留在仓库中供现有用户继续使用，由社区维护。官方不负责修复问题、不做测试，也不保证兼容性，自动化测试和认证不覆盖本插件。欢迎社区提交 PR。
 
-Retrieve knowledge from or store files into RAGFlow knowledge bases using the RAGFlow API.
+使用 RAGFlow API 从 RAGFlow 知识库中检索知识或向其中存入文件。
 
-## About RAGFlow
+## 关于 RAGFlow
 
-RAGFlow is an open-source RAG (Retrieval-Augmented Generation) engine based on deep document understanding. It provides truthful question-answering capabilities with well-founded citations from various complex formatted data.
+RAGFlow 是一个基于深度文档理解的开源 RAG（检索增强生成）引擎。它提供真实的问答能力，并从各种复杂格式的数据中提供有据可查的引用。
 
-## Features
+## 功能特性
 
-- Retrieve knowledge chunks from RAGFlow datasets/knowledge bases
-- Upload and ingest files into RAGFlow datasets with automatic parsing
-- Support for multiple datasets in a single query
-- Configurable similarity thresholds and vector weights
-- Hybrid search combining keyword and vector similarity
-- Auto-trigger GraphRAG knowledge graph construction after ingestion
-- Auto-trigger RAPTOR hierarchical summarization after ingestion
-- Dataset ID validation on knowledge base creation
-- Returns results with rich metadata including term and vector similarity scores
+- 从 RAGFlow 数据集/知识库中检索知识块
+- 上传文件到 RAGFlow 数据集并自动触发解析
+- 单次查询支持多个数据集
+- 可配置的相似度阈值和向量权重
+- 结合关键词和向量相似度的混合搜索
+- 文件上传后自动触发 GraphRAG 知识图谱构建
+- 文件上传后自动触发 RAPTOR 层次摘要构建
+- 创建知识库时自动校验数据集 ID 有效性
+- 返回包含术语和向量相似度分数的丰富元数据结果
 
-## Configuration
+## 配置
 
-This plugin requires the following configuration parameters:
+本插件需要以下配置参数：
 
-### Required Parameters (Creation Settings)
+### 必填参数（创建设置）
 
-- **api_base_url**: Base URL for RAGFlow API
-  - For local deployment: `http://localhost:9380` (default)
-  - For remote server: Your server URL (e.g., `http://your-domain.com:9380`)
-- **api_key**: Your RAGFlow API key from your RAGFlow instance
-- **dataset_ids**: Comma-separated dataset IDs to search
-  - Format: `"dataset_id1,dataset_id2,dataset_id3"`
-  - Example: `"b2a62730759d11ef987d0242ac120004,a3b52830859d11ef887d0242ac120005"`
+- **api_base_url**：RAGFlow API 的基础 URL
+  - 本地部署：`http://localhost:9380`（默认）
+  - 远程服务器：您的服务器 URL（例如 `http://your-domain.com:9380`）
+- **api_key**：您的 RAGFlow 实例的 API 密钥
+- **dataset_ids**：要搜索的数据集 ID，用逗号分隔
+  - 格式：`"dataset_id1,dataset_id2,dataset_id3"`
+  - 示例：`"b2a62730759d11ef987d0242ac120004,a3b52830859d11ef887d0242ac120005"`
 
-### Optional Parameters (Creation Settings)
+### 可选参数（创建设置）
 
-- **auto_graphrag** (default: false): Automatically trigger GraphRAG knowledge graph construction after file ingestion
-- **auto_raptor** (default: false): Automatically trigger RAPTOR hierarchical summarization after file ingestion
+- **auto_graphrag**（默认：false）：文件上传解析后自动触发 GraphRAG 知识图谱构建
+- **auto_raptor**（默认：false）：文件上传解析后自动触发 RAPTOR 层次摘要构建
 
-### Optional Parameters (Retrieval Settings)
+### 可选参数（检索设置）
 
-- **top_k** (default: 1024): Maximum number of retrieved results
-- **similarity_threshold** (default: 0.2): Minimum similarity score (0-1)
-- **vector_similarity_weight** (default: 0.3): Weight for vector similarity in hybrid search (0-1)
-- **page_size** (default: 30): Number of results per page
-- **keyword** (default: false): Use LLM to extract keywords from query to enhance retrieval
-- **rerank_id**: Rerank model ID configured in RAGFlow (e.g., `BAAI/bge-reranker-v2-m3`)
-- **use_kg** (default: false): Enable knowledge graph retrieval
+- **top_k**（默认：1024）：返回的最大检索结果数量
+- **similarity_threshold**（默认：0.2）：最低相似度分数（0-1）
+- **vector_similarity_weight**（默认：0.3）：混合搜索中向量相似度的权重（0-1）
+- **page_size**（默认：30）：每页结果数量
+- **keyword**（默认：false）：使用 LLM 从查询中提取关键词以增强检索
+- **rerank_id**：在 RAGFlow 中配置的重排序模型 ID（如 `BAAI/bge-reranker-v2-m3`）
+- **use_kg**（默认：false）：启用知识图谱检索
 
-## How to Get Configuration Values
+## 如何获取配置值
 
-### Getting your RAGFlow API Key
+### 获取您的 RAGFlow API 密钥
 
-1. Access your RAGFlow instance (e.g., `http://localhost:9380`)
-2. Navigate to **User Settings** > **API** section
-3. Generate or copy your API key (format: `ragflow-xxxxx`)
+1. 访问您的 RAGFlow 实例（例如 `http://localhost:9380`）
+2. 导航到 **用户设置** > **API** 部分
+3. 生成或复制您的 API 密钥（格式：`ragflow-xxxxx`）
 
-### Getting your Dataset IDs
+### 获取您的数据集 ID
 
-1. In RAGFlow, go to your knowledge base/dataset list
-2. Click on a dataset to view its details
-3. The dataset ID is typically shown in the URL or dataset details
-4. For multiple datasets, collect all IDs and join them with commas
+1. 在 RAGFlow 中，进入您的知识库/数据集列表
+2. 点击数据集查看其详细信息
+3. 数据集 ID 通常显示在 URL 或数据集详情中
+4. 对于多个数据集，收集所有 ID 并用逗号连接
 
-## API Reference
+## API 参考
 
-This plugin uses the following RAGFlow APIs:
-- Retrieval: `POST /api/v1/retrieval`
-- Upload documents: `POST /api/v1/datasets/{dataset_id}/documents`
-- Parse documents: `POST /api/v1/datasets/{dataset_id}/chunks`
-- Delete documents: `DELETE /api/v1/datasets/{dataset_id}/documents`
-- GraphRAG construction: `POST /api/v1/datasets/{dataset_id}/run_graphrag`
-- RAPTOR construction: `POST /api/v1/datasets/{dataset_id}/run_raptor`
-- List datasets (validation): `GET /api/v1/datasets`
-- Documentation: https://ragflow.io/docs/dev/http_api_reference
+本插件使用以下 RAGFlow API：
+- 检索：`POST /api/v1/retrieval`
+- 上传文档：`POST /api/v1/datasets/{dataset_id}/documents`
+- 解析文档：`POST /api/v1/datasets/{dataset_id}/chunks`
+- 删除文档：`DELETE /api/v1/datasets/{dataset_id}/documents`
+- 构建知识图谱：`POST /api/v1/datasets/{dataset_id}/run_graphrag`
+- 构建 RAPTOR：`POST /api/v1/datasets/{dataset_id}/run_raptor`
+- 列出数据集（校验）：`GET /api/v1/datasets`
+- 文档：https://ragflow.io/docs/dev/http_api_reference
 
-## Retrieval Method
+## 检索方法
 
-RAGFlow employs a hybrid retrieval approach:
-- **Keyword Similarity**: Traditional keyword-based matching
-- **Vector Similarity**: Semantic similarity using embeddings
-- **Weighted Combination**: Combines both methods with configurable weights
-- **Knowledge Graph**: Optional graph-based retrieval for relationship-aware answers
-- **Reranking**: Optional reranking model for improved result quality
+RAGFlow 采用混合检索方法：
+- **关键词相似度**：传统的基于关键词的匹配
+- **向量相似度**：使用嵌入的语义相似度
+- **加权组合**：将两种方法结合，权重可配置
+- **知识图谱**：可选的基于图谱的检索，用于关系感知的回答
+- **重排序**：可选的重排序模型，提升结果质量
 
-The `vector_similarity_weight` parameter controls the balance between keyword and vector methods.
+`vector_similarity_weight` 参数控制关键词与向量方法之间的平衡。
 
-## Runtime placement
+## 运行时部署方式
 
-This version remains dedicated. SDK 0.7.4 shared singleton placement requires a
-signed `stateless-v1` component model, not just `shared-runtime-v1`.
-The existing per-installation mutation state and cancellation model have
-not passed that contract. See [the audit](../SHARED_RUNTIME.md).
+当前版本保持专属运行。SDK 0.7.4 共享单例部署要求签名的 `stateless-v1` 组件模型，
+而不仅是 `shared-runtime-v1` 声明。现有按安装划分的变更状态及取消模型尚未通过该契约验证。
+参见[审计说明](../SHARED_RUNTIME.md)。

@@ -191,7 +191,7 @@ test("localized config examples use locale-appropriate YAML comments", async () 
 test("guide leads with entry points, goal-based navigation and a copyable AI prompt", async () => {
   const sections = {
     zh: ["从这里开始", "按目标找文档", "让 AI Agent 帮你部署和使用"],
-    en: ["Start Here", "Find Docs by Goal", "Let an AI agent help you deploy and use LangBot"],
+    en: ["从这里开始", "按目标找文档", "让 AI Agent 帮你部署和使用"],
     ja: ["はじめに", "目的別にドキュメントを探す", "AI エージェントに導入・利用を手伝ってもらう"],
   };
   for (const [locale, [start, goals, title]] of Object.entries(sections)) {
@@ -200,6 +200,12 @@ test("guide leads with entry points, goal-based navigation and a copyable AI pro
     const navigation = guide.indexOf(`## ${goals}`);
     const assistant = guide.indexOf(`<Tip title="${title}">`);
     assert.ok(entry > 0 && navigation > entry && assistant > navigation);
+    // The translated English-locale route still exposes its historical English anchors.
+    if (locale === "en") {
+      for (const anchor of ["start-here", "find-docs-by-goal", "let-an-ai-agent-help-you-deploy-and-use-langbot"]) {
+        assert.ok(guide.includes(`[#${anchor}]`), `missing historical guide anchor: ${anchor}`);
+      }
+    }
     assert.ok(guide.includes(`/images/${locale === "zh" ? "zh" : "en"}/insight/dashboard-overview.png`));
     assert.ok(guide.slice(entry, navigation).includes("https://cloud.langbot.app"));
     assert.ok(guide.includes(`/${locale}/usage/workspace-assistant`));

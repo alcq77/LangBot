@@ -1,10 +1,12 @@
-# LangBot for fnOS
+# 面向 fnOS 的 LangBot
 
-This directory owns the native fnOS build. The only integration outside it is the [dedicated workflow](../../.github/workflows/build-fnos-fpk.yaml). Core, the in-tree SDK and the frontend are read from Git `HEAD`. Commit changes to those inputs before packaging. The fnOS templates and hooks come from this directory in the working tree.
+本目录负责原生 fnOS 构建。目录外唯一的集成是[专用工作流](../../.github/workflows/build-fnos-fpk.yaml)。
+Core、仓库内 SDK 及前端均从 Git `HEAD` 读取。打包前应提交这些输入的变更。
+fnOS 模板及钩子来自工作树中的本目录。
 
-## Build unsigned test packages
+## 构建未签名测试包
 
-Use Linux x86_64 or aarch64, Git, Python 3.12 with Pillow, Node.js 22 with npm, and network access. Windows fnpack can drop executable bits, so use the Linux workflow from Windows. Run from the repository root.
+使用 Linux x86_64 或 aarch64、Git、带 Pillow 的 Python 3.12、带 npm 的 Node.js 22 及网络访问权限。Windows fnpack 可能丢失可执行位，因此在 Windows 上使用 Linux 工作流。从仓库根目录运行。
 
 ```bash
 bash packaging/fnos/build.sh
@@ -12,47 +14,74 @@ bash packaging/fnos/build.sh --platform arm
 FPK_VERSION=v4.12.2-5 bash packaging/fnos/build.sh --platform x86
 ```
 
-The default builds both architectures. The builder exports selected committed paths into a temporary directory, uses the frontend's declared pnpm version with its frozen lockfile, and copies only the built WebUI into the runtime tree. It downloads [fnpack 1.3.4](https://developer.fnnas.com/docs/cli/fnpack/) with pinned SHA-256 and extracts one Linux uv executable from the matching hash-checked wheel in the Core lockfile. It checks the in-tree SDK, then runs `fnpack build --nosign` and verifies both archive layers before copying results to `packaging/fnos/dist/`.
+默认构建两种架构。构建器将选定的已提交路径导出到临时目录，使用前端声明的 pnpm 版本及冻结锁文件，并仅将构建后的 WebUI 复制至运行时树。
+下载 SHA-256 固定的 [fnpack 1.3.4](https://developer.fnnas.com/docs/cli/fnpack/)，并从 Core 锁文件中匹配且经散列检查的 wheel 提取一个 Linux uv 可执行文件。
+检查仓库内 SDK，然后执行 `fnpack build --nosign`，验证两层归档后将结果复制到 `packaging/fnos/dist/`。
 
-- `langbot-<version>-fnos-x86.fpk` targets x86_64.
-- `langbot-<version>-fnos-arm.fpk` targets aarch64.
-- Each package has a `.sha256` companion. Verify from the output directory with `sha256sum -c *.fpk.sha256`.
+- `langbot-<version>-fnos-x86.fpk` 面向 x86_64。
+- `langbot-<version>-fnos-arm.fpk` 面向 aarch64。
+- 每个包均有对应 `.sha256` 文件。从输出目录通过 `sha256sum -c *.fpk.sha256` 验证。
 
-The default version comes from Core project metadata. An explicit `FPK_VERSION` takes precedence. The builder strips a leading `v` and a trailing `-fnos`. For a bare `X.Y.Z`, it appends the packaging revision listed in `FPK_REVISIONS` when present. Core `4.12.2` and tag `v4.12.2` both produce `4.12.2-5`. An explicit `X.Y.Z-R` keeps its revision. The version label does not select a source checkout.
+默认版本来自 Core 项目元数据。显式 `FPK_VERSION` 优先。构建器去掉前导 `v` 与尾部 `-fnos`。
+对于仅有 `X.Y.Z` 的版本，若 `FPK_REVISIONS` 列有打包修订号则追加它。
+Core `4.12.2` 与标签 `v4.12.2` 均产生 `4.12.2-5`。显式 `X.Y.Z-R` 保留修订号。
+版本标签不选择源码检出版本。
 
-Development versions such as `4.12.3.dev0` map to `4.12.3-0` inside the manifest. Keep development builds on test devices. The filename preserves the development label. Other prerelease suffixes are unsupported by this builder.
+开发版本如 `4.12.3.dev0` 在 manifest 中映射为 `4.12.3-0`。开发构建保留在测试设备上。
+文件名保留开发标签。本构建器不支持其他预发布后缀。
 
-Manual Actions runs and packaging pull requests produce test artifacts. Published non-prerelease Core releases with `v` tags attach both unsigned packages and their checksums through a separate write-enabled job. No job imports certificates. Keep all private keys, CSRs, developer certificates and signed packages outside the checkout and every synchronized folder. The [developer center](https://developer.fnnas.com/docs/quick-started/app-signing/) requires a separately signed build for store submission. Never submit the unsigned artifacts there.
+手动 Actions 运行及打包 Pull Request 生成测试制品。带 `v` 标签的已发布非预发布 Core 版本通过独立、具有写权限的作业附加两种未签名软件包及校验和。任何作业均不导入证书。
+将所有私钥、CSR、开发者证书及签名包保存在检出目录及所有同步文件夹之外。
+[开发者中心](https://developer.fnnas.com/docs/quick-started/app-signing/) 要求提交应用商店前单独签名构建。
+绝不要向其提交未签名制品。
 
-## Local offline build for the store
+## 应用商店本地离线构建
 
-Run `python3 -m pip install packaging` and `bash packaging/fnos/build.sh --bundle-deps` on the release checkout. This adds `-offline` to the unsigned filenames. Keep signing separate and local. The build selects Linux CPython 3.12 distributions for each architecture from the frozen export, verifies the locked hashes and includes the pinned build tools from `build-tools.txt`. Recheck those pins when the build backends change. Test with an empty data share and no network on both architectures before signing.
+在发布检出版本上执行 `python3 -m pip install packaging` 与 `bash packaging/fnos/build.sh --bundle-deps`。
+这会向未签名文件名追加 `-offline`。保持签名独立且在本地完成。
+构建对每种架构从冻结导出中选择 Linux CPython 3.12 发行包，验证锁定散列，并包含 `build-tools.txt` 中固定的构建工具。
+构建后端变化时重新检查这些固定版本。签名前在两种架构上分别使用空数据共享目录及无网络环境测试。
 
-## Installation and upgrades
+## 安装与升级
 
-After port selection, the installation wizard asks users to acknowledge that initial setup may take 5–10 minutes. Upgrades skip this step.
+选择端口后，安装向导要求用户确认初始设置可能需要 5–10 分钟。升级跳过此步骤。
 
-When Core telemetry is enabled, the existing instance heartbeat reports `deploy_source` as `fnos_x86_64` or `fnos_arm64` and uses the fnOS package version (`TRIM_APPVER`) for `deploy_tool_version`. Core omits an absent version. The launcher adds no network requests and leaves `space.disable_telemetry` unchanged.
+启用 Core 遥测时，现有实例心跳将 `deploy_source` 报告为 `fnos_x86_64` 或 `fnos_arm64`，并以 fnOS 包版本（`TRIM_APPVER`）作为 `deploy_tool_version`。
+版本不存在时 Core 予以省略。启动器不新增网络请求，也不改变 `space.disable_telemetry`。
 
-The LangBot icon opens the WebUI in a browser tab or external Web view using the selected HTTP port. Both [fnOS entry definitions](https://developer.fnnas.com/docs/core-concepts/app-entry/) use `type=url`.
+LangBot 图标使用选定的 HTTP 端口，在浏览器标签页或外部 Web 视图中打开 WebUI。
+两个 [fnOS 入口定义](https://developer.fnnas.com/docs/core-concepts/app-entry/) 均使用 `type=url`。
 
-The launcher sets `LANGBOT_PLUGIN_FILE_STORAGE_DIR` to `temp/lbp` under the resolved share path before starting Core. The SDK rejects symbolic links in transfer paths, including the compatibility `data/` link. If the WebUI opens but plugins are unavailable, check the application log for `Connected to instance-scoped plugin runtime` and `Connected to Box runtime via stdio`. On the NAS, the default plugin health endpoint is `http://127.0.0.1:5401/healthz`.
+启动器在启动 Core 前，将 `LANGBOT_PLUGIN_FILE_STORAGE_DIR` 设置为解析后的共享目录路径下的 `temp/lbp`。
+SDK 拒绝传输路径中的符号链接，包括兼容性 `data/` 链接。
+若 WebUI 打开但插件不可用，在应用日志中检查 `Connected to instance-scoped plugin runtime` 及 `Connected to Box runtime via stdio`。
+NAS 上默认插件健康端点是 `http://127.0.0.1:5401/healthz`。
 
-Installed plugins have separate `plugin-runtime/installations/<id>/rpc-transfer` directories. The fnOS build resolves the `data/` alias in the staged SDK's `PluginArtifactStore` constructor call. This keeps the runtime and worker on the same physical path without passing the fnOS environment to plugins. Review this packaging adjustment when the SDK changes.
+已安装插件各有独立的 `plugin-runtime/installations/<id>/rpc-transfer` 目录。
+fnOS 构建在暂存 SDK 的 `PluginArtifactStore` 构造器调用中解析 `data/` 别名。
+这使运行时及 worker 使用相同物理路径，而不将 fnOS 环境传给插件。SDK 改变时审核此打包调整。
 
-The [wizard port in the manifest](https://developer.fnnas.com/docs/core-concepts/manifest/) requires fnOS 1.2.1200 or later. The default is 5300. Re-enter the existing port during an upgrade to keep it. The upgrade wizard leaves it blank to avoid silently resetting a custom port. Custom webhook domains are preserved.
+[manifest 中的向导端口](https://developer.fnnas.com/docs/core-concepts/manifest/) 要求 fnOS 1.2.1200 或更高版本。默认 5300。
+升级时重新输入现有端口以保持它。升级向导将其留空，避免无声重置自定义端口。自定义 Webhook 域名保留。
 
-The package uses the dedicated `langbot` application user and declares `nodejs_v22` and `python312`. Install these fnOS prerequisites first. Online packages try Tsinghua, Alibaba Cloud and then PyPI during installation and upgrade. Offline packages use only the bundled wheelhouse for Python dependencies including SeekDB, Milvus and Valkey. Plugins and external services may still need network access. Check `logs/install-debug.log` or `logs/upgrade-debug.log` in the data share on failure.
+包使用专用 `langbot` 应用用户，并声明 `nodejs_v22` 及 `python312`。
+先安装这些 fnOS 先决条件。在线软件包在安装及升级期间依次尝试清华、阿里云、PyPI。
+离线软件包仅使用捆绑 wheelhouse 获取 Python 依赖，包括 SeekDB、Milvus 和 Valkey。插件及外部服务仍可能需要网络访问。
+失败时检查数据共享目录中的 `logs/install-debug.log` 或 `logs/upgrade-debug.log`。
 
-**Legacy installations** using `ai.langbot` have a separate application ID and share. Back up the old data while the service is stopped. Keep the original backup, install `langbot` separately, stop it and migrate the application data to `langbot/data` with permissions for the new package user. Keep the newly installed virtual environment and caches. Verify configuration, database, plugins and knowledge bases before retiring the old instance. There is no automatic cross-ID migration. If a legacy `target/langbot/data` directory differs from the persistent data share, the lifecycle scripts stop for manual recovery.
+使用 `ai.langbot` 的**旧安装**具有独立应用 ID 及共享目录。停止服务后备份旧数据。
+保留原始备份，单独安装 `langbot`，停止它，再将应用数据迁移至 `langbot/data`，并赋予新软件包用户权限。
+保留新安装的虚拟环境及缓存。在停用旧实例前，验证配置、数据库、插件及知识库。
+不进行自动跨 ID 迁移。如果旧版 `target/langbot/data` 目录不同于持久数据共享目录，生命周期脚本将停止以待人工恢复。
 
-## Verification
+## 验证
 
-Install PyYAML and packaging alongside Pillow for the tests.
+测试时除 Pillow 外安装 PyYAML 及 packaging。
 
 ```bash
 python3 -B -m unittest discover -s packaging/fnos -v
 for script in packaging/fnos/build.sh packaging/fnos/app/setup.sh packaging/fnos/cmd/*; do bash -n "$script" || exit 1; done
 ```
 
-Before release, test each architecture on fnOS with a clean install, a non-default port, a conflicting port, restart, same-ID upgrade and uninstall with data retention. Verify the UI opens, existing data remains readable, and the plugin runtime stops with the app. Check the legacy migration separately on a copy of the old data.
+发布前在 fnOS 上分别测试每种架构的全新安装、非默认端口、冲突端口、重启、同 ID 升级及保留数据的卸载。
+验证 UI 能打开、现有数据仍可读取、插件运行时随应用停止。旧版迁移应在旧数据的副本上单独检查。

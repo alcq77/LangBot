@@ -269,6 +269,38 @@ class BridgeState:
 
 
 class MatrixAdapter(abstract_platform_adapter.AbstractMessagePlatformAdapter):
+    def encode_queue_source(self, raw):
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+
+        if raw is None:
+            return 'json-v1', raw
+        if not isinstance(raw, dict):
+            raise UnsupportedQueueSource('Unsupported Matrix queue source')
+        event = raw.get('event')
+        room = raw.get('room')
+        if not isinstance(event, (nio.RoomMessageText, nio.RoomMessageImage)) or not isinstance(room, nio.MatrixRoom):
+            raise UnsupportedQueueSource('Unsupported Matrix message or room source')
+        return 'matrix-room-message-v1', {
+            'event': event.source,
+            'room_id': room.room_id,
+            'own_user_id': room.own_user_id,
+            'encrypted': room.encrypted,
+        }
+
+    def decode_queue_source(self, codec, raw):
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+
+        if codec == 'json-v1':
+            return raw
+        if codec != 'matrix-room-message-v1' or not isinstance(raw, dict):
+            raise UnsupportedQueueSource('Unsupported Matrix queue codec')
+        event = nio.RoomMessage.parse_event(raw['event'])
+        if not isinstance(event, (nio.RoomMessageText, nio.RoomMessageImage)):
+            raise UnsupportedQueueSource('Unsupported restored Matrix event')
+        room = nio.MatrixRoom(raw['room_id'], raw['own_user_id'], encrypted=raw['encrypted'])
+        # Replies only need room_id and original event_id; no live room cache is persisted.
+        return {'event': event, 'room': room}
+
     client: typing.Any = None
     message_converter: MatrixMessageConverter = MatrixMessageConverter()
     event_converter: MatrixEventConverter = MatrixEventConverter()

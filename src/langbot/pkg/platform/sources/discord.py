@@ -930,6 +930,54 @@ class DiscordFormView(discord_ui.View):
 
 
 class DiscordAdapter(abstract_platform_adapter.AbstractMessagePlatformAdapter):
+    def encode_queue_source(self, raw):
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+
+        if raw is None or type(raw) is dict:
+            return 'json-v1', raw
+        if not isinstance(raw, discord.Message):
+            raise UnsupportedQueueSource('Unsupported Discord queue source')
+        return 'discord-message-ref-v1', {
+            'channel_id': str(raw.channel.id),
+            'message_id': str(raw.id),
+            'author_id': str(raw.author.id),
+            'guild_id': str(raw.guild.id) if raw.guild else None,
+        }
+
+    async def decode_queue_source(self, codec, raw):
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+        from ...pipeline.queue.kafka import PreDispatchError
+
+        if codec == 'json-v1':
+            return raw
+        if codec != 'discord-message-ref-v1' or not isinstance(raw, dict):
+            raise UnsupportedQueueSource('Unsupported Discord source codec')
+        try:
+            channel_id = int(raw['channel_id'])
+            message_id = int(raw['message_id'])
+            author_id = int(raw['author_id'])
+            guild_id = int(raw['guild_id']) if raw['guild_id'] is not None else None
+        except (TypeError, ValueError, KeyError) as exc:
+            raise UnsupportedQueueSource('Malformed Discord message reference') from exc
+        try:
+            channel = self.bot.get_channel(channel_id)
+            if channel is None:
+                channel = await self.bot.fetch_channel(channel_id)
+            message = await channel.fetch_message(message_id)
+        except (discord.NotFound, discord.Forbidden) as exc:
+            raise UnsupportedQueueSource('Discord source no longer accessible') from exc
+        except (discord.HTTPException, OSError, asyncio.TimeoutError) as exc:
+            raise PreDispatchError('Discord source temporarily unavailable') from exc
+        if (
+            not isinstance(message, discord.Message)
+            or message.id != message_id
+            or message.channel.id != channel_id
+            or message.author.id != author_id
+            or (message.guild.id if message.guild else None) != guild_id
+        ):
+            raise UnsupportedQueueSource('Discord source identity differs from persisted reference')
+        return message
+
     bot: discord.Client = pydantic.Field(exclude=True)
 
     message_converter: DiscordMessageConverter = DiscordMessageConverter()

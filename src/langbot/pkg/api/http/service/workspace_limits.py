@@ -1,6 +1,12 @@
 """Resolve resource limits at the Workspace service boundary."""
 
 from ....cloud.entitlements import EntitlementSnapshot, EntitlementUnavailableError
+from ....persistence.repositories.resource_admission import (
+    ResourceQuota,
+    ResourceQuotaExceeded,
+    admit_resource,
+    count_resources,
+)
 
 LIMIT_KEYS = {
     'max_bots': 'bots.max',
@@ -42,34 +48,37 @@ async def workspace_limits(ap, workspace_uuid: str, *, minimum_revision: int = 0
     return entitlement_limitation(snapshot)
 
 
-async def _processor_count(service, context, kind: str) -> int:
-    rows = await (service.get_pipelines(context) if kind == 'pipeline' else service.get_workflows(context))
-    return len(rows)
-
-
-async def ensure_processor_capacity(ap, context, workspace_uuid: str, kind: str, service) -> None:
-    """Raise ``ValueError`` when one more pipeline or workflow exceeds the quota.
-
-    ``service`` is the calling Pipeline/Workflow service, which counts its own
-    kind. Cloud plans sell a single processor quota (``pipelines.max``) that
-    covers pipelines and workflows together, so both kinds count against it.
-    Self-hosted instances keep separate ``max_pipelines`` and ``max_workflows``.
-    """
-
+async def resolve_resource_quota(ap, workspace_uuid: str, kind: str) -> ResourceQuota:
+    """Resolve the plan before acquiring any DB quota reservation."""
     limitation = await workspace_limits(ap, workspace_uuid)
-    if getattr(getattr(ap, 'deployment', None), 'mode', None) == 'cloud':
-        limit = limitation.get('max_pipelines', -1)
-        if limit < 0:
-            return
-        other_kind = 'workflow' if kind == 'pipeline' else 'pipeline'
-        other = getattr(ap, f'{other_kind}_service', None)
-        if other is None:
-            raise RuntimeError(f'{other_kind} service is unavailable for the processor quota')
-        count = await _processor_count(service, context, kind) + await _processor_count(other, context, other_kind)
-        if count >= limit:
-            raise ValueError(f'Maximum number of processors ({limit}) reached')
-        return
+    if kind in ('pipeline', 'workflow'):
+        if getattr(getattr(ap, 'deployment', None), 'mode', None) == 'cloud':
+            quota = ResourceQuota('processors', limitation.get('max_pipelines', -1))
+        else:
+            bucket = 'pipelines' if kind == 'pipeline' else 'workflows'
+            quota = ResourceQuota(bucket, limitation.get(f'max_{bucket}', -1))
+    elif kind in ('bots', 'knowledge_bases', 'extensions'):
+        quota = ResourceQuota(kind, limitation.get(f'max_{kind}', -1))
+    else:
+        raise ValueError('Unsupported resource admission kind')
+    return quota
 
-    limit = limitation.get('max_pipelines' if kind == 'pipeline' else 'max_workflows', -1)
-    if limit >= 0 and await _processor_count(service, context, kind) >= limit:
-        raise ValueError(f'Maximum number of {kind}s ({limit}) reached')
+
+async def resource_admission(ap, workspace_uuid: str, kind: str):
+    """The returned context must surround only final DB creation."""
+    quota = await resolve_resource_quota(ap, workspace_uuid, kind)
+    return admit_resource(ap.persistence_mgr, workspace_uuid, quota)
+
+
+async def precheck_resource(ap, workspace_uuid: str, kind: str):
+    """Cheap early denial before expensive plugin preparation.
+
+    Not authoritative for admission: caller must still insert under the
+    repository's final atomic resource_admission transaction.
+    """
+    quota = await resolve_resource_quota(ap, workspace_uuid, kind)
+    if quota.limit < 0:
+        return
+    async with ap.persistence_mgr.tenant_uow(workspace_uuid) as uow:
+        if await count_resources(uow, workspace_uuid, quota.bucket) >= quota.limit:
+            raise ResourceQuotaExceeded(quota)

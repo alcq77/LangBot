@@ -1,56 +1,60 @@
 ---
-title: "Using n8n with LangBot"
-description: "Integrate n8n with LangBot to drive AI bot workflows and automations across messaging platforms."
+title: "在 LangBot 上使用 n8n"
+description: "将 n8n 与 LangBot 集成，驱动跨消息平台的 AI 机器人工作流与自动化。"
 ---
 
-[n8n](https://n8n.io/) is an open-source workflow automation platform that allows you to create, schedule, and execute various automated tasks.
+[n8n](https://n8n.io/) 是一款开源的自动化工作流平台，可以创建、调度、执行各种自动化任务。
 
-LangBot currently supports triggering workflows and receiving responses through the `Webhook` node in n8n workflows.
+LangBot 目前支持通过 n8n 工作流的 `Webhook` 节点，来触发工作流并获取回复。
 
-## Using n8n as the runner
+## 选用 n8n 作为运行器 [#using-n8n-as-the-runner]
 
-Please open the configuration page of an existing Chat or create a new Chat (recommended) and open the configuration page. Select `n8n Workflow API` as the runner in `AI`.
+请打开已有的聊天配置页面，或新建聊天（推荐）并打开配置页面，到 `AI`（AI 能力）中选择 `n8n Workflow API`（n8n 工作流 API） 作为运行器。
 
-![n8n as the runner](/images/zh/deploy/pipelines/n8n/config_runner.png)
+![n8n 作为运行器](/images/zh/deploy/pipelines/n8n/config_runner.png)
 
-Then configure and fill in the other settings according to the content below.
 
-## Configuring n8n Workflow Connection
+并根据下方内容设置并填写其他配置。
 
-![n8n Workflow](/images/zh/deploy/pipelines/n8n/create_wf.png)
-or
-![n8n Workflow](/images/zh/deploy/pipelines/n8n/create_wf01.png)
+## 配置 n8n 工作流连接 [#configuring-n8n-workflow-connection]
 
-Select `Webhook` or `On chat message` as the trigger and configure as follows:
-- Webhook:
-    ![n8n webhook configuration](/images/zh/deploy/pipelines/n8n/config_webhook.png)
-- On chat message:
-    ![n8n on chat message configuration](/images/zh/deploy/pipelines/n8n/config_n8n_onchatmessage.png)
+![n8n 工作流](/images/zh/deploy/pipelines/n8n/create_wf.png)
+或者
+![n8n 工作流](/images/zh/deploy/pipelines/n8n/create_wf01.png)
 
-<Info title="">
-If you need streaming responses, set `Response Mode` to `Streaming`.
-
-If n8n reports a workflow error in the stream, the n8n Runner marks the run as failed. Text already sent to a streaming channel may remain visible.
-
-![n8n streaming configuration](/images/zh/deploy/pipelines/n8n/config_response_model.png)
-</Info>
+需要选择`Webhook`或者`On chat message`触发，并参考下图配置：
+* webhook
+    ![n8n webhook 配置](/images/zh/deploy/pipelines/n8n/config_webhook.png)
+* on chat message
+    ![n8n on chat message 配置](/images/zh/deploy/pipelines/n8n/config_n8n_onchatmessage.png)
 
 <Info title="">
+如果要需要流式，其中的`Response Mode`都需要选择为`Streaming`。
 
-Authentication corresponds to the authentication methods in LangBot's Chat configuration, which you can modify as needed.
+如果 n8n 在流中报告工作流错误，n8n Runner 会将本次运行标记为失败。已经发送到流式渠道的部分文本可能仍会显示。
 
-![n8n workflow configuration](/images/zh/deploy/pipelines/n8n/config_auth.png)
+![n8n 流式配置](/images/zh/deploy/pipelines/n8n/config_response_model.png)
 </Info>
 
-Configure the node that calls the AI model as `AI Agent`, following the setup below:
-> For streaming responses, add the items highlighted in the red box. If you don't need streaming, you can skip this.
 
-![n8n AI model call configuration](/images/zh/deploy/pipelines/n8n/config_call_ai.png)
+<Info title="">
 
-For the workflow response content in n8n, please use the `Respond to Webhook` node and configure it according to the image below (if you choose streaming responses with the `AI Agent` node, you do not need this step):
+Authentication 对应 LangBot 聊天配置中的几种鉴权方式，可自行更改。
 
-![n8n workflow response configuration](/images/zh/deploy/pipelines/n8n/config_respond.png)
+![n8n 工作流配置](/images/zh/deploy/pipelines/n8n/config_auth.png)
+</Info>
 
-The response content key name in `Response Body` needs to match the `output key name` in LangBot's Chat configuration.
 
-After completing the n8n workflow configuration, please click `Active` at the top to enable the workflow.
+调用ai模型的节点可配置为`AI Agent`，并参考下图配置：
+> 需要流式则将图片中红框内容添加，不需要则不管
+
+![n8n 调用ai模型配置](/images/zh/deploy/pipelines/n8n/config_call_ai.png)
+
+
+n8n 的工作流响应内容请使用`Respond to Webhook`节点，并参考下图配置（如果你选择的是流式响应和`AI Agent`节点，则不需要操作此步骤）：
+
+![n8n 工作流响应配置](/images/zh/deploy/pipelines/n8n/config_respond.png)
+
+`Response Body`中的响应内容键名需要与 LangBot 聊天配置中的`output key name`（输出键名）一致。
+
+在完成 n8n 工作流的配置之后，请在其顶部点击`Active`以启用工作流。

@@ -1,42 +1,42 @@
-# TavilySearch Plugin
+# TavilySearch 插件
 
-A LangBot plugin that provides search capabilities using Tavily API, a search engine built specifically for AI agents (LLMs).
+一个为 LangBot 提供搜索功能的插件，使用专为 AI 代理（LLM）构建的 Tavily API 搜索引擎。
 
-## Features
+## 功能特性
 
-- Real-time web search powered by Tavily
-- Support for different search depths (basic/advanced)
-- Topic-specific search (general/news/finance)
-- Include AI-generated answers
-- Include relevant images
-- Include raw HTML content
-- Customizable number of results
+- 由 Tavily 提供支持的实时网页搜索
+- 支持不同的搜索深度（基础/高级）
+- 主题特定搜索（通用/新闻/财经）
+- 包含 AI 生成的答案
+- 包含相关图片
+- 包含原始 HTML 内容
+- 可自定义结果数量
 
-## Installation
+## 安装
 
-1. Install the plugin.
+1. 安装插件。
 
-2. Configure your Tavily API key:
-   - Get your API key from [Tavily](https://tavily.com/)
-   - Add the API key to the plugin configuration in LangBot
+2. 配置您的 Tavily API 密钥：
+   - 从 [Tavily](https://tavily.com/) 获取您的 API 密钥
+   - 在 LangBot 的插件配置中添加 API 密钥
 
-## Usage
+## 使用方法
 
-This plugin adds a `tavily_search` tool that can be used by LLMs in conversations.
+此插件添加了一个 `tavily_search` 工具，可在对话中被 LLM 使用。
 
-### Parameters
+### 参数
 
-- **query** (required): The search query string
-- **search_depth** (optional): "basic" (default) or "advanced"
-- **topic** (optional): "general" (default), "news", or "finance"
-- **max_results** (optional): Number of results (1-20, default: 5)
-- **include_answer** (optional): Include AI-generated answer (default: false)
-- **include_images** (optional): Include related images (default: false)
-- **include_raw_content** (optional): Include raw HTML content (default: false)
+- **query**（必需）：搜索查询字符串
+- **search_depth**（可选）："basic"（默认）或 "advanced"
+- **topic**（可选）："general"（默认）、"news" 或 "finance"
+- **max_results**（可选）：结果数量（1-20，默认：5）
+- **include_answer**（可选）：包含 AI 生成的答案（默认：false）
+- **include_images**（可选）：包含相关图片（默认：false）
+- **include_raw_content**（可选）：包含原始 HTML 内容（默认：false）
 
-### Example
+### 示例
 
-When chatting with your LangBot, the LLM can automatically use this tool:
+当与您的 LangBot 聊天时，LLM 可以自动使用此工具：
 
 ```
 User: What's the latest news about artificial intelligence?
@@ -44,25 +44,25 @@ User: What's the latest news about artificial intelligence?
 Bot: [Uses tavily_search tool with topic="news"]
 ```
 
-## Development
+## 开发
 
-To develop or modify this plugin:
+开发或修改此插件：
 
-1. Edit the tool logic in `components/tools/tavily_search.py`
-2. Modify configuration in `manifest.yaml`
-3. Update tool parameters in `components/tools/tavily_search.yaml`
+1. 在 `components/tools/tavily_search.py` 中编辑工具逻辑
+2. 在 `manifest.yaml` 中修改配置
+3. 在 `components/tools/tavily_search.yaml` 中更新工具参数
 
-## Configuration
+## 配置
 
-The plugin requires the following configuration:
+插件需要以下配置：
 
-- **tavily_api_key**: Your Tavily API key (required)
+- **tavily_api_key**：您的 Tavily API 密钥（必需）
 
-## License
+## 许可证
 
-This plugin is part of the LangBot plugin ecosystem.
+此插件是 LangBot 插件生态系统的一部分。
 
-## Links
+## 链接
 
-- [Tavily API Documentation](https://docs.tavily.com/)
-- [LangBot Documentation](https://langbot.app/docs/)
+- [Tavily API 文档](https://docs.tavily.com/)
+- [LangBot 文档](https://langbot.app/docs/)

@@ -1,87 +1,53 @@
-# White-box test quality sweep
+# 白盒测试质量扫描
 
-Baseline: `1f227f7aa8e3f4e3f1e5c7d5019e4d8a128d00ec`. This PR changes tests
-and developer guidance only. It does not add a workflow, alter branch protection,
-or change production behavior.
+基线：`1f227f7aa8e3f4e3f1e5c7d5019e4d8a128d00ec`。本 PR 仅修改测试与开发者指南。
+不新增工作流、不改变分支保护或生产行为。
 
-## Inventory and stopping rule
+## 清单及停止规则
 
-The tracked Python test files were screened across Core, SDK, plugins, and test
-tooling; the WebUI test tree was inventoried separately. The baseline file inventory
-used `git ls-files`, Python `test_*.py` / `*_test.py` names and Python AST
-definitions named `test_*`. Browser and WebUI entries used `*.test.*` or
-`*.spec.*` script names. Definitions are not pytest case counts; parameterization,
-markers and dependencies affect collection and execution.
+跨 Core、SDK、插件及测试工具筛查已跟踪 Python 测试文件；WebUI 测试树单独盘点。
+基线文件清单使用 `git ls-files`、Python 的 `test_*.py` / `*_test.py` 名称及名为 `test_*` 的 Python AST 定义。
+浏览器及 WebUI 条目使用 `*.test.*` 或 `*.spec.*` 脚本名称。定义数不是 pytest 用例数；参数化、标记及依赖会影响收集与执行。
 
-| Baseline pool | Files | Python test definitions |
+| 基线集合 | 文件数 | Python 测试定义数 |
 | --- | ---: | ---: |
-| Core unit | 442 | 5,077 |
-| Core integration | 74 | 526 |
-| Core E2E / legacy integration / smoke | 22 | 90 |
+| Core 单元 | 442 | 5,077 |
+| Core 集成 | 74 | 526 |
+| Core E2E / 旧版集成 / 冒烟 | 22 | 90 |
 | SDK | 133 | 1,911 |
-| Plugins | 168 | 1,499 |
-| WebUI | 112 | n/a |
-| Regression tooling / skills | 32 | 256 |
+| 插件 | 168 | 1,499 |
+| WebUI | 112 | 不适用 |
+| 回归工具 / 技能 | 32 | 256 |
 
-Whole-tree screening is not a verdict on each individual test. Repeated names and
-white-box assertions are leads, not removal rules. Change only clusters where
-an independent boundary can own the check or where the observable result stays
-equivalent. Keep distinct cases for different callers, tenant isolation, cancellation,
-transactions, boundaries, binary payloads and recovery. A fake dependency used to
-control time or a fault does not by itself make a test a duplicate.
+全树筛查并非针对每项测试的判定。重复名称及白盒断言是线索，不是删除规则。
+仅更改独立边界可负责检查的测试簇，或可观测结果保持等价的测试簇。
+为不同调用方、租户隔离、取消、事务、边界、二进制载荷及恢复保留独立用例。
+用于控制时间或故障的模拟依赖本身并不意味着测试重复。
 
-## Edited boundaries
+## 已编辑边界
 
-- **HTTP and API:** Passkey now sends real Quart requests through each registered
-  route and requires the precise refusal and no credential-service dispatch.
-  Credential TTL combines shared setup without removing the expiration boundary
-  or real asyncio cancellation check. The operation docs use the actual registered
-  catalog and exact published metadata rather than parallel fixed totals.
-- **Storage and regression tools:** shared S3/Moto lifecycle verifies independent
-  byte readback and deletion. Provider initialization must be awaited. The
-  regression tool must not accept a stale passing summary when its real child
-  exits nonzero, or a failing business verdict when its child exits zero.
-  See [storage and tool evidence](whitebox-qa-storage.md).
-- **Pipeline and provider:** one shared log formatter has exact boundary cases;
-  separate handler tests still check full user output even when the log is cut.
-  Request history retains adjacent messages and original input when legacy files
-  are filtered. Document routing still distinguishes native support, alias and denial.
-- **Telemetry, Survey and RAG:** verify real encoded requests via in-process
-  HTTPX transport, not internal config fields alone. A failed Survey response
-  must retain pending state, and disabled/no endpoint must send nothing.
-  RAG retains real cache-generation and missing-KB behavior after removal of
-  constructor-only assertions.
-- **Deployment:** parse Compose and Kubernetes and verify actual Core/Box and
-  Core/Runtime references. Equivalent formatting stays green; a changed
-  reference is rejected even if documentation comments are unchanged.
-- **SDK, plugin and WebUI:** preserve independent roots in usage accounting,
-  exact parse failure/recovery statistics, and hidden nested values across
-  successive runner edits. WebUI unit checks do not establish browser behavior.
+- **HTTP 与 API：** Passkey 现在通过每条注册路由发送真实 Quart 请求，并要求准确拒绝且不发生凭据服务分发。凭据 TTL 合并共享设置，不移除过期边界或真实 asyncio 取消检查。操作文档使用实际注册目录及准确发布元数据，而非并行的固定总量。
+- **存储及回归工具：** 共享 S3/Moto 生命周期验证独立字节读回及删除。必须等待服务商初始化完成。真实子进程退出非零时，回归工具不得接受过期的通过摘要；子进程退出零时也不得接受失败业务判定。见[存储及工具证据](whitebox-qa-storage.md)。
+- **流水线及服务商：** 一个共享日志格式化器拥有准确边界用例；即使日志被截断，独立处理器测试仍检查完整用户输出。过滤旧文件时，请求历史保留相邻消息及原始输入。文档路由仍区分原生支持、别名与拒绝。
+- **遥测、Survey 与 RAG：** 通过进程内 HTTPX 传输验证真实编码请求，而非只检查内部配置字段。Survey 响应失败必须保留待处理状态；禁用或没有端点时不发送。移除仅检查构造器的断言后，RAG 保留真实缓存生成及知识库缺失行为。
+- **部署：** 解析 Compose 与 Kubernetes，验证实际 Core/Box 及 Core/Runtime 引用。等价格式仍通过；引用更改即被拒绝，即使文档注释不变。
+- **SDK、插件及 WebUI：** 保留用量计量中的独立根、精确解析失败/恢复统计及连续 Runner 编辑中的隐藏嵌套值。WebUI 单元检查不证明浏览器行为。
 
-For asset discovery, chosen commands, evidence status and safe consolidation,
-see [developer acceptance](../CROSS_COMPONENT_TESTING.md#test-assets-for-developers-and-agents).
+有关资产发现、选定命令、证据状态及安全整合，参见[开发者验收](../CROSS_COMPONENT_TESTING.md#test-assets-for-developers-and-agents)。
 
-## Second pass: broaden the changed test surface
+## 第二轮：扩大变更测试范围
 
-Compared against the first-pass PR head `6c7b468cccdeeafc49bb7ae05228bcd44a2f52b1`.
-The additional edits cover six pools. This is targeted strengthening after a
-broader inventory, not a rewrite of every file.
+与第一轮 PR head `6c7b468cccdeeafc49bb7ae05228bcd44a2f52b1` 对比。新增编辑覆盖六个集合。这是在更广泛盘点后进行的针对性强化，而非重写每个文件。
 
-| Pool | Newly exercised behavior | Local evidence |
+| 集合 | 新覆盖行为 | 本地证据 |
 | --- | --- | --- |
-| Core | Real package imports and packaged resource content; exact log cursors, eviction, truncation and retention limits; independent YAML/JSON disk readback for synchronous and asynchronous saves | Focused 49 → 28 passed. The neighboring config/utilities run had the same existing DNS failure on both sides; no speedup claim. |
-| SDK | Runner history/event cursors and typed payload handling, Box storage rescan and totals, byte-level plugin archive contents and failed-build cleanup, RSS, and recovery after clipping a UTF-8 log line | Python 3.12 standalone CI suite: 2,648 → 2,650 passed, 15 skipped on both, 84.61% coverage on both. Five installed-wheel packaging tests passed separately. |
-| Core + SDK | Shared protocol contracts in the same source checkout | 40 passed, 13 deselected by the suite selector. Source paths were verified locally; the release-version compatibility lanes are unchanged. |
-| Official plugins | RunnerDemo reply payloads, StickerHub byte readback/shared blobs and pagination, LangRAG event order, persistence and clear/readback | RunnerDemo, StickerHub and LangRAG: 156 tests passed on each side, plus 11 subtests. |
-| WebUI | Render migration diagnostics; test exact HTTP status boundaries, all eight locale catalogs and ordered embed reply contents | Full Web unit suite: 203 → 206 passed, no skips. SSR/unit only; no browser E2E. |
-| Regression tools | Real child process and request-file delivery to a CLI fixture, exact case identities, full rename/diff inventory and isolation of optional state scenarios | All 232 tool tests passed on both sides. The child process is a fixture, not a released `lbctl` binary. |
-| Documentation | Verify localized GitHub Wiki page bytes and links from both Home and the sidebar rather than file presence alone | 22 Python docs tests passed, one skipped. No static site build claim. |
+| Core | 真实软件包导入及打包资源内容；准确日志游标、逐出、截断及保留限制；同步及异步保存的独立 YAML/JSON 磁盘读回 | 针对性测试 49 → 28 项通过。相邻配置/工具运行在两侧均出现相同现有 DNS 故障；不声称提速。 |
+| SDK | Runner 历史/事件游标与有类型的载荷处理、Box 存储重扫与总量、字节级插件归档内容与构建失败清理、RSS，以及 UTF-8 日志行被截断后的恢复 | Python 3.12 独立 CI 测试集：2,648 → 2,650 项通过，两侧均 15 项跳过，均为 84.61% 覆盖率。另有五项已安装 wheel 打包测试单独通过。 |
+| Core + SDK | 同一源码检出版本中的共享协议契约 | 40 项通过，13 项由测试集选择器排除。源码路径已在本地验证；发布版本兼容性通道不变。 |
+| 官方插件 | RunnerDemo 回复载荷、StickerHub 字节读回/共享 Blob 及分页、LangRAG 事件顺序、持久化与清空/读回 | RunnerDemo、StickerHub 及 LangRAG：两侧均 156 项测试通过，另加 11 个子测试。 |
+| WebUI | 渲染迁移诊断；测试精确 HTTP 状态边界、全部八个语言环境目录及有序 embed 回复内容 | 完整 Web 单元测试集：203 → 206 项通过，无跳过。仅 SSR/单元，无浏览器 E2E。 |
+| 回归工具 | 真实子进程及向 CLI fixture 交付请求文件、准确用例标识、完整重命名/差异清单及可选状态场景隔离 | 232 项工具测试于两侧均通过。子进程是 fixture，而非已发布的 `lbctl` 二进制。 |
+| 文档 | 从 Home 及侧边栏验证本地化 GitHub Wiki 页面字节及链接，而非仅文件存在 | 22 项 Python 文档测试通过，一项跳过。不声称完成静态站构建。 |
 
-Controlled substitutions were run outside the PR tree. The strengthened
-checks caught stale log offsets, exact-limit truncation, dropped config fields,
-disappearing payload/archive bytes, RSS mix-ups, clip-recovery mistakes, wrong
-plugin replies and order, invalid HTTP status handling, missing locale
-interpolation, lost CLI arguments/case identity, and missing localized wiki
-content. These are targeted counterexamples, not a repository-wide mutation
-score. No live provider/Docker acceptance, daily endurance, new CI job, or new
-required merge check is implied.
+受控替换实验在 PR 树之外进行。强化检查捕获了过期日志偏移、恰好达到限制时的截断、配置字段丢失、载荷/归档字节消失、RSS 混淆、截断恢复错误、错误插件回复及顺序、无效 HTTP 状态处理、缺失语言环境插值、CLI 参数/用例标识丢失及本地化 Wiki 内容缺失。
+这些是针对性反例，而非仓库级变异分数。不意味着真实服务商/Docker 验收、每日耐久测试、新 CI 作业或新必需合并检查。

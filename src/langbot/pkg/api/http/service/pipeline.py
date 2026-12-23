@@ -225,9 +225,7 @@ class PipelineService:
             self._validate_extension_preferences(pipeline_data['extensions_preferences'])
         if 'config' in pipeline_data:
             RunnerConfigResolver.validate_pipeline_config(pipeline_data['config'])
-        from .workspace_limits import ensure_processor_capacity
-
-        await ensure_processor_capacity(self.ap, context, workspace_uuid, 'pipeline', self)
+        from .workspace_limits import resource_admission
 
         pipeline_data = pipeline_data.copy()
         # The column is NOT NULL; a caller that omits the optional description
@@ -264,9 +262,10 @@ class PipelineService:
             if isinstance(prefs, dict) and 'allowed_platform_tools' not in prefs:
                 prefs['allowed_platform_tools'] = default_pipeline_platform_tools()
 
-        await self.ap.persistence_mgr.execute_async(
-            sqlalchemy.insert(persistence_pipeline.LegacyPipeline).values(**pipeline_data)
-        )
+        async with await resource_admission(self.ap, workspace_uuid, 'pipeline'):
+            await self.ap.persistence_mgr.execute_async(
+                sqlalchemy.insert(persistence_pipeline.LegacyPipeline).values(**pipeline_data)
+            )
 
         pipeline = await self.get_pipeline(context, pipeline_data['uuid'], include_secret=True)
 
@@ -450,9 +449,7 @@ class PipelineService:
     async def copy_pipeline_result(self, context: TenantContext, pipeline_uuid: str) -> dict:
         """Copy a pipeline with all its configurations"""
         workspace_uuid = require_workspace_uuid(context)
-        from .workspace_limits import ensure_processor_capacity
-
-        await ensure_processor_capacity(self.ap, context, workspace_uuid, 'pipeline', self)
+        from .workspace_limits import resource_admission
 
         # Get the original pipeline
         result = await self.ap.persistence_mgr.execute_async(
@@ -487,9 +484,10 @@ class PipelineService:
         }
 
         # Insert the new pipeline
-        await self.ap.persistence_mgr.execute_async(
-            sqlalchemy.insert(persistence_pipeline.LegacyPipeline).values(**new_pipeline_data)
-        )
+        async with await resource_admission(self.ap, workspace_uuid, 'pipeline'):
+            await self.ap.persistence_mgr.execute_async(
+                sqlalchemy.insert(persistence_pipeline.LegacyPipeline).values(**new_pipeline_data)
+            )
 
         # Load the new pipeline
         pipeline = await self.get_pipeline(context, new_uuid, include_secret=True)

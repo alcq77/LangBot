@@ -1,28 +1,34 @@
 # AutoTranslate
 
-Automatically detect foreign language messages in group chats and translate them using LLM.
+自动检测群聊中的外语消息，并使用 LLM 翻译。
 
-## Features
+<a id="features"></a>
 
-- 🌐 Auto-detects message language — no manual commands needed
-- 🤖 Uses LLM for natural, high-quality translations
-- ⚙️ Configurable target language (Chinese, English, Japanese, Korean, French, Spanish)
-- 📏 Skips short messages, emoticons, and URLs
-- 🔇 Only translates when needed — same-language messages are ignored
-- 👥 Group-only by default, optional private chat support
+## 功能
 
-## How It Works
+- 🌐 自动识别消息语言，无需手动命令
+- 🤖 使用 LLM 生成自然、高质量的翻译
+- ⚙️ 目标语言可配置（中文、英语、日语、韩语、法语、西班牙语）
+- 📏 跳过短消息、表情符号和 URL
+- 🔇 仅在需要时翻译，忽略与目标语言相同的消息
+- 👥 默认仅用于群聊，可选支持私聊
 
-1. When a message is received in a group chat, the plugin sends the text to an LLM
-2. The LLM detects if the message is in a different language than the configured target
-3. If translation is needed, the plugin replies with the translated text prefixed with 🌐
-4. Messages already in the target language are silently ignored
+<a id="how-it-works"></a>
 
-## Configuration
+## 工作原理
 
-| Option | Description | Default |
+1. 收到群聊消息后，插件将文本发送给 LLM
+2. LLM 检测消息语言是否与配置的目标语言不同
+3. 如需翻译，插件回复带 🌐 前缀的译文
+4. 已使用目标语言的消息会被静默忽略
+
+<a id="configuration"></a>
+
+## 配置
+
+| 选项 | 说明 | 默认值 |
 |---|---|---|
-| Target Language | Language to translate into | Chinese (Simplified) |
-| LLM Model | Model to use for translation | First available |
-| Minimum Text Length | Skip messages shorter than this | 4 characters |
-| Enable in Private Chat | Also translate private messages | Off |
+| 目标语言 | 翻译目标语言 | 简体中文 |
+| LLM 模型 | 用于翻译的模型 | 首个可用模型 |
+| 最小文本长度 | 跳过短于该长度的消息 | 4 个字符 |
+| 私聊启用 | 同时翻译私聊消息 | 关闭 |

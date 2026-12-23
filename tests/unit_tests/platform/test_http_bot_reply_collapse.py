@@ -166,3 +166,18 @@ async def test_sync_collapses_agent_reply_stream_update_and_finish():
         await streams.close()
 
     assert texts(await run_sync(adapter, listener)) == ['echo: plain hello']
+
+
+@pytest.mark.asyncio
+async def test_delayed_old_reply_is_not_collected_by_new_sync_turn():
+    adapter = make_adapter()
+    old, old_id = inbound(adapter)
+    adapter._enqueue_callback = AsyncMock()
+
+    async def listener(event, live_adapter):
+        await live_adapter.reply_message(old, message.MessageChain([message.Plain(text='old turn')]))
+        await live_adapter.reply_message(event, message.MessageChain([message.Plain(text='new turn')]))
+
+    assert texts(await run_sync(adapter, listener)) == ['new turn']
+    adapter._enqueue_callback.assert_awaited_once()
+    assert adapter._enqueue_callback.call_args.args[1]['reply_to'] == old_id

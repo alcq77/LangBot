@@ -1,6 +1,6 @@
 # 事件路由与编排
 
-> Implementation update (2026-09-08): the EventListener observer-broadcast proposal below is superseded by [Event processors](09-event-processors.md). Legacy EventListener hooks run only inside Pipeline. New EBA handlers use explicitly created and bound Runner instances, a third peer processor type alongside Agent and Pipeline.
+> 实现更新（2026-09-08）：下文 EventListener 观察者广播提案已由[事件处理器](09-event-processors.md)取代。旧版 EventListener 钩子只在流水线内运行。新的 EBA handler 使用显式创建并绑定的 Runner 实例，是与智能体及流水线并列的第三种处理器类型。
 
 > 状态：当前实施模型（2026-07-12）。本文以 Pipeline / Agent 平级并存为准，不再保留早期 `pipeline / agent / webhook / plugin` 四种 Handler 草案。
 

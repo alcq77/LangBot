@@ -48,6 +48,7 @@ jobs:
           python-version: '3.12'
       - uses: astral-sh/setup-uv@v4
       - run: uv sync --dev --frozen
+      - uses: ./.github/actions/start-test-kafka
       - name: Run real Core, Runtime and SDK permission lifecycle
         run: >-
           uv run --no-sync pytest tests/integration/api/test_plugin_permission_lifecycle.py

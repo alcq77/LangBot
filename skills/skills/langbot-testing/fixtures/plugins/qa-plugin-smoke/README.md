@@ -1,10 +1,10 @@
-# QA Plugin Smoke
+# QA 插件冒烟测试
 
-Local fixture plugin for LangBot plugin E2E smoke testing.
+用于 LangBot 插件端到端（E2E）冒烟测试的本地测试夹具插件。
 
-Tools:
+工具：
 
-- `qa_echo(text)` returns `qa-plugin-smoke:<text>`.
-- `qa_plugin_echo(text)` returns `qa-plugin-smoke:<text>`.
-- `qa_plugin_sleep(seconds, text)` waits up to 15 seconds and returns `qa-plugin-smoke:sleep:<seconds>:<text>`.
-- `qa_plugin_fail(text)` raises a deterministic error containing `text`.
+- `qa_echo(text)` 返回 `qa-plugin-smoke:<text>`。
+- `qa_plugin_echo(text)` 返回 `qa-plugin-smoke:<text>`。
+- `qa_plugin_sleep(seconds, text)` 最多等待 15 秒并返回 `qa-plugin-smoke:sleep:<seconds>:<text>`。
+- `qa_plugin_fail(text)` 抛出包含 `text` 的确定性错误。

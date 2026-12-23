@@ -15,6 +15,7 @@ import langbot_plugin.api.entities.builtin.provider.session as provider_session
 from ..api.http.context import ExecutionContext
 from ..utils import perf
 from . import plugin_diagnostics
+from .scheduling import SteeringReservation
 
 QueryCacheKey = tuple[str, str]
 LegacyQueryKey = tuple[str, int]
@@ -140,6 +141,7 @@ class QueryPool:
         self.pool_lock = asyncio.Lock()
         self.queries = []
         self.cached_queries = {}
+        self.steering_reservations: dict[QueryCacheKey, SteeringReservation] = {}
         self.active_query_count_by_workspace: dict[str, int] = {}
         self.legacy_query_index = {}
         self.query_count_by_scope = {}
@@ -158,6 +160,8 @@ class QueryPool:
 
         for index, query in enumerate(self.queries):
             execution_context = get_query_execution_context(query)
+            if (execution_context.workspace_uuid, execution_context.query_uuid) in self.steering_reservations:
+                continue
             if workspace_uuid is not None and execution_context.workspace_uuid != workspace_uuid:
                 continue
             self.queries.pop(index)
@@ -194,11 +198,50 @@ class QueryPool:
             if self._discard_queued_query_locked() is None:
                 raise QueryPoolCapacityError(f'Global query capacity reached ({self.max_queries})')
 
+    def reserve_steering_locked(self, query, session) -> SteeringReservation | None:
+        if not self.pool_lock.locked():
+            raise RuntimeError('Query pool lock is required for steering reservation')
+        scope = get_query_execution_context(query)
+        if scope.query_uuid is None:
+            return None
+        reservation = SteeringReservation(query, scope, session)
+        if (
+            self.cached_queries.get(reservation.cache_key) is not query
+            or reservation.cache_key in self.steering_reservations
+            or not any(queued is query for queued in self.queries)
+        ):
+            return None
+        self.steering_reservations[reservation.cache_key] = reservation
+        return reservation
+
+    def steering_reservation_valid_locked(self, reservation: SteeringReservation) -> bool:
+        if not self.pool_lock.locked():
+            raise RuntimeError('Query pool lock is required to validate steering reservation')
+        if (
+            self.steering_reservations.get(reservation.cache_key) is not reservation
+            or self.cached_queries.get(reservation.cache_key) is not reservation.query
+        ):
+            return False
+        try:
+            return get_query_execution_context(reservation.query) == reservation.scope
+        except (ExecutionContextRequiredError, ExecutionContextMismatchError):
+            return False
+
+    def release_steering_locked(self, reservation: SteeringReservation) -> None:
+        if not self.pool_lock.locked():
+            raise RuntimeError('Query pool lock is required to release steering reservation')
+        if self.steering_reservations.get(reservation.cache_key) is reservation:
+            del self.steering_reservations[reservation.cache_key]
+        self.condition.notify_all()
+
     def mark_query_running_locked(self, query: pipeline_query.Query) -> None:
         """Remove a scheduled query from the overload-discardable queue."""
 
         if not self.pool_lock.locked():
             raise RuntimeError('Query pool lock is required to schedule a query')
+        scope = get_query_execution_context(query)
+        if (scope.workspace_uuid, scope.query_uuid) in self.steering_reservations:
+            raise RuntimeError('Cannot schedule a query reserved for steering')
         for index, queued_query in enumerate(self.queries):
             if queued_query is query:
                 self.queries.pop(index)
@@ -434,6 +477,7 @@ class QueryPool:
         if cached_query is not query:
             return False
         del self.cached_queries[cache_key]
+        self.steering_reservations.pop(cache_key, None)
         remaining = self.active_query_count_by_workspace.get(execution_context.workspace_uuid, 0) - 1
         if remaining > 0:
             self.active_query_count_by_workspace[execution_context.workspace_uuid] = remaining
@@ -451,6 +495,7 @@ class QueryPool:
         completion = getattr(query, '_completion_event', None)
         if completion is not None:
             completion.set()
+        self.condition.notify_all()
         return True
 
     async def __aenter__(self):

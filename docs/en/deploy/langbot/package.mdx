@@ -1,59 +1,57 @@
 ---
-title: "Deploy with Package Manager"
-description: "Deploy LangBot with a package manager (uv/uvx). Quick install for the open-source LLM chatbot platform."
+title: "使用包管理器部署"
+description: "使用包管理器（uv/uvx）部署 LangBot，快速安装开源大模型聊天机器人平台。"
 ---
 
 <Warning>
-For everyday deployments use the [one-line install](/en/deploy/langbot/one-line): it sets everything up, starts on boot and upgrades with one command. The uvx method on this page is meant for development and quick experiments only.
+日常部署请使用[一行命令安装](/en/deploy/langbot/one-line)：自动准备环境、开机自启、一键升级。本页的 uvx 方式仅适合开发调试或临时体验。
 </Warning>
 
-LangBot is packaged and released to PyPI. Please install [uv](https://docs.astral.sh/uv/getting-started/installation/), and then run the following command in an empty directory:
+LangBot 已打包发布至 PyPI。请安装[uv](https://docs.astral.sh/uv/getting-started/installation/)，然后在空目录下运行以下命令：
 
 ```bash
 uvx langbot@latest
 ```
 
-This will set the current directory as the working directory, and you can access `http://localhost:5300` to start using it.
+这将把该目录作为工作目录，访问 `http://localhost:5300` 即可开始使用。
 
-## Beta releases (optional)
+## Beta 版本（可选） [#beta-releases-optional]
 
-To try Beta 3 instead, use the command below. `--prerelease=allow` also permits prereleases of dependencies; `--refresh` refreshes cached package data.
+如需试用 Beta 3，改用以下命令。`--prerelease=allow` 同时允许依赖包的预发布版本，`--refresh` 刷新缓存的包数据。
 
 ```bash
 uvx --prerelease=allow --refresh langbot==4.11.0b3
 ```
 
-## Optional SeekDB support
+## 可选的 SeekDB 支持 [#optional-seekdb-support]
 
-The default installation uses Chroma and does not include the SeekDB Python
-SDK or native components. Install the `seekdb` extra only when you want to use
-SeekDB as the vector store or use its built-in embedding model:
+默认安装使用 Chroma，不包含 SeekDB 的 Python SDK 和原生组件。只有在需要将
+SeekDB 用作向量数据库或使用其内置嵌入模型时，才用 `seekdb` extra 启动：
 
 ```bash
 uvx --from 'langbot[seekdb]@latest' langbot
 ```
 
-SeekDB embedded mode also requires a compatible `pylibseekdb` wheel. Apple
-Silicon currently requires macOS 15 or later; follow
-[oceanbase/seekdb#1324](https://github.com/oceanbase/seekdb/issues/1324) for the
-macOS 14 ARM64 support plan. Because of the current `pyseekdb` package
-metadata, the extra also fails to resolve on macOS 14 ARM64 for server-only
-use. These platform limits do not affect LangBot when SeekDB is not installed.
+SeekDB 嵌入式模式还要求当前平台存在兼容的 `pylibseekdb` wheel。Apple Silicon
+目前要求 macOS 15 或更高版本；macOS 14 ARM64 的支持计划见
+[oceanbase/seekdb#1324](https://github.com/oceanbase/seekdb/issues/1324)。受当前
+`pyseekdb` 包元数据影响，macOS 14 ARM64 即使只连接远程 SeekDB，也无法解析该
+extra。不使用 SeekDB 时，这些平台限制不影响 LangBot。
 
-## Optional Milvus / Valkey Search support
+## 可选的 Milvus / Valkey Search 支持 [#optional-milvus--valkey-search-support]
 
-The Milvus and Valkey Search vector stores are optional too and are not part of the default installation. Start LangBot with the matching extra to use them (extras can be combined, such as `langbot[milvus,audio]`):
+Milvus 与 Valkey Search 向量数据库同样是可选依赖，默认安装不包含。使用前分别带上对应的 extra 启动（可与其他 extra 组合，如 `langbot[milvus,audio]`）：
 
 ```bash
 uvx --from 'langbot[milvus]@latest' langbot
 uvx --from 'langbot[valkey]@latest' langbot
 ```
 
-The `valkey` extra depends on `valkey-glide`, which has no Windows build, so Valkey Search is not available on Windows.
+`valkey` extra 依赖的 `valkey-glide` 没有 Windows 版本，Windows 上无法使用 Valkey Search。
 
-## Optional Voice Transcoding Support (SILK / WeChat Native Voice)
+## 可选的语音转码支持（SILK / 微信原生语音） [#optional-voice-transcoding-support-silk--wechat-native-voice]
 
-If you need native voice bubbles on platforms like WeChat (SILK encoding) or audio transcoding support, make sure `ffmpeg` is installed on your system and launch LangBot with the `audio` extra:
+如果需要在微信等平台发送原生语音条（SILK 格式）或进行音频格式转换，需要系统已安装 `ffmpeg`，并使用 `audio` extra 启动：
 
 ```bash
 uvx --from 'langbot[audio]@latest' langbot
@@ -61,4 +59,4 @@ uvx --from 'langbot[audio]@latest' langbot
 uvx --from 'langbot[seekdb,audio]@latest' langbot
 ```
 
-If transcoding dependencies (`ffmpeg` / `pilk`) are not installed, LangBot automatically performs **graceful degradation** by delivering the audio as an audio file attachment.
+若当前环境未安装 `ffmpeg` 或 `pilk`，LangBot 会自动**优雅降级**，将语音作为音频文件发送。

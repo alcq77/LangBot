@@ -14,6 +14,7 @@ from langbot.pkg.entity.persistence.bstorage import BinaryStorage
 from langbot.pkg.entity.persistence.mcp import MCPServer
 from langbot.pkg.entity.persistence.operation_log import WorkspaceOperationLog
 from langbot.pkg.entity.persistence.plugin import PluginSetting
+from langbot.pkg.entity.persistence.resource_admission import WorkspaceResourceAdmission
 from langbot.pkg.entity.persistence.user import User
 from langbot.pkg.entity.persistence.metadata import WorkspaceMetadata
 from langbot.pkg.persistence.plugin_idle import touch
@@ -42,6 +43,7 @@ async def idle_workspace(tmp_path, mode='oss', postgres=False):
         Workspace,
         WorkspaceMessageUsageDaily,
         PluginSetting,
+        WorkspaceResourceAdmission,
         MCPServer,
         BinaryStorage,
         WorkspaceOperationLog,
@@ -53,14 +55,16 @@ async def idle_workspace(tmp_path, mode='oss', postgres=False):
     sessions = async_sessionmaker(engine, expire_on_commit=False)
 
     @asynccontextmanager
-    async def transaction(scope):
+    async def transaction(scope, **kwargs):
         async with sessions.begin() as session:
             yield SimpleNamespace(session=session, execute=session.execute, get_db_engine=lambda: engine)
 
     limits = {'plugins.max': 2}
     app = SimpleNamespace(
         workspace_settings_service=WorkspaceSettingsService,
-        persistence_mgr=SimpleNamespace(tenant_uow=transaction),
+        persistence_mgr=SimpleNamespace(
+            tenant_uow=transaction, tenant_write_uow=transaction, get_db_engine=lambda: engine
+        ),
         deployment=SimpleNamespace(mode=mode),
         entitlement_resolver=SimpleNamespace(
             resolve=AsyncMock(return_value=SimpleNamespace(limits=limits, limit=limits.__getitem__))

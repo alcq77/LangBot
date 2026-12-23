@@ -1,40 +1,40 @@
 ---
-title: "Alerts"
-description: "Notify admins by email (your SMTP/Resend or the official LangBot Space sender) and webhooks when bots, Chats, Agents, workflows or models keep failing."
+title: "告警"
+description: "机器人、聊天、Agent、工作流或模型连续失败时，通过邮件（自有 SMTP/Resend 或 LangBot Space 官方发信）和 Webhook 通知管理员。"
 ---
 
-LangBot watches each Workspace for repeated failures. When a threshold is reached it opens an alert and notifies the Workspace owners and admins. Configure it in **Settings → Alerts** (owner or admin role).
+LangBot 会监测工作区里的连续失败，在达到阈值时打开一条告警，并通知工作区的所有者和管理员。入口在 **设置 → 告警**，需要所有者或管理员角色。
 
-Alerts are **off by default**, LangBot Cloud included: nothing is evaluated or sent until an admin turns on "Alerts on" in Settings. When the dashboard's Failed card already shows failures while alerts are off, the card shows an **Enable alerts** shortcut that opens the alert settings.
+告警**默认关闭**（包括 LangBot Cloud），需要在设置页打开「启用告警」后才会开始判定和发送。如果仪表盘的「失败」卡片里已经有失败、但告警还没开启，卡片上会出现「启用告警」提示，点击即可直接进入告警设置。
 
-## Rules
+## 告警规则 [#rules]
 
-| Rule | Default trigger | Recovery |
+| 规则 | 默认触发条件 | 恢复 |
 | --- | --- | --- |
-| Chat failures | At least 5 failures of one Chat within 10 minutes | No new failure for 15 minutes |
-| Agent run failures | At least 5 failed runs of one Agent within 10 minutes (debug runs excluded) | No new failure for 15 minutes |
-| Workflow run failures | At least 3 failed runs of one [workflow](/en/usage/workflows) within 10 minutes (test runs excluded) | No new failure for 15 minutes |
-| Model call failures | At least 10 failures of one model within 10 minutes | No new failure for 15 minutes |
-| Bot stopped with an error | A platform adapter exits with an error (fires on the first one) | The bot starts again |
+| 聊天处理失败 | 同一个聊天 10 分钟内至少 5 次失败 | 15 分钟内没有新的失败 |
+| Agent 运行失败 | 同一个 Agent 10 分钟内至少 5 次运行失败（不含调试） | 15 分钟内没有新的失败 |
+| 工作流运行失败 | 同一个[工作流](/en/usage/workflows) 10 分钟内至少 3 次运行失败（不含试运行） | 15 分钟内没有新的失败 |
+| 模型调用失败 | 同一个模型 10 分钟内至少 10 次失败 | 15 分钟内没有新的失败 |
+| 机器人异常退出 | 机器人适配器因错误退出（1 次即触发） | 机器人重新启动 |
 
-Thresholds and windows are adjustable within limits (at least 3 failures) so a single blip never pages anyone.
+阈值和时间窗口可以调整，但有下限（至少 3 次失败），避免偶发错误刷屏。
 
-Each alert is sent when it opens, reminded after 6 h, 12 h and then every 24 h while it keeps failing, and once more when it recovers (optional). Emails never contain end-user conversations: only the rule, the affected name, failure counts and a redacted error summary.
+同一条告警只在以下时间点通知：触发时一次；持续失败时在 6 小时、12 小时后提醒，之后每 24 小时提醒一次；恢复时一次（可在设置中关闭）。邮件中不会包含任何终端用户的聊天内容，只有规则、对象名称、失败次数和脱敏后的错误摘要。
 
-## Email channels
+## 邮件发送方式 [#email-channels]
 
-| Channel | Available when | Notes |
+| 方式 | 条件 | 说明 |
 | --- | --- | --- |
-| Your mail service | The `email` section of `config.yaml` is set to SMTP or Resend | Owners, admins and up to 10 extra recipients |
-| LangBot Space (official) | An owner or admin signed in with a LangBot Account | Free; mails only that account's own address |
-| Automatic (default) | — | Your mail service when configured, otherwise LangBot Space |
-| Off | — | Alerts appear in Settings and go to webhooks only |
+| 你的邮件服务 | 在 `config.yaml` 的 `email` 段配置了 SMTP 或 Resend | 发给所有者、管理员，以及最多 10 个额外收件人 |
+| LangBot Space 官方发信 | 所有者或管理员使用 LangBot 账号登录 | 免费；只发到该账号自己的邮箱 |
+| 自动（默认） | — | 配置了邮件服务就用它，否则使用 LangBot Space |
+| 关闭 | — | 只在设置页显示告警，并发送 Webhook |
 
-When both are available, pick one in Settings.
+两种方式都可用时，可以在设置页里自行选择。
 
-If no mail service is configured and no admin has signed in with a LangBot Account, the alert settings show a **Sign in with LangBot Account** prompt. It binds your local account to the LangBot Account with the same email and brings you back to the alert settings, ready to use the free official sender.
+如果既没有配置邮件服务、也没有管理员使用 LangBot 账号登录，告警设置页顶部会显示「使用 LangBot 账号登录」。点击后会把你当前的本地账号绑定到同邮箱的 LangBot 账号，完成后自动回到告警设置，即可使用官方免费发信。
 
-### Configure your mail service
+### 配置你的邮件服务 [#configure-your-mail-service]
 
 ```yaml
 email:
@@ -49,20 +49,20 @@ email:
         ssl: false
 ```
 
-The same section sends member invitations. `workspace.invitations.email` from older releases is moved to `email` on startup, and `WORKSPACE__INVITATIONS__EMAIL__*` variables keep working.
+这一段也用于成员邀请邮件。旧版本中的 `workspace.invitations.email` 会在启动时自动迁移到 `email`；`WORKSPACE__INVITATIONS__EMAIL__*` 环境变量仍然有效。
 
-### Limits of the official LangBot Space sender
+### LangBot Space 官方发信的限制 [#limits-of-the-official-langbot-space-sender]
 
-LangBot Space enforces these server-side to prevent abuse:
+为防止滥用，官方发信由 LangBot Space 服务端控制：
 
-- The recipient is always the requesting LangBot Account's own address; an instance cannot choose another one.
-- Space renders the email from a fixed template and strips links from error summaries.
-- Free quota: 20 emails per day and 200 per month per account, 20 per day per Workspace, and 3 test emails per hour. Refused sends show as "Quota reached" in the delivery log.
-- Turn it off in your LangBot Space profile under Email preferences → Instance Alerts.
+- 收件人只能是发起请求的 LangBot 账号本人的邮箱，实例无法指定其他地址。
+- 邮件内容由 Space 使用固定模板生成，并移除错误摘要中的链接。
+- 免费额度：每个账户每天 20 封、每月 200 封；每个工作区每天 20 封；测试邮件每小时 3 封。超出后在发送记录中显示「超出额度」。
+- 可以在 LangBot Space 个人资料的「邮件偏好 → 实例告警」中关闭。
 
-## Webhooks
+## Webhook [#webhooks]
 
-Add a webhook under **Settings → API**, then select it in the alert settings. Selected webhooks receive:
+在 **设置 → API** 中添加 Webhook 后，可以在告警设置里勾选它。勾选的 Webhook 会收到以下事件：
 
 ```json
 {
@@ -86,9 +86,9 @@ Add a webhook under **Settings → API**, then select it in the alert settings. 
 }
 ```
 
-`event_type` is `alert.fired`, `alert.reminder`, `alert.resolved` or `alert.test`. Use it to forward alerts to Slack, Feishu, DingTalk or WeCom groups.
+`event_type` 可能是 `alert.fired`、`alert.reminder`、`alert.resolved` 或 `alert.test`。可以用它把告警转发到 Slack、飞书、钉钉或企业微信群。
 
-## Turning alerts on and off
+## 启用与关闭 [#turning-alerts-on-and-off]
 
-- One Workspace: switch "Alerts on" in Settings, or disable individual rules. New Workspaces start with alerts off.
-- The whole instance: set `alerts.enabled: false` in `config.yaml` (or `ALERTS__ENABLED=false`).
+- 单个工作区：在设置页打开或关闭「启用告警」，也可以单独关闭某条规则。新工作区默认关闭。
+- 整个实例：在 `config.yaml` 中设置 `alerts.enabled: false`（或环境变量 `ALERTS__ENABLED=false`）。

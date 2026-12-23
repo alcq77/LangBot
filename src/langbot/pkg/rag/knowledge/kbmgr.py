@@ -1530,8 +1530,14 @@ class RAGManager:
         # Create Entity
         kb = persistence_rag.KnowledgeBase(**kb_data)
 
-        # Persist
-        await self.ap.persistence_mgr.execute_async(sqlalchemy.insert(persistence_rag.KnowledgeBase).values(kb_data))
+        # Final admission is in the same short transaction as the row insert.
+        # Plugin creation/initialization remains outside that DB transaction.
+        from ...api.http.service.workspace_limits import resource_admission
+
+        async with await resource_admission(self.ap, execution_context.workspace_uuid, 'knowledge_bases'):
+            await self.ap.persistence_mgr.execute_async(
+                sqlalchemy.insert(persistence_rag.KnowledgeBase).values(kb_data)
+            )
 
         if initialize:
             # Drafts stay out of the runtime until their engine settings are saved.

@@ -1,20 +1,20 @@
 # AGENTS.md
 
-This file guides code agents working on the plugin SDK in `sdk/` of the LangBot monorepo (formerly the separate `langbot-plugin-sdk` repository, now archived). `CLAUDE.md` is a symlink to this file. The repository-wide rules in `../AGENTS.md` also apply.
+本文件指导代码 Agent 在 LangBot monorepo 的 `sdk/` 中开展插件 SDK 工作（之前为独立的 `langbot-plugin-sdk` 仓库，现已归档）。`CLAUDE.md` 是指向本文件的符号链接。`../AGENTS.md` 中的全仓库规则也适用。
 
-Read `ARCHITECTURE.md` before non-trivial SDK, CLI, Plugin Runtime, Box Runtime, protocol, or SDK + Core changes. This file is the working checklist; `ARCHITECTURE.md` is the system map.
+开展非平凡 SDK、CLI、Plugin Runtime、Box Runtime、协议或 SDK + Core 变更前，阅读 `ARCHITECTURE.md`。本文件是工作清单；`ARCHITECTURE.md` 为系统图谱。
 
-## Quick Facts
+## 速览
 
-- Package name: `langbot-plugin`.
-- Python: `>=3.10`.
-- CLI entrypoint: `lbp = langbot_plugin.cli:main`.
-- Main consumers: LangBot main repo and third-party plugins.
-- Runtime license: `src/langbot_plugin/runtime/` is AGPL; the rest is Apache 2.0.
-- LangBot Core declares this package exactly (`langbot-plugin==X` in `../pyproject.toml`); root `uv sync` resolves it to editable `sdk/`. Standalone Core PyPI installs retain the published dependency.
-- Releases: `sdk/vX.Y.Z` tags publish to PyPI; never a GitHub Release. See `RELEASING.md`.
+- 包名称：`langbot-plugin`。
+- Python：`>=3.10`。
+- CLI 入口：`lbp = langbot_plugin.cli:main`。
+- 主要使用方：LangBot 主仓库及第三方插件。
+- 运行时许可证：`src/langbot_plugin/runtime/` 为 AGPL；其余为 Apache 2.0。
+- LangBot Core 精确声明该包（`../pyproject.toml` 中的 `langbot-plugin==X`）；根目录 `uv sync` 将其解析为可编辑的 `sdk/`。独立 Core PyPI 安装仍保留已发布依赖。
+- 发布：`sdk/vX.Y.Z` 标签发布至 PyPI；绝不发布 GitHub Release。参见 `RELEASING.md`。
 
-## Essential Commands
+## 常用命令
 
 ```bash
 uv sync --dev
@@ -29,7 +29,7 @@ uv run lbp rt
 uv run lbp box
 ```
 
-Focused validation:
+针对性验证：
 
 ```bash
 uv run pytest tests/api -q
@@ -40,21 +40,21 @@ uv run pytest tests/packaging/test_installed_cli_blackbox.py -q
 uv run python scripts/check_action_consistency.py
 ```
 
-## Where to Look
+## 查阅位置
 
-- Architecture map: `ARCHITECTURE.md`.
-- CLI entrypoint and flags: `src/langbot_plugin/cli/__init__.py`.
-- Plugin SDK APIs: `src/langbot_plugin/api/`.
-- Plugin Runtime: `src/langbot_plugin/runtime/`.
-- Box Runtime: `src/langbot_plugin/box/`.
-- Action protocol: `src/langbot_plugin/entities/io/` and `src/langbot_plugin/runtime/io/handler.py`.
-- Plugin tutorial: https://langbot.app/docs/zh/plugin/dev/tutor.
-- Runtime/CLI/SDK debugging: https://langbot.app/docs/zh/develop/plugin-runtime.
-- LangBot Core: the repository root (`../`), Core code in `../src/langbot/`.
+- 架构图谱：`ARCHITECTURE.md`。
+- CLI 入口及选项：`src/langbot_plugin/cli/__init__.py`。
+- 插件 SDK API：`src/langbot_plugin/api/`。
+- Plugin Runtime：`src/langbot_plugin/runtime/`。
+- Box Runtime：`src/langbot_plugin/box/`。
+- 操作协议：`src/langbot_plugin/entities/io/` 及 `src/langbot_plugin/runtime/io/handler.py`。
+- 插件教程： https://langbot.app/docs/zh/plugin/dev/tutor.
+- Runtime/CLI/SDK 调试： https://langbot.app/docs/zh/develop/plugin-runtime.
+- LangBot Core：仓库根目录（`../`），Core 代码在 `../src/langbot/`。
 
-## Testing With LangBot Core
+## 与 LangBot Core 联合测试
 
-All commands in this file run from `sdk/` unless noted. When changing shared entities, component contracts, action payloads, Plugin Runtime, or Box Runtime, change the Core bridge in the same PR and test both:
+除非另有说明，本文件所有命令均从 `sdk/` 目录运行。修改共享实体、组件契约、操作载荷、Plugin Runtime 或 Box Runtime 时，在同一 PR 中修改 Core 桥接并测试双方：
 
 ```bash
 # from the repository root: install Core and this checkout's SDK
@@ -62,9 +62,9 @@ uv sync --dev
 uv run main.py
 ```
 
-All Core CI jobs use that local source. The `Core with in-tree SDK` job (`.github/workflows/run-tests.yml`) also runs cross-component contracts; the SDK's own suite runs in `sdk-tests.yml`. Independent plugin checks keep their released-SDK compatibility paths.
+所有 Core CI 作业均使用该本地源码。`Core with in-tree SDK` 作业（`.github/workflows/run-tests.yml`）也执行跨组件契约测试；SDK 自身测试集在 `sdk-tests.yml` 中运行。独立插件检查保留与已发布 SDK 兼容的路径。
 
-Standalone runtime flows:
+独立运行时流程：
 
 ```bash
 # Plugin Runtime, default control :5400 and debug :5401
@@ -74,34 +74,34 @@ uv run --no-sync lbp rt
 uv run --no-sync lbp box
 ```
 
-Then configure LangBot as needed:
+然后按需配置 LangBot：
 
-- Plugin runtime: `plugin.runtime_ws_url: ws://localhost:5400/control/ws`, launch LangBot with `--standalone-runtime`.
-- Box runtime: `box.runtime.endpoint: ws://127.0.0.1:5410`, choose `box.backend`, launch LangBot with `--standalone-box`.
+- 插件运行时：`plugin.runtime_ws_url: ws://localhost:5400/control/ws`，使用 `--standalone-runtime` 启动 LangBot。
+- Box 运行时：`box.runtime.endpoint: ws://127.0.0.1:5410`，选择 `box.backend`，使用 `--standalone-box` 启动 LangBot。
 
-## Change Rules
+## 变更规则
 
-- Treat action enums and Pydantic models as cross-process API contracts; update callers, handlers, and tests together.
-- Do not duplicate action strings outside the enum definitions.
-- Keep generated plugin templates, component base classes, CLI renderer behavior, and docs consistent when component contracts change.
-- Root `uv sync` and `uv run` use this checkout's SDK. Keep published-SDK compatibility checks in isolated environments.
-- Keep comments/docstrings in English and user-facing labels/descriptions i18n-ready.
-- Commit message format: `<type>(<scope>): <subject>`.
+- 将操作枚举及 Pydantic 模型视为跨进程 API 契约；同步更新调用方、处理器与测试。
+- 不要在枚举定义之外重复操作字符串。
+- 组件契约变化时，保持生成的插件模板、组件基类、CLI 渲染行为及文档一致。
+- 根目录 `uv sync` 及 `uv run` 使用本检出版本的 SDK。将已发布 SDK 的兼容性检查保留在隔离环境内。
+- 注释及 docstring 保持英文，面向用户的标签/说明应支持国际化。
+- 提交消息格式：`<type>(<scope>): <subject>`。
 
-## Runtime Pitfalls
+## 运行时常见问题
 
-- Direct local LangBot runs often spawn Plugin Runtime over stdio; stdio disconnects cannot auto-reconnect.
-- Orphan Runtime processes holding `5400`/`5401` commonly break `lbp run` debugging.
-- Docker deployments use `langbot_plugin_runtime:5400/control/ws` and `langbot_box:5410` as service hosts.
-- A false Box “no backend” often means Docker socket permission is missing, not that Docker is unavailable.
-- nsjail inside containers needs host cgroup namespace for cgroup v2 limits; do not fake memory limits with `RLIMIT_AS` because it breaks tools that reserve large virtual memory.
-- There is no supported `python -m langbot_plugin.box` entrypoint; use `lbp box`.
-- `CLAUDE.md` is a symlink to this file; edit `AGENTS.md`, not the symlink.
+- 直接在本地运行 LangBot 通常通过 stdio 启动 Plugin Runtime；stdio 断开无法自动重连。
+- 占用 `5400`/`5401` 的孤立 Runtime 进程经常破坏 `lbp run` 调试。
+- Docker 部署使用 `langbot_plugin_runtime:5400/control/ws` 和 `langbot_box:5410` 作为服务主机。
+- Box 误报“no backend”通常表示缺少 Docker 套接字权限，而不是 Docker 不可用。
+- 容器内 nsjail 需要主机 cgroup 命名空间才能使用 cgroup v2 限制；不要用 `RLIMIT_AS` 伪造内存限制，否则会破坏预留大规模虚拟内存的工具。
+- 不支持 `python -m langbot_plugin.box` 入口；请使用 `lbp box`。
+- `CLAUDE.md` 是指向本文件的符号链接；编辑 `AGENTS.md`，而非符号链接。
 
-## Principles
+## 原则
 
-- Keep it simple, stupid.
-- Entities should not be multiplied unnecessarily.
+- 保持简单直接。
+- 不要无必要地增加实体。
 - 八荣八耻
 
     以瞎猜接口为耻，以认真查询为荣。

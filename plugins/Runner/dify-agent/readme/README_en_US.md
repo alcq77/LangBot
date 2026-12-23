@@ -1,147 +1,134 @@
 # Dify Agent
 
-`remove-think` (boolean, default `false`) hides think-tagged reasoning, including unfinished reasoning. `app-type` also accepts `chatflow`.
+`remove-think`（布尔值，默认 `false`）隐藏带 think 标签的推理内容，包括尚未结束的推理。`app-type` 也接受 `chatflow`。
 
-`show-citations` (boolean, default `false`) appends the knowledge documents Dify cited ("Citations and Attributions" / knowledge retrieval results) after the final reply, deduplicated by document and capped at 5; `citations-title` sets the heading (default `引用：`). Dify returns document names only, no download links.
+`show-citations`（布尔值，默认 `false`）在最终回复后附上 Dify 引用的知识文档（“引用和归属”/知识检索结果），按文档去重，最多 5 篇；`citations-title` 设置标题（默认 `引用：`）。Dify 仅返回文档名称，不返回下载链接。
 
-Run a Dify application as a LangBot Runner.
+将 Dify 应用作为 LangBot Runner 运行。
 
-## Files
+## 文件
 
-For chat or agent apps, an assistant-owned Dify file event can return a document or image to the original LangBot conversation. Workflow end outputs can also contain typed Dify file objects. The runner uses the supported Core/SDK run-output capability and registers files after the service finishes successfully. A chat link or an input file is not a request to send a file. The configured Dify endpoint must serve the signed `/files/tools/<id>.<ext>` or `/files/<id>/file-preview` / `image-preview` URL on the same origin. File downloads do not carry the Dify API key or follow redirects. Set `output-files-enabled=false` to disable file delivery. The default `response-mode=streaming` keeps the existing SSE behavior; choose `blocking` for a Dify app that returns final JSON, including its output file records. If blocking chat returns a message ID without file records, the runner checks the most recent 20 messages of the same user and conversation for that exact ID.
+对于聊天或 Agent 应用，属于助手的 Dify 文件事件可以向原始 LangBot 对话返回文档或图片。工作流结束输出也可包含带类型的 Dify 文件对象。Runner 使用受支持的 Core/SDK 运行输出能力，在服务成功结束后注册文件。聊天链接或输入文件并不是发送文件的请求。配置的 Dify 端点必须在同源地址提供签名后的 `/files/tools/<id>.<ext>` 或 `/files/<id>/file-preview` / `image-preview` URL。下载文件时不携带 Dify API 密钥，也不跟随重定向。设置 `output-files-enabled=false` 可禁用文件投递。默认 `response-mode=streaming` 保留原有 SSE 行为；对于返回最终 JSON（包括输出文件记录）的 Dify 应用，选择 `blocking`。如果阻塞式聊天返回消息 ID 而无文件记录，Runner 会检查同一用户、同一对话中最近 20 条消息，寻找完全匹配的 ID。
 
 ## Runner ID
 
 `plugin:langbot-team/DifyAgent/default`
 
-## Configuration (Static)
+## 配置（静态）
 
-Configuration is **static** and should not contain runtime state. Only the following static fields are supported:
+配置是**静态的**，不应包含运行时状态。仅支持以下静态字段：
 
-| Field | Type | Required | Default | Description |
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| base-url | string | yes | https://api.dify.ai/v1 | Dify API base URL |
-| advanced-settings | boolean | no | false | Show prompt and timeout tuning controls |
-| api-key | secret | yes | '' | Dify Service API key |
-| app-type | select | yes | chat | Application type (chat/chatflow/agent/workflow) |
-| base-prompt | text | yes | File-handling instruction | Fallback instruction when LangBot input is empty |
-| timeout | integer | no | 30 | Request timeout (seconds) |
-| langbot-assets-enabled | boolean | no | false | Register a short-lived LangBot asset token for each run and pass it to Dify inputs |
-| langbot-assets-gateway-host | string | no | 0.0.0.0 | Host for the local LangBot Asset Gateway |
-| langbot-assets-gateway-port | integer | no | 8765 | Port for the local LangBot Asset Gateway |
-| langbot-assets-gateway-request-timeout | integer | no | 60 | Timeout for individual gateway tool calls |
-| langbot-assets-token-ttl | integer | no | 3600 | Lifetime of each run token in seconds |
-| langbot-assets-input-name | string | no | langbot_asset_run_token | Dify input variable that receives the run token |
+| base-url | string | 是 | https://api.dify.ai/v1 | Dify API 基础 URL |
+| advanced-settings | boolean | 否 | false | 显示提示词与超时调整控件 |
+| api-key | secret | 是 | '' | Dify Service API 密钥 |
+| app-type | select | 是 | chat | 应用类型（chat/chatflow/agent/workflow） |
+| base-prompt | text | 是 | 文件处理指令 | LangBot 输入为空时使用的备用指令 |
+| timeout | integer | 否 | 30 | 请求超时（秒） |
+| langbot-assets-enabled | boolean | 否 | false | 每次运行注册短期 LangBot 资产令牌，并传给 Dify 输入 |
+| langbot-assets-gateway-host | string | 否 | 0.0.0.0 | 本地 LangBot Asset Gateway 的主机地址 |
+| langbot-assets-gateway-port | integer | 否 | 8765 | 本地 LangBot Asset Gateway 的端口 |
+| langbot-assets-gateway-request-timeout | integer | 否 | 60 | 单次网关工具调用超时 |
+| langbot-assets-token-ttl | integer | 否 | 3600 | 每次运行令牌的有效期（秒） |
+| langbot-assets-input-name | string | 否 | langbot_asset_run_token | 接收运行令牌的 Dify 输入变量 |
 
-**Note:** Do not put `conversation_id` in config. Use `RunnerContext.state` for conversation state.
+**注意：** 不要将 `conversation_id` 放入配置。使用 `RunnerContext.state` 管理对话状态。
 
-## Capabilities
+## 能力
 
-- `streaming`: yes
-- `multimodal_input`: yes
-- `interactions`: yes
+- `streaming`：支持
+- `multimodal_input`：支持
+- `interactions`：支持
 
-## Workflow Human Input
+## 工作流人工输入
 
-When Dify emits `workflow_paused` with a `human_input_required` reason, the
-runner asks LangBot to deliver a structured interaction and waits for the
-validated submission in the same run. It resumes Dify through
-`/form/human_input/{form_token}` and `/workflow/{workflow_run_id}/events`.
-Workflows that pause again produce a new interaction and can be resumed again.
-Forms are emitted as atomic steps: the runner collects one field at a time and
-then emits the action buttons. This matches LangBot delivery adapters that
-support a single select or an action-only confirmation.
+当 Dify 发出原因是 `human_input_required` 的 `workflow_paused` 时，
+Runner 请求 LangBot 投递结构化交互，并在同一次运行内等待验证后的提交。
+通过 `/form/human_input/{form_token}` 和 `/workflow/{workflow_run_id}/events` 恢复 Dify。
+工作流再次暂停时将创建新的交互，可再次恢复。
+表单作为原子步骤发出：Runner 每次收集一个字段，然后发出操作按钮。
+这适配了仅支持单选或仅操作确认的 LangBot 投递适配器。
 
-Provider continuation data is not included in the interaction payload. The
-runner keeps `form_token`, `workflow_run_id`, the Dify user tag, and field/action
-mappings in the active run only; they are not stored, so an expired or
-interrupted interaction must be restarted.
+服务商续接数据不包含在交互负载中。
+Runner 仅在活动运行中保留 `form_token`、`workflow_run_id`、Dify 用户标签及字段/操作映射；
+这些信息不会被持久化，因此过期或中断的交互必须重新开始。
 
-The selected Runner binding must allow interactions, and the delivery
-adapter must support the requested field/action shape. Adapters with a smaller
-interaction subset deliver the request's plain-text fallback instead.
-The current official adapters expose buttons and single-select callbacks;
-free-text and file form fields therefore require a future adapter capability
-before they can be resumed from those surfaces.
+选定的 Runner 绑定必须允许交互，投递适配器必须支持所请求的字段/操作形式。
+仅支持部分交互的适配器改为投递请求的纯文本备用内容。
+目前官方适配器提供按钮和单选回调；
+自由文本和文件表单字段需要未来的适配器能力支持，才能通过这些界面恢复。
 
-## Runtime State
+## 运行时状态
 
-Conversation state is managed through `RunnerContext.state` and `RunnerResult.state_updated`:
+通过 `RunnerContext.state` 和 `RunnerResult.state_updated` 管理对话状态：
 
-### Reading State
+### 读取状态
 
-Dify binds every conversation to the end user (`user`) that created it. Groups
-that share context use the group as provider user (see `user-id-source`), but a
-LangBot conversation can still carry several provider users (for example runs
-without a Host session id, or state written by older plugin versions). The runner therefore keeps one Dify conversation ID per
-provider user under `external.conversation_ids` (keyed by a hash of the user,
-bounded to the 256 most recent users):
+Dify 将每个对话绑定到创建该对话的终端用户（`user`）。共享上下文的群组使用群组作为服务商用户（见 `user-id-source`），
+但单个 LangBot 对话仍可能承载多个服务商用户（例如没有 Host 会话 ID 的运行，或较旧插件版本写入的状态）。
+因此 Runner 在 `external.conversation_ids` 下为每个服务商用户保留一个 Dify 对话 ID（以用户哈希为键，限制为最近的 256 个用户）：
 
 ```python
 conversation_id = ctx.state.conversation.get("external.conversation_ids", {}).get(owner_hash)
 ```
 
-Priority:
-1. `external.conversation_ids[owner_hash]` when it is a Dify UUID
-2. `external.conversation_id` (legacy, last conversation) only while the per-user map does not exist yet
-3. Empty string (start a new Dify conversation)
+优先级：
+1. `external.conversation_ids[owner_hash]`（当其为 Dify UUID 时）
+2. `external.conversation_id`（旧版，最后一次对话），仅在每用户映射尚不存在时使用
+3. 空字符串（开启新的 Dify 对话）
 
-If Dify answers `404 Conversation Not Exists` for a stored ID (deleted, or owned
-by another user), the runner retries once with a new conversation.
+如果 Dify 针对已存储的 ID 返回 `404 Conversation Not Exists`（已删除或属于其他用户），Runner 使用新对话重试一次。
 
-Host-provided LangBot conversation IDs are intentionally not sent to Dify,
-because Dify rejects non-UUID `conversation_id` values.
+刻意不将 Host 提供的 LangBot 对话 ID 发送给 Dify，
+因为 Dify 拒绝非 UUID 的 `conversation_id` 值。
 
-### Updating State
+### 更新状态
 
-The runner outputs `state.updated` for `external.conversation_ids` and the
-legacy `external.conversation_id`, both with `scope="conversation"`.
+Runner 为 `external.conversation_ids` 和旧版 `external.conversation_id` 输出 `state.updated`，
+二者均使用 `scope="conversation"`。
 
-LangBot host persists this state and loads it on the next run.
+LangBot host 持久化此状态，并在下次运行时加载。
 
-## LangBot Asset Callback Through Dify MCP
+## 通过 Dify MCP 回调 LangBot 资产
 
-Dify can call back into LangBot assets through the SDK Asset Gateway when the
-Dify app has an MCP provider registered against the gateway URL.
+当 Dify 应用针对网关 URL 注册了 MCP 服务商时，
+Dify 可通过 SDK Asset Gateway 回调 LangBot 资产。
 
-### Prerequisites
+### 前置条件
 
-- The Dify app must be an Agent app with MCP tools enabled.
-- The LangBot runner must be installed from this plugin and selected by the
-  pipeline as `plugin:langbot-team/DifyAgent/default`.
-- The SDK Asset Gateway must be reachable by Dify. For Dify Cloud, this means a
-  public HTTPS URL that forwards to the gateway `/mcp` endpoint. A temporary
-  tunnel is fine for testing, but use a stable domain or reverse proxy for
-  production.
-- The Dify app needs a Service API key for LangBot to call `https://api.dify.ai/v1`.
+- Dify 应用必须是已启用 MCP 工具的 Agent 应用。
+- LangBot Runner 必须通过此插件安装，并由流水线选择为
+  `plugin:langbot-team/DifyAgent/default`。
+- SDK Asset Gateway 必须可由 Dify 访问。对于 Dify Cloud，这意味着需要公共 HTTPS URL，
+  转发至网关的 `/mcp` 端点。临时隧道可用于测试，但生产环境应使用稳定的域名或反向代理。
+- Dify 应用需要 Service API 密钥，以便 LangBot 调用 `https://api.dify.ai/v1`。
 
-For Dify Cloud, the MCP provider URL should look like:
+对于 Dify Cloud，MCP 服务商 URL 应类似：
 
 ```text
 https://example.com/mcp
 ```
 
-### Configure Dify Cloud
+### 配置 Dify Cloud
 
-1. Open Dify Cloud and go to **Tools -> MCP**.
-2. Create an MCP provider for the LangBot Asset Gateway.
-3. Set the provider URL to the public gateway URL, for example
-   `https://example.com/mcp`.
-4. Confirm Dify can discover the LangBot tools. The expected tool set is:
-   `langbot_list_assets`, `langbot_get_current_event`,
-   `langbot_history_page`, `langbot_retrieve_knowledge`,
-   `langbot_get_tool_detail`, and `langbot_call_tool`.
-5. Open the target Dify Agent app configuration and attach the LangBot MCP tools.
-6. Add a hidden text input variable matching `langbot-assets-input-name`,
-   defaulting to:
+1. 打开 Dify Cloud，进入 **Tools -> MCP（工具 -> MCP）**。
+2. 为 LangBot Asset Gateway 创建 MCP 服务商。
+3. 将服务商 URL 设为公共网关 URL，例如
+   `https://example.com/mcp`。
+4. 确认 Dify 可以发现 LangBot 工具。预期工具集为：
+   `langbot_list_assets`、`langbot_get_current_event`、
+   `langbot_history_page`、`langbot_retrieve_knowledge`、
+   `langbot_get_tool_detail` 和 `langbot_call_tool`。
+5. 打开目标 Dify Agent 应用配置，附加 LangBot MCP 工具。
+6. 添加与 `langbot-assets-input-name` 匹配的隐藏文本输入变量，默认名称为：
 
 ```text
 langbot_asset_run_token
 ```
 
-7. Add prompt guidance telling the app to pass that input value as the
-   `run_token` argument on every LangBot MCP tool call. A minimal prompt pattern
-   is:
+7. 添加提示词指导，要求应用在每次 LangBot MCP 工具调用时将该输入值作为
+   `run_token` 参数传入。最小提示词模板如下：
 
 ```text
 For every LangBot MCP tool call, set run_token exactly to:
@@ -150,17 +137,16 @@ Call langbot_list_assets first when you need to discover available LangBot
 assets for the current run.
 ```
 
-8. Use a tool-compatible chat model. For example, `gpt-4o-mini` works for this
-   flow. Avoid models that reject Dify's tool result message format; `o3-mini`
-   has been observed to fail with:
+8. 使用兼容工具调用的聊天模型。例如，`gpt-4o-mini` 可用于此流程。
+   避免拒绝 Dify 工具结果消息格式的模型；已观察到 `o3-mini` 出现如下错误：
 
 ```text
 Unsupported value: 'messages[3].role' does not support 'function' with this model.
 ```
 
-### Configure LangBot
+### 配置 LangBot
 
-Select the Dify runner on the LangBot pipeline and set:
+在 LangBot 流水线中选择 Dify Runner 并设置：
 
 ```text
 base-url = https://api.dify.ai/v1
@@ -175,20 +161,19 @@ langbot-assets-token-ttl = 3600
 langbot-assets-input-name = langbot_asset_run_token
 ```
 
-The runner registers a run-scoped token before calling Dify and removes it when
-the run ends. Tool calls without a valid token are rejected by the gateway.
+Runner 在调用 Dify 前注册运行作用域的令牌，并在运行结束时删除。
+网关拒绝没有有效令牌的工具调用。
 
-The public Dify MCP provider URL must route to this same gateway instance. The
-runner only injects the short-lived token into Dify inputs; it does not create
-or update the Dify MCP provider.
+公共 Dify MCP 服务商 URL 必须路由到同一网关实例。
+Runner 只将短期令牌注入 Dify 输入，不会创建或更新 Dify MCP 服务商。
 
-### Verify the Flow
+### 验证流程
 
-Use LangBot Debug Chat or another real LangBot run. Do not rely on Dify Cloud
-preview alone, because preview does not automatically receive a live
-`langbot_asset_run_token`.
+使用 LangBot Debug Chat 或其他真实 LangBot 运行。
+不要仅依赖 Dify Cloud 预览，因为预览不会自动接收有效的
+`langbot_asset_run_token`。
 
-Send a prompt like:
+发送类似如下的提示词：
 
 ```text
 Call LangBot MCP tool langbot_list_assets first, using the injected run_token.
@@ -196,60 +181,47 @@ If the tool call succeeds, reply only LANGBOT_DIFY_MCP_OK.
 If the token is missing or invalid, reply RUN_TOKEN_FAILED.
 ```
 
-A passing run should show the sentinel response in LangBot and backend logs
-similar to:
+通过的运行应在 LangBot 中显示哨兵响应，并在后端日志中显示类似以下的记录：
 
 ```text
 assistant: requested tools: langbot_list_assets
 ```
 
-### Limitations
+### 限制
 
-- Dify Cloud cannot reach `localhost` or a private LAN gateway. Use public HTTPS
-  for the MCP provider URL.
-- Temporary tunnel URLs such as `trycloudflare.com` are only suitable for
-  testing. When the tunnel stops or changes, the Dify MCP provider URL becomes
-  invalid.
-- The run token is short-lived and run-scoped. It is injected only when LangBot
-  calls Dify through this runner, then stopped when the run finishes.
-- Dify Cloud preview calls usually fail for LangBot MCP tools unless a valid
-  token from a live LangBot run is supplied manually.
-- The Dify app prompt must consistently pass `run_token` to every LangBot MCP
-  tool call. Missing or invalid tokens are rejected by the gateway.
-- Model compatibility matters. The Dify Agent model must support the function
-  or tool message roles produced by Dify's tool executor.
-- The gateway exposes only the assets permitted by the current LangBot run:
-  current event, history page, knowledge retrieval, tool detail, and tool call.
-- The gateway lifetime is tied to the LangBot process and configured port. Port
-  conflicts or process restarts will break the public MCP endpoint until the
-  proxy points at the new live gateway.
-- Keep the gateway behind HTTPS and avoid logging or exposing run tokens. Tune
-  `langbot-assets-token-ttl` to the minimum value that still covers expected
-  Dify tool latency.
+- Dify Cloud 无法访问 `localhost` 或私有局域网网关。MCP 服务商 URL 使用公共 HTTPS。
+- 临时隧道 URL（例如 `trycloudflare.com`）仅适合测试。隧道停止或变化时，Dify MCP 服务商 URL 将失效。
+- 运行令牌短期有效且限定于一次运行。仅在 LangBot 通过此 Runner 调用 Dify 时注入，运行结束时停用。
+- Dify Cloud 预览调用通常无法使用 LangBot MCP 工具，除非手动提供来自真实 LangBot 运行的有效令牌。
+- Dify 应用提示词必须始终向每次 LangBot MCP 工具调用传入 `run_token`。网关拒绝缺失或无效的令牌。
+- 模型兼容性很重要。Dify Agent 模型必须支持 Dify 工具执行器生成的 function 或 tool 消息角色。
+- 网关仅暴露当前 LangBot 运行允许访问的资产：当前事件、历史分页、知识检索、工具详情及工具调用。
+- 网关生命周期与 LangBot 进程和配置的端口绑定。端口冲突或进程重启会中断公共 MCP 端点，直到代理指向新的活动网关。
+- 将网关置于 HTTPS 后面，避免记录或暴露运行令牌。将 `langbot-assets-token-ttl` 调整到仍能覆盖预期 Dify 工具延迟的最小值。
 
-## Workflow Inputs
+## 工作流输入
 
-Workflow inputs are passed through `ctx.adapter.extra.params`:
+通过 `ctx.adapter.extra.params` 传递工作流输入：
 
 ```python
 # Runner uses adapter params as Dify inputs
 inputs = dict((ctx.adapter.extra or {}).get("params") or {})
 ```
 
-Legacy input variables are derived from context:
+旧版输入变量派生自上下文：
 
-| Variable | Source |
+| 变量 | 来源 |
 | --- | --- |
 | langbot_user_message_text | `ctx.input.to_text()` |
-| langbot_session_id | `ctx.conversation.session_id` or `ctx.run_id` |
-| langbot_conversation_id | `ctx.state.conversation.get("external.conversation_id")` when it is a Dify UUID |
-| langbot_msg_create_time | `ctx.adapter.extra.params["msg_create_time"]` if provided |
+| langbot_session_id | `ctx.conversation.session_id` 或 `ctx.run_id` |
+| langbot_conversation_id | `ctx.state.conversation.get("external.conversation_id")`（当为 Dify UUID 时） |
+| langbot_msg_create_time | `ctx.adapter.extra.params["msg_create_time"]`（如果提供） |
 
-## Example Usage
+## 使用示例
 
-### Chat/Agent Mode with Stateful Session
+### 带状态会话的聊天/Agent 模式
 
-LangBot host provides state snapshot:
+LangBot host 提供状态快照：
 
 ```python
 ctx = RunnerContext(
@@ -267,10 +239,9 @@ ctx = RunnerContext(
 )
 ```
 
-Runner will use the Dify UUID as the Dify conversation ID, maintaining session
-continuity.
+Runner 将 Dify UUID 用作 Dify 对话 ID，保持会话连续性。
 
-### Workflow Mode with Custom Inputs
+### 自定义输入的工作流模式
 
 ```python
 ctx = RunnerContext(
@@ -288,33 +259,37 @@ ctx = RunnerContext(
 )
 ```
 
-Runner passes `params` to Dify workflow inputs.
+Runner 将 `params` 传给 Dify 工作流输入。
 
-## Replaced Runner
+## 被替换的 Runner
 
-Migrated from `dify-service-api` in LangBot.
+从 LangBot 中的 `dify-service-api` 迁移而来。
 
-### Key Changes
+### 主要变更
 
-1. **Config is static only**: No `conversation_id` in config
-2. **State via protocol**: Use `ctx.state` and `state.updated`
-3. **Inputs via adapter params**: Use `ctx.adapter.extra.params` for workflow inputs
-4. **Scoped state**: `external.conversation_id` with `scope="conversation"`
+1. **配置仅为静态**：配置中没有 `conversation_id`
+2. **通过协议维护状态**：使用 `ctx.state` 和 `state.updated`
+3. **通过适配器参数提供输入**：使用 `ctx.adapter.extra.params` 提供工作流输入
+4. **作用域状态**：`external.conversation_id` 使用 `scope="conversation"`
 
-### Provider identity compatibility (`user-id-source`)
+### 服务商身份兼容性（`user-id-source`）
 
-Per-pipeline Runner parameter, not plugin-global configuration. `sender` remains the default.
-A `sender` run whose Host actor is missing or empty is refused before any upstream request, instead of minting a per-run provider user; select `legacy-session` explicitly when a conversation-scoped provider user is intended.
-In a group whose pipeline shares context across the group (Host `conversation.session_id` = `group_<group id>`), `sender` uses that group session as the provider user, because Dify binds a conversation to its `user` and all members must continue one conversation. With per-member group context (`groupmember_...`) and in private chats, `sender` is the message sender.
-Explicit `legacy-session` preserves native provider identity using trusted Host run context only;
-missing identity fails before any upstream request, never falls back to the sender or business params.
-`legacy-session` uses `conversation.launcher_type` (`group`/`person`) plus `_` plus the exact `conversation.launcher_id`. Host must project the native Query.session launcher into those fields, including interaction/resume runs. Upgrade older Hosts that omit these fields for chat messages.
+这是每条流水线的 Runner 参数，而非插件全局配置。`sender` 仍为默认值。
+如果 `sender` 运行缺少 Host actor 或其为空，则在任何上游请求前拒绝，而非为每次运行生成服务商用户；需要对话作用域服务商用户时，显式选择 `legacy-session`。
+在流水线跨整个群组共享上下文的群组中（Host `conversation.session_id` = `group_<group id>`），`sender` 使用该群组会话作为服务商用户，因为 Dify 将对话绑定到其 `user`，所有成员必须续接同一个对话。
+对于每成员群组上下文（`groupmember_...`）及私聊，`sender` 则为消息发送者。
+显式选择 `legacy-session` 时，仅使用可信 Host 运行上下文来保留原生服务商身份；
+身份缺失在任何上游请求前失败，永不回退到发送者或业务参数。
+`legacy-session` 使用 `conversation.launcher_type`（`group`/`person`）加 `_` 再加完全匹配的 `conversation.launcher_id`。
+Host 必须将原生 Query.session launcher 投影到这些字段，包括交互/恢复运行。
+对于聊天消息，应升级省略这些字段的旧 Host。
 
-For a scheduled conversation without a launcher, `legacy-session` uses the group or person in the Host’s `delivery.reply_target`. Ordinary messages and resumed interactions still require a launcher.
+对于没有 launcher 的计划对话，`legacy-session` 使用 Host 的 `delivery.reply_target` 中的群组或个人。
+普通消息和恢复的交互仍需要 launcher。
 
-Provider conversation/session persistence remains Runner-owned. Configuration migration does not import old conversation IDs, threads, transcripts, pending forms or files; finish/cancel pending work or perform a separately authorized state migration. Changing identity on an existing stored provider conversation requires an explicit reset/migration decision.
+服务商的对话/会话持久化仍归 Runner 所有。配置迁移不导入旧对话 ID、线程、会话记录、待处理表单或文件；
+应完成/取消待处理工作，或者另外授权状态迁移。变更已有存储的服务商对话身份需要明确的重置/迁移决策。
 
+## 专用运行时部署位置
 
-## Dedicated runtime placement
-
-This release is unsigned and dedicated. Historical shared-runtime notes in [SHARED_RUNTIME.md](SHARED_RUNTIME.md) do not grant shared-worker eligibility.
+此版本未签名并且采用专用运行时。[SHARED_RUNTIME.md](SHARED_RUNTIME.md) 中的历史共享运行时说明不赋予共享 worker 资格。

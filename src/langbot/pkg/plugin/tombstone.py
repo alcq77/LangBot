@@ -6,7 +6,6 @@ from urllib.parse import urlencode
 
 import sqlalchemy as sa
 
-from ..entity.persistence.mcp import MCPServer
 from ..entity.persistence.operation_log import WorkspaceOperationLog
 from ..entity.persistence.plugin import PluginSetting as Setting
 from ..entity.persistence.workspace import Workspace
@@ -20,6 +19,12 @@ from ..persistence.plugin_idle import (
     update_restore_guard,
 )
 from ..workspace.errors import ExtensionLimitReachedError
+from ..persistence.repositories.resource_admission import (
+    ResourceQuota,
+    ResourceQuotaExceeded,
+    lock_resource_bucket,
+    require_capacity,
+)
 from ..persistence.workspace_metadata import (
     delete_workspace_metadata,
     get_workspace_metadata,
@@ -281,7 +286,9 @@ async def _restore(ap, execution, target=None):
         if snapshot
         else ap.instance_config.data.get('system', {}).get('limitation', {}).get('max_extensions', -1)
     )
-    async with ap.persistence_mgr.tenant_uow(scope) as uow:
+    quota = ResourceQuota('extensions', limit)
+    async with ap.persistence_mgr.tenant_write_uow(scope, operation='resource.admission') as uow:
+        await lock_resource_bucket(ap.persistence_mgr, uow, scope, quota)
         await workspace_row(uow, scope)
         rows = (
             await uow.session.scalars(
@@ -298,13 +305,10 @@ async def _restore(ap, execution, target=None):
         ]
         if target and not selected:
             raise ValueError('Plugin is not tombstoned in this workspace')
-        servers = (
-            await uow.execute(
-                sa.select(sa.func.count()).select_from(MCPServer).where(MCPServer.workspace_uuid == scope)
-            )
-        ).scalar_one()
-        if limit >= 0 and sum(row.tombstoned_at is None for row in rows) + len(selected) + servers > limit:
-            raise ExtensionLimitReachedError(f'Maximum number of extensions ({limit}) reached')
+        try:
+            await require_capacity(uow, scope, quota, additional=len(selected))
+        except ResourceQuotaExceeded as exc:
+            raise ExtensionLimitReachedError(str(exc)) from exc
         restoring = [
             (
                 row.installation_uuid,

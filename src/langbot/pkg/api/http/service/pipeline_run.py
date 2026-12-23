@@ -47,11 +47,11 @@ async def run_pipeline(ap, context: RequestContext, pipeline_uuid: str, text: st
         pipeline_uuid=pipeline_uuid,
         variables={'_cli_run_status': 'failed'},
         execution_context=execution,
+        enqueue=False,
     )
     completed = asyncio.Event()
-    # add_query returns without yielding after enqueueing, so the scheduler
-    # cannot remove this query before its completion notification is attached.
     object.__setattr__(query, '_completion_event', completed)
+    await ap.query_pool.enqueue_registered(query)
     data = {'pipeline_uuid': pipeline_uuid, 'session_id': f'person_{launcher_id}', 'query_id': query.query_uuid}
     try:
         await asyncio.wait_for(completed.wait(), timeout=timeout)

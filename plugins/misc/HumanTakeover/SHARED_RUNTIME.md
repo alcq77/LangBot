@@ -1,61 +1,44 @@
-# Shared runtime source candidate (SDK >=0.7.4)
+# 共享运行时源码候选版本（SDK >=0.7.4）
 
-`manifest.yaml` declares `execution.sharedRuntime: shared-runtime-v1` **and**
-`execution.componentModel: stateless-v1`. This source is **not certified** and
-makes no claim of live acceptance: the archive still needs independent review,
-signer approval, and two-Workspace invocation acceptance.
+`manifest.yaml` 同时声明 `execution.sharedRuntime: shared-runtime-v1` **及**
+`execution.componentModel: stateless-v1`。本源码**未通过认证**，也不声称通过真实验收；
+归档包仍需独立审查、签名方批准以及两个工作区的调用验收。
 
-Under shared placement one process serves every installation of the artifact
-digest and `initialize()` runs once per worker with an empty config, so the
-plugin treats its own object as a process-wide singleton.
+共享运行时，一个进程服务同一制品摘要的全部安装，`initialize()` 在每个进程中只使用空配置运行一次，
+因此插件将自身对象视为进程级单例。
 
-## Per invocation
+## 每次调用
 
-- `takeover_timeout`, `trigger_words` and `auto_takeover_on_trigger` are read
-  from `get_config()` on every invocation; none of them are stored on the plugin
-  object.
-- `initialize()` only returns: it reads no config and performs no storage IO.
-- Sessions and message history are loaded lazily on the first invocation of each
-  installation (`load_state()`), so the EventListener and the console Page
-  sharing this object always see the invoking installation's sessions.
-- One installation may serve several bots/adapters, so a session key carries the
-  trusted bot identity resolved from the event query
-  (`<bot_uuid>:<launcher_type>_<launcher_id>`). Events without a trusted bot uuid
-  are not recorded, a session refuses another bot's or adapter's identity, and
-  pre-identity (unscoped) keys are frozen rather than merged into a bot's session.
+- 每次调用通过 `get_config()` 读取 `takeover_timeout`、`trigger_words` 和
+  `auto_takeover_on_trigger`，均不存储在插件对象上。
+- `initialize()` 直接返回，不读取配置，也不执行存储 IO。
+- 会话和消息历史在每个安装首次调用时（`load_state()`）延迟加载，因此共享同一对象的 EventListener 与控制台 Page
+  始终看到当前调用方安装的会话。
+- 一个安装可能服务多个机器人或适配器，因此会话键携带从事件查询解析出的可信机器人身份
+  （`<bot_uuid>:<launcher_type>_<launcher_id>`）。没有可信机器人 UUID 的事件不予记录，
+  会话拒绝其他机器人或适配器的身份；旧版（无作用域）键将被冻结，而不是并入某个机器人的会话。
 
-## Binding-keyed, released on revocation
+## 按绑定标识保存、撤销时释放
 
-- The `sessions` / `messages` caches live in per-installation state keyed by the
-  full binding; the class attributes are read-only properties resolving to the
-  current invocation's state.
-- Durable rows are namespaced per installation:
-  `<instance>:<workspace>:<installation>:ht_storage_schema`,
-  `...:ht_session_v2_<sha256(session_key)>`, and the legacy
-  `ht_sessions` / `ht_messages` backup keys under the same scope prefix. Host
-  storage rows have no installation dimension, so the scope has to live in the
-  plugin's own key. A shared worker without a trusted binding refuses to read or
-  write tenant state instead of falling back to a shared key.
-- The per-session write lock and the ambiguous-write fence
-  (`storage_uncertain` / `load_failed`) are per installation: one installation's
-  failed write never blocks a sibling. Every state-changing path re-checks the
-  fence after acquiring the installation lock, so a caller already queued for that
-  lock cannot cross a failure that landed while it waited; only the explicit
-  recovery path (`reconcile()`, which re-reads that installation's rows) lifts the
-  barrier, and an ordinary load never clears it.
-- `on_installation_revoked(binding)` drops that installation's cached sessions,
-  history, lock and fence before returning.
+- `sessions` / `messages` 缓存存放在以完整绑定为键的安装专属状态中；
+  类属性是只读属性，解析为当前调用的状态。
+- 持久记录按安装划分命名空间：
+  `<instance>:<workspace>:<installation>:ht_storage_schema`、
+  `...:ht_session_v2_<sha256(session_key)>`，以及该作用域前缀下旧版 `ht_sessions` / `ht_messages` 备份键。
+  Host 存储记录没有安装维度，因此作用域必须体现在插件自己的键中。
+  缺少可信绑定的共享工作进程拒绝读写租户状态，而非回退至共享键。
+- 会话写锁及不确定写入屏障（`storage_uncertain` / `load_failed`）按安装划分：
+  一个安装的写入失败绝不阻塞其他安装。所有修改状态的路径获取安装锁后均重新检查屏障，
+  因此已排队等待锁的调用无法跨越其等待期间发生的失败。
+  只有显式恢复路径（`reconcile()`，重新读取当前安装的记录）才解除屏障，普通加载永远不会清除它。
+- `on_installation_revoked(binding)` 在返回前移除对应安装的缓存会话、历史、锁和屏障。
 
-## Known limits
+## 已知限制
 
-- Pre-upgrade rows written under the legacy unscoped `ht_storage_schema` /
-  `ht_session_v2_*` keys are not adopted by a shared worker. Dedicated
-  (binding-less) placement keeps using the legacy keys unchanged.
-- A cancelled load stays retryable, and a cancelled write keeps the lock until
-  the shielded remote commit settles; an ambiguous remote outcome fences that
-  installation until `reconcile()`.
-- `HumanTakeover` keeps no detached tenant-bearing task, so revocation only has
-  to release the cache.
-- Tests use the installed SDK and a synthetic Host KV that mirrors the real row
-  key; the stdio regression test uses the real SDK over an OS subprocess. They
-  are not a live LangBot database test.
+- 共享工作进程不接管升级前写入旧版无作用域 `ht_storage_schema` / `ht_session_v2_*` 键的记录；
+  专属（无绑定）运行继续使用旧键不变。
+- 取消加载后仍可重试；取消写入会持有锁，直至受保护的远程提交结果确定。
+  远程结果不确定时会通过屏障隔离该安装，直到执行 `reconcile()`。
+- `HumanTakeover` 不保留携带租户数据的分离式后台任务，因此撤销时只需释放缓存。
+- 测试使用已安装的 SDK 与模拟真实记录键的合成 Host KV；stdio 回归测试通过操作系统子进程使用真实 SDK。
+  并非真实 LangBot 数据库测试。

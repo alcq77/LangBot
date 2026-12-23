@@ -1,0 +1,51 @@
+name: Optimization branch validation
+
+# This isolated validation workflow never modifies master, publishes a release,
+# pushes images, or inherits repository secrets.
+on:
+  push:
+    branches: ['feature/langbot-optimizations']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: optimization-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  core:
+    uses: ./.github/workflows/run-tests.yml
+    with:
+      isolated_validation: true
+  sdk:
+    uses: ./.github/workflows/sdk-tests.yml
+  frontend:
+    uses: ./.github/workflows/frontend-tests.yml
+  documentation:
+    uses: ./.github/workflows/docs-tests.yml
+  persistence:
+    uses: ./.github/workflows/persistence-acceptance.yml
+    with:
+      uploaded_artifacts: true
+  migrations:
+    uses: ./.github/workflows/test-migrations.yml
+  workflow:
+    uses: ./.github/workflows/workflow-e2e.yml
+  scheduled:
+    uses: ./.github/workflows/scheduled-tasks-e2e-soak.yml
+  docker-box:
+    uses: ./.github/workflows/sdk-box-docker.yml
+  opensandbox:
+    uses: ./.github/workflows/opensandbox-mixload.yml
+  cold-workspace:
+    uses: ./.github/workflows/box-cold-recovery.yml
+  runner-protocol:
+    uses: ./.github/workflows/external-runner-protocol.yml
+  runner-files:
+    uses: ./.github/workflows/remote-runner-files.yml
+  image-upgrade:
+    uses: ./.github/workflows/core-packaging.yml
+    with:
+      production_acceptance: true

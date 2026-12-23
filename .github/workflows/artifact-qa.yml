@@ -68,6 +68,7 @@ jobs:
       - uses: astral-sh/setup-uv@v4
         with:
           enable-cache: true
+      - uses: ./.github/actions/start-test-kafka
       - name: Install locked Core and verify in-tree SDK
         run: |
           mkdir -p .qa/artifact-ci

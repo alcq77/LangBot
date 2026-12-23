@@ -1,12 +1,12 @@
 ---
-title: "Completing Plugin Configuration Information"
+title: "完善配置信息"
 ---
 
-## Modifying the Manifest File
+## 修改清单文件 [#modifying-the-manifest-file]
 
-The `manifest.yaml` file in the plugin directory declares the basic information about the plugin, which will be displayed in the LangBot UI or plugin marketplace interfaces.
+插件目录下的`manifest.yaml`文件声明了插件的基础信息，这些信息会被展示到 LangBot UI 或插件市场等界面上。
 
-The plugin-level `spec.permissions` lists the capabilities and Workspace operations the plugin needs. A Workspace member confirms them after installation; see [Plugin permissions](/en/plugin/dev/permissions).
+插件级的 `spec.permissions` 列出插件需要的能力和工作区操作，安装后由工作区成员确认，详见[插件权限](/en/plugin/dev/permissions)。
 
 ```yaml
 apiVersion: v1  # Do not modify
@@ -35,21 +35,21 @@ execution:
     attr: HelloPlugin  # Do not modify
 ```
 
-To certify your plugin and let several installations share one runtime, also declare `sharedRuntime` and `componentModel` under `execution`; see [Certified plugins and shared runtime](/en/plugin/certified-plugins).
+如果需要申请认证并让多个安装共享运行，还需要在 `execution` 下声明 `sharedRuntime` 与 `componentModel`，见[认证插件与共享运行](/en/plugin/certified-plugins)。
 
-Plugin multilingual support follows the [RFC 4646](https://datatracker.ietf.org/doc/html/rfc4646) standard. Currently supported languages include:
+插件多语言遵循 [RFC 4646](https://datatracker.ietf.org/doc/html/rfc4646) 标准。目前支持的语言有：
 
-- `en_US` English (required)
-- `zh_Hans` Simplified Chinese
-- `zh_Hant` Traditional Chinese
-- `ja_JP` Japanese
-- `vi_VN` Vietnamese
-- `th_TH` Thai
-- `es_ES` Spanish
+- `en_US` 英文 （必填）
+- `zh_Hans` 简体中文
+- `zh_Hant` 繁体中文
+- `ja_JP` 日语
+- `vi_VN` 越南语
+- `th_TH` 泰语
+- `es_ES` 西班牙语
 
-## LangBot Version Compatibility
+## LangBot 版本兼容 [#langbot-version-compatibility]
 
-Plugins can declare their compatible LangBot version range under `metadata.compatibility.langbot` in `manifest.yaml`:
+插件可以在 `manifest.yaml` 的 `metadata.compatibility.langbot` 中声明兼容的 LangBot 版本范围：
 
 ```yaml
 metadata:
@@ -59,28 +59,28 @@ metadata:
       max: "4.x"      # Optional, inclusive
 ```
 
-### Fields and Shorthand Rules
+### 字段与短写规则 [#fields-and-shorthand-rules]
 
-- **Optional & Omission**: `compatibility` or `langbot` can be omitted or set to `null` (equivalent to undeclared). To leave `min` or `max` unrestricted, **omit that key**—setting `min: null` or `max: null` is treated as a non-string value and rejected as an invalid declaration. If no compatibility range is declared, the plugin is treated as compatible with all LangBot versions.
-- **Inclusive Bounds**: Both `min` and `max` are inclusive (`min <= Core version <= max`). An optional `v` prefix is allowed (e.g., `"v4.12.0"`).
-- **`min` Shorthand**: Supports `4`, `4.12`, and `4.12.3`. Missing segments are zero-padded (e.g., `"4"` equals `4.0.0`, `"4.12"` equals `4.12.0`). Wildcards (`x` or `*`) are not allowed in `min`.
-- **`max` Shorthand**: Supports `4`, `4.x`, `4.x.x`, `4.*`, `4.12`, `4.12.x`, and `4.12.3`. Missing segments or `x` / `*` mean that segment has no upper limit (e.g., `"4"` and `"4.x"` both equal `4.∞.∞`; `"4.12"` and `"4.12.x"` both equal `4.12.∞`). A wildcard must follow a numeric segment and cannot be followed by further numbers (e.g., `"4.x.5"` is invalid).
+- **可选与省略**：`compatibility` 或 `langbot` 可以省略或设为 `null`（等同于未声明）。`min` 或 `max` 若不想限制，**只能省略对应的 key**（不能设为 `min: null` 或 `max: null`，否则 会被视为非字符串而判为非法声明）。完全不声明时，视为兼容所有 LangBot 版本。
+- **包含边界**：`min` 和 `max` 均为闭区间边界，满足 `min <= Core version <= max` 即视为兼容。前缀 `v` 可写可不写（如 `"v4.12.0"`）。
+- **`min` 短写**：支持 `4`、`4.12`、`4.12.3`，缺省段按 0 补齐（例如 `"4"` 等价于 `4.0.0`，`"4.12"` 等价于 `4.12.0`）。`min` 中不允许使用 `x` 或 `*`。
+- **`max` 短写**：支持 `4`、`4.x`、`4.x.x`、`4.*`、`4.12`、`4.12.x`、`4.12.3`，缺省段或 `x` / `*` 表示该段无上限（例如 `"4"` 和 `"4.x"` 均等价于 `4.∞.∞`，`"4.12"` 和 `"4.12.x"` 均等价于 `4.12.∞`）。通配符必须跟在数字段之后，且其后不能再跟数字（如 `"4.x.5"` 为非法格式）。
 
-### Quotes Are Required
+### 必须使用引号 [#quotes-are-required]
 
-Both `min` and `max` values **must be strings**—always wrap version numbers in quotes (e.g., `"4.10"`). Without quotes, YAML parses `4.10` as the float `4.1` and `4` as the integer `4`, which alters the version or fails validation.
+`min` 和 `max` 的值**必须是字符串**，请务必用引号包住版本号（例如 `"4.10"`）。在 YAML 中如果不加引号，`4.10` 会被解析为浮点数 `4.1`，`4` 会被解析为整数 `4`，导致版本含义错误或校验失败。
 
-### Version Comparison & Marketplace Selection
+### 版本比较与市场选取规则 [#version-comparison--marketplace-selection]
 
-- **Core Prerelease Comparison**: When comparing against the LangBot Core version, only the first three numeric segments `X.Y.Z` are used (stripping any `v` prefix and ignoring prerelease or dev suffixes). For example, `4.12.0b1`, `4.12.0rc1`, and `4.12.0.dev0+g123` are all treated as `4.12.0`, so prerelease builds satisfy `min: "4.12.0"`.
-- **Selecting the Latest Compatible Release**: When the plugin marketplace selects the "latest compatible version" (`compatible_version`) for the current LangBot, it orders compatible releases by semver descending:
-  - Plugin version parsing accepts an optional `v` prefix, pads `1.2` to `1.2.0`, and supports both SemVer prereleases (e.g., `1.2.0-beta.1`) and PEP 440 style prereleases (e.g., `1.2.0a1`, `1.2.0b1`, `1.2.0rc1`).
-  - **Stable releases first**: If any compatible stable release exists, the highest stable release is selected; prereleases are only selected when no compatible stable release is available.
-  - Unparseable version strings rank after all parseable versions in reverse publication order; versions with equal semver (such as `1.2` and `1.2.0`) also fall back to reverse publication order.
+- **Core 预发布版比较**：比较 LangBot Core 版本时，只取前三位数字 `X.Y.Z`（去掉前缀 `v`，忽略预发布或开发后缀）。例如 `4.12.0b1`、`4.12.0rc1`、`4.12.0.dev0+g123` 均按 `4.12.0` 处理，因此测试版也能满足 `min: "4.12.0"`。
+- **市场最新兼容版本选取**：插件市场在为当前 LangBot 选取“最新兼容版本”（`compatible_version`）时，按语义化版本（semver）从高到低挑选：
+  - 解析插件版本时允许 `v` 前缀，允许 `1.2` 补全为 `1.2.0`，支持 SemVer 预发布（如 `1.2.0-beta.1`）以及 PEP 440 风格（如 `1.2.0a1`、`1.2.0b1`、`1.2.0rc1`）。
+  - **稳定版优先**：存在兼容的稳定版时，取最高的稳定版；仅当没有兼容的稳定版时，才取最高的兼容预发布版。
+  - 无法按 semver 解析的版本号排在所有可解析版本之后，按发布时间倒序排列；semver 相等的版本（如 `1.2` 与 `1.2.0`）同样按发布时间倒序决定先后。
 
-### Validation & Error Examples
+### 校验与报错示例 [#validation--error-examples]
 
-If the declaration is invalid (non-string value, malformed version, or `min > max`), `lbp build` exits with status 1 and prints an error:
+当格式不合法（非字符串、格式错误或 `min > max`）时，`lbp build` 会直接报错并退出（退出码为 1）：
 
 ```text
 $ lbp build
@@ -97,11 +97,11 @@ $ lbp build
 metadata.compatibility.langbot.min: invalid version '4.x'
 ```
 
-Invalid declarations are also rejected during plugin submission to the marketplace (Space). During non-marketplace installation in LangBot Core (local upload or GitHub), an invalid declaration is treated as `invalid` and requires explicit user confirmation.
+在插件市场（Space）发布时，不合法的声明也会在提交校验阶段被打回；在 LangBot Core 中通过本地上传或 GitHub 安装时，非法声明会被视为 `invalid`，需要用户显式确认后才能安装。
 
-### Recommended Configuration
+### 推荐写法 [#recommended-configuration]
 
-Declare only the tested minimum version `min`, and omit `max` unless you have confirmed that a future LangBot release breaks compatibility:
+推荐只声明经过测试验证的最低兼容版本 `min`，除非确认后续某个 LangBot 版本会破坏兼容，否则应省略最高版本限制 `max`：
 
 ```yaml
 metadata:
@@ -110,11 +110,11 @@ metadata:
       min: "4.12.0"
 ```
 
-## Plugin Configuration Item Format
+## 插件配置项格式 [#plugin-configuration-item-format]
 
-In the `manifest.yaml` file, fields declared in `spec.config` will be rendered by LangBot as configuration item forms for users to fill out. Plugins can retrieve user-filled configuration items through APIs provided by the SDK (see later sections).
+在 `manifest.yaml` 文件中，`spec.config` 声明的字段将在 LangBot 渲染成配置项表单由用户填写，插件可通过 SDK 提供的 API 获取用户填写的配置项（见后文）。
 
-For example:
+例如：
 
 ```yaml
 spec:
@@ -138,11 +138,11 @@ spec:
       ...
 ```
 
-The supported types and fields for configuration items are as follows:
+配置项支持的各个类型及字段如下：
 
-### Conditional Rendering (`show_if`)
+### 条件渲染 (`show_if`) [#conditional-rendering-show_if]
 
-All types of configuration items support conditional rendering using the `show_if` field. You can decide whether the current field is rendered based on the value of another field in the same (or an associated) form.
+所有类型的配置项都支持通过 `show_if` 字段实现条件渲染。您可以根据同一个表单（或关联表单）中其他字段的值，来决定当前字段是否在界面上渲染显示。
 
 ```yaml
 - name: advanced_setting
@@ -153,11 +153,11 @@ All types of configuration items support conditional rendering using the `show_i
     value: advanced      # The value to check against
 ```
 
-> **Note:** Cross-form cascading relationships (e.g. `creation_schema` values reading from `retrieval_schema` values and vice versa in a Knowledge Engine) are supported in the latest LangBot frontend.
+> **注意：** 跨表单的级联关系（如 RAG 引擎中 `creation_schema` 的配置去读取 `retrieval_schema` 的值，反之亦然）在 LangBot 最新前端中已经受支持。
 
-### type: string
+### type: string [#type-string]
 
-String type. Optionally supports `options` for preset values — when provided, a dropdown button appears next to the input allowing users to quickly fill in a preset value. Users can still type freely.
+字符串。可选配置 `options` 预选项——配置后会在输入框旁显示一个下拉按钮，用户可快速选择预设值填入输入框，也可以自由输入。
 
 ```yaml
 - name: api_key
@@ -165,7 +165,7 @@ String type. Optionally supports `options` for preset values — when provided, 
   ...
 ```
 
-With preset options:
+带预选项：
 
 ```yaml
 - name: api_url
@@ -182,9 +182,9 @@ With preset options:
   ...
 ```
 
-### type: array[string]
+### type: array[string] [#type-arraystring]
 
-String array.
+字符串数组。
 
 ```yaml
 - name: tags
@@ -192,9 +192,9 @@ String array.
   ...
 ```
 
-### type: integer
+### type: integer [#type-integer]
 
-Integer type. `int` is an alias of `integer` and is stored as a number.
+整数。`int` 是 `integer` 的别名，保存为数字。
 
 ```yaml
 - name: progress
@@ -202,9 +202,9 @@ Integer type. `int` is an alias of `integer` and is stored as a number.
   ...
 ```
 
-### type: float
+### type: float [#type-float]
 
-Float type. `number` is an alias of `float` and is stored as a number.
+浮点数。`number` 是 `float` 的别名，保存为数字。
 
 ```yaml
 - name: temperature
@@ -212,9 +212,9 @@ Float type. `number` is an alias of `float` and is stored as a number.
   ...
 ```
 
-### type: boolean
+### type: boolean [#type-boolean]
 
-Boolean type. `bool` is an alias of `boolean`. The string `"false"` is stored as false.
+布尔值。`bool` 是 `boolean` 的别名。字符串 `"false"` 会保存为 false。
 
 ```yaml
 - name: is_enabled
@@ -222,9 +222,9 @@ Boolean type. `bool` is an alias of `boolean`. The string `"false"` is stored as
   ...
 ```
 
-### type: select
+### type: select [#type-select]
 
-Dropdown menu. Requires configuring `options`, which represents the dropdown menu options. Each option displays its `label` as the primary text, with the `name` (value) shown in smaller text below.
+下拉框。需要配置 `options` 选项，表示下拉框的选项。每个选项会显示 `label` 作为主要文本，`name`（值）以小字显示在下方。
 
 ```yaml
 - name: mode
@@ -242,11 +242,11 @@ Dropdown menu. Requires configuring `options`, which represents the dropdown men
   ...
 ```
 
-Set `allow_custom: true` to add a Custom option alongside the presets. A text input appears only when Custom is selected. The saved value is the selected `name` or the custom string, never a Custom marker. This also applies to a runner’s `spec.config`.
+设置 `allow_custom: true` 可在预设之外提供“自定义”选项，仅选择该项时显示输入框。最终保存的是所选 `name` 或自定义字符串，不会保存“自定义”标记。此选项也适用于运行器的 `spec.config`。
 
-### type: prompt-editor
+### type: prompt-editor [#type-prompt-editor]
 
-Prompt editor. Displays a prompt editor from the Chat configuration page, with the final result represented in OpenAI's `messages` format.
+提示词编辑器。会展示一个聊天配置页面的提示词编辑器，最终结果表示为 OpenAI 的 `messages` 格式。
 
 ```yaml
 - name: prompt
@@ -254,9 +254,9 @@ Prompt editor. Displays a prompt editor from the Chat configuration page, with t
   ...
 ```
 
-### type: text
+### type: text [#type-text]
 
-Large text input. Rendered as a textarea in the frontend for user input, and passed to the plugin as a string.
+大段文本。前端渲染为 textarea 以供用户输入，最终以 string 类型传递给插件。
 
 ```yaml
 - name: prompt
@@ -264,9 +264,9 @@ Large text input. Rendered as a textarea in the frontend for user input, and pas
   ...
 ```
 
-### type: file
+### type: file [#type-file]
 
-File upload. Supports file uploads up to 10MB, passed to the plugin in the format `{"file_key": "xxxxx.xxx", "mimetype": "xxxxx"}`. The plugin can use the `get_config_file` API to retrieve the file content.
+文件上传。支持最大 10MB 的文件上传，最终以 `{"file_key": "xxxxx.xxx", "mimetype": "xxxxx"}` 格式传递给插件。插件可使用 `get_config_file` API 获取文件内容。
 
 ```yaml
 - name: config_file
@@ -275,7 +275,7 @@ File upload. Supports file uploads up to 10MB, passed to the plugin in the forma
   ...
 ```
 
-Retrieving the file in the plugin:
+在插件中获取文件：
 
 ```python
 # Get file information from config
@@ -291,12 +291,12 @@ file_bytes = await self.get_config_file(file_key)
 ```
 
 <Info>
-  Common MIME type and file extension reference: [MDN Documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/MIME_types/Common_types)
+  常见 mimetype 与文件扩展名对应参考：[mdn 文档](https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/MIME_types/Common_types)
 </Info>
 
-### type: array[file]
+### type: array[file] [#type-arrayfile]
 
-Multiple file upload. Similar to the file type, but supports uploading multiple files, passed to the plugin in the format `[{"file_key": "xxxxx.xxx", "mimetype": "xxxxx"}]`.
+多文件上传。与 file 类型类似，但支持上传多个文件，最终以 `[{"file_key": "xxxxx.xxx", "mimetype": "xxxxx"}]` 格式传递给插件。
 
 ```yaml
 - name: resource_files
@@ -305,7 +305,7 @@ Multiple file upload. Similar to the file type, but supports uploading multiple 
   ...
 ```
 
-Retrieving files in the plugin:
+在插件中获取文件：
 
 ```python
 # Get file list from config
@@ -319,9 +319,9 @@ for file_config in files_config:
     file_bytes = await self.get_config_file(file_key)
 ```
 
-### type: llm-model-selector
+### type: llm-model-selector [#type-llm-model-selector]
 
-LLM model selector. Displays an LLM model selector where you can choose configured LLM models, with the final result represented as the LLM model UUID.
+LLM 模型选择器。会展示一个 LLM 模型选择器，可选择已配置的 LLM 模型，最终结果表示为 LLM 模型 uuid。
 
 ```yaml
 - name: model
@@ -329,9 +329,9 @@ LLM model selector. Displays an LLM model selector where you can choose configur
   ...
 ```
 
-### type: bot-selector
+### type: bot-selector [#type-bot-selector]
 
-Bot selector. Displays a Bot selector where you can choose configured Bots, with the final result represented as the Bot UUID.
+Bot 选择器。会展示一个 Bot 选择器，可选择已配置的 Bot，最终结果表示为 Bot uuid。
 
 ```yaml
 - name: bot
@@ -339,7 +339,7 @@ Bot selector. Displays a Bot selector where you can choose configured Bots, with
   ...
 ```
 
-Using the Bot UUID in the plugin:
+在插件中使用 Bot uuid：
 
 ```python
 # Get Bot UUID from config
@@ -347,9 +347,9 @@ bot_uuid = self.get_config()['bot']
 print(bot_uuid)  # Output: '550e8400-e29b-41d4-a716-446655440000'
 ```
 
-### type: session-selector / session-multi-selector
+### type: session-selector / session-multi-selector [#type-session-selector--session-multi-selector]
 
-Chat selectors. The user picks a chat from the bots' recent chats (grouped by bot, searchable by ID or user name) or types one by hand. `session-selector` stores one chat as a string; `session-multi-selector` stores a list of strings. Each value is `person_<user ID>` for a private chat or `group_<group ID>` for a group, the same format as message policy access lists and Monitoring.
+会话选择器。用户可以从机器人的最近会话里选取（按机器人分组，可按 ID 或用户名搜索），也可以手动输入。`session-selector` 存一个会话（字符串），`session-multi-selector` 存一组会话（字符串数组）。值的格式为私聊 `person_<user ID>`、群 `group_<group ID>`，与消息策略黑/白名单和监控页一致。
 
 ```yaml
 - name: bot
@@ -367,15 +367,15 @@ Chat selectors. The user picks a chat from the bots' recent chats (grouped by bo
   ...
 ```
 
-| Attribute | Meaning |
+| 属性 | 含义 |
 | --- | --- |
-| `bot_field` | Name of a `bot-selector` field in the same form. Until a bot is chosen there, chats of every bot are offered. |
-| `session_types` | Allowed chat types: `person`, `group`, or both (default). |
-| `allow_wildcard` | Accept wildcards: `group_*` (all groups), `person_*` (all private chats), `*_<user ID>` (that user in any chat). Default `false`. |
+| `bot_field` | 同一表单中某个 `bot-selector` 字段的 name。在那里选好机器人之前，会列出所有机器人的会话。 |
+| `session_types` | 允许的会话类型：`person`、`group`，或两者（默认）。 |
+| `allow_wildcard` | 是否允许通配：`group_*`（所有群）、`person_*`（所有私聊）、`*_<user ID>`（该用户在任意会话）。默认 `false`。 |
 
-Groups have no name yet; they show their ID and the last person who spoke there.
+群目前没有群名，只显示群 ID 和最近一位发言人。
 
-Parse values in the plugin with the SDK helpers:
+在插件里用 SDK 辅助函数解析：
 
 ```python
 from langbot_plugin.utils.session import parse_session
@@ -390,15 +390,15 @@ await self.plugin.send_message(
 )
 ```
 
-`parse_session(value, allow_wildcard=True)` also accepts wildcards, and `format_session(kind, id)` builds a value.
+`parse_session(value, allow_wildcard=True)` 也接受通配值；`format_session(kind, id)` 可以拼出一个值。
 
 <Warning>
-LangBot versions without these types render them as a plain text box. A `session-selector` still works there (users type `group_123456`), but a `session-multi-selector` cannot hold a list. If you use `session-multi-selector`, declare `metadata.compatibility.langbot.min` as the first LangBot version that supports it (a release later than 4.12.1).
+不支持这两种类型的旧版 LangBot 会把它们渲染成普通文本框。`session-selector` 在旧版上仍可使用（用户手动输入 `group_123456`），但 `session-multi-selector` 无法保存列表。使用 `session-multi-selector` 时，请把 `metadata.compatibility.langbot.min` 声明为首个支持它的 LangBot 版本（晚于 4.12.1 的版本）。
 </Warning>
 
-### type: tools-selector
+### type: tools-selector [#type-tools-selector]
 
-Tool selector. Displays a multi-select tool selector where you can choose registered tools (plugin tools and MCP tools), with the final result represented as an array of tool names.
+工具选择器。会展示一个多选工具选择器，可选择已注册的工具（插件工具和 MCP 工具），最终结果表示为工具名称数组。
 
 ```yaml
 - name: selected_tools
@@ -406,7 +406,7 @@ Tool selector. Displays a multi-select tool selector where you can choose regist
   ...
 ```
 
-Using the selected tool names in the plugin:
+在插件中使用选中的工具名称：
 
 ```python
 # Get selected tool names from config
@@ -423,8 +423,8 @@ for tool_name in selected_tools:
     )
 ```
 
-## What's Next
+## 接下来做什么 [#whats-next]
 
-This tutorial will guide you through step-by-step completion of plugin functionality.
+该教程将指引您逐步完善插件功能。
 
-- Adding Components: Plugin components are the core functional units of plugins. You can [add components](/en/plugin/dev/components/add) based on your needs.
+- 添加组件：插件组件是插件的核心功能单元，您可以根据需求[添加组件](/en/plugin/dev/components/add)。

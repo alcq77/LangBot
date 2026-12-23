@@ -1,23 +1,23 @@
 ---
-title: "Webhooks"
+title: "Webhook 事件回调"
 ---
 
-Webhooks allow you to send bot message events to external services for processing.
+Webhooks 允许您将机器人收到的消息事件发送到外部服务进行处理。
 
-## Configure Webhooks
+## 配置 Webhook [#configure-webhooks]
 
-1. In LangBot WebUI, click "API Integration" in the sidebar
-2. Switch to the "Webhooks" tab
-3. Click "+" to create a new webhook
-4. Fill in:
-   - **Name**: Webhook identifier
-   - **URL**: Target URL to receive events
-   - **Description**: Optional
-   - **Status**: Enable or disable
+1. 在 LangBot WebUI 中，点击侧边栏的 "API 集成" 按钮
+2. 切换到 "Webhooks" 标签页
+3. 点击 "+" 按钮创建新的 Webhook
+4. 填写以下信息：
+   - **名称**：Webhook 的标识名称
+   - **URL**：接收事件的目标 URL
+   - **描述**：可选说明
+   - **状态**：启用或禁用
 
-## Event Format
+## 事件格式 [#event-format]
 
-### Person Message (bot.person_message)
+### 个人消息 (bot.person_message) [#person-message-botperson_message]
 
 ```json
 {
@@ -41,7 +41,7 @@ Webhooks allow you to send bot message events to external services for processin
 }
 ```
 
-### Group Message (bot.group_message)
+### 群组消息 (bot.group_message) [#group-message-botgroup_message]
 
 ```json
 {
@@ -69,9 +69,9 @@ Webhooks allow you to send bot message events to external services for processin
 }
 ```
 
-## Response Format
+## 响应格式 [#response-format]
 
-Webhook services should return JSON:
+Webhook 服务应返回 JSON 响应：
 
 ```json
 {
@@ -80,27 +80,27 @@ Webhook services should return JSON:
 }
 ```
 
-### Parameters
+### 参数说明 [#parameters]
 
-- **status**: Processing status (recommend "ok")
-- **skip_pipeline**: Whether to skip LangBot Chat processing
-  - `true`: Message won't continue to the Chat
-  - `false`: Message proceeds normally
+- **status**: 处理状态（建议返回 "ok"）
+- **skip_pipeline**: 是否跳过 LangBot 聊天处理
+  - `true`: 消息不会继续交给聊天处理
+  - `false`: 消息正常交给聊天处理
 
 <Tip>
-`skip_pipeline` lets you completely take over message processing. When `true`, the message is only handled by your webhook service and won't trigger LangBot's AI features.
+`skip_pipeline` 允许您完全接管消息处理。设置为 `true` 时，消息只由 Webhook 服务处理，不触发 LangBot 的 AI 对话功能。
 </Tip>
 
-## Integration Example
+## 集成示例 [#integration-example]
 
-### Dify Workflow
+### Dify 工作流 [#dify-workflow]
 
-Use the [dify-plugin-langbot-trigger](https://github.com/langbot-app/dify-plugin-langbot-trigger) plugin to receive LangBot webhook events and create workflows in Dify.
+使用 [dify-plugin-langbot-trigger](https://github.com/langbot-app/dify-plugin-langbot-trigger) 插件接收 LangBot webhook 事件，在 Dify 中创建工作流处理消息。
 
-## Notes
+## 注意事项 [#notes]
 
-- Webhook URL must be accessible
-- Request timeout: 15 seconds
-- Failed requests don't affect normal processing
-- Multiple webhooks execute in parallel
-- Any webhook returning `skip_pipeline: true` skips Chat processing
+- Webhook URL 必须可访问
+- 请求超时时间为 15 秒
+- 请求失败不影响消息正常处理
+- 支持配置多个 Webhook 并行执行
+- 任一 Webhook 返回 `skip_pipeline: true` 时跳过聊天处理

@@ -1,6 +1,6 @@
 # Tbox Agent
 
-> **Community maintained.** This plugin is not maintained by the LangBot team. It stays in the repository for existing users and is maintained by the community. The official team does not fix bugs in, test, or guarantee compatibility for it, and automated tests and certification do not cover it. Community pull requests are welcome.
+> **社区维护。** 该插件不由 LangBot 团队维护，保留在仓库中供现有用户使用，由社区维护。官方团队不负责修复其缺陷、测试或保证兼容性，自动化测试及认证不覆盖该插件。欢迎社区提交 PR。
 >
 > **社区维护。** 本插件不由 LangBot 官方维护，保留在仓库中供现有用户继续使用，由社区维护。官方不负责修复问题、不做测试，也不保证兼容性，自动化测试和认证不覆盖本插件。欢迎社区提交 PR。
 
@@ -58,14 +58,13 @@ uv run --no-sync pytest -q
 uv run --no-sync ruff check .
 ```
 
-### Provider identity compatibility (`user-id-source`)
+### 供应商身份兼容性（`user-id-source`）
 
-Per-pipeline Runner parameter, not plugin-global configuration. `sender` remains the default.
-A `sender` run whose Host actor is missing or empty is refused before any upstream request, instead of minting a per-run provider user; select `legacy-bot` explicitly when a conversation-scoped provider user is intended.
-Explicit `legacy-bot` preserves native provider identity using trusted Host run context only;
-missing identity fails before any upstream request, never falls back to the sender or business params.
-`legacy-bot` uses `conversation.bot_id` (or Host runtime `bot_id` when there is no conversation), exactly, without a prefix.
-Provider conversation/session persistence remains Runner-owned. Configuration migration does not import old conversation IDs, threads, transcripts, pending forms or files; finish/cancel pending work or perform a separately authorized state migration. Changing identity on an existing stored provider conversation requires an explicit reset/migration decision.
+这是每流水线 Runner 参数，不是插件全局配置。`sender` 仍为默认值。
+Host actor 缺失或为空的 `sender` 运行在任何上游请求之前被拒绝，而非为每次运行生成供应商用户；需要会话范围供应商用户时，显式选择 `legacy-bot`。
+显式 `legacy-bot` 仅使用可信 Host 运行上下文保留原生供应商身份；身份缺失在任何上游请求之前失败，永不回退至发言者或业务参数。
+`legacy-bot` 精确使用 `conversation.bot_id`（没有对话时使用 Host runtime `bot_id`），不加前缀。
+供应商对话/会话持久化仍由 Runner 负责。配置迁移不会导入旧对话 ID、线程、转录、待处理表单或文件；完成/取消待处理工作，或进行单独授权的状态迁移。变更现有已存供应商对话的身份要求显式重置/迁移决策。
 
 本轮输入附件通过百宝箱文件上传接口传输原件，并在对话中依 MIME 类型传入 IMAGE、AUDIO、VIDEO 或 FILE 的文件 ID。每件上限 10 MiB，供应商是否解析具体格式取决于已发布的应用。
 

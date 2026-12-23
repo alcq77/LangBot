@@ -2097,7 +2097,13 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
         install_source: PluginInstallSource,
         install_info: dict[str, Any],
         artifact_digest: str,
+        quota=None,
     ) -> tuple[InstallationBinding, _PluginInstallationSnapshot | None, bool]:
+        from ..api.http.service.workspace_limits import resolve_resource_quota
+        from ..persistence.repositories.resource_admission import lock_resource_bucket, require_capacity
+
+        workspace = execution_context.workspace_uuid
+        quota = quota if quota is not None else await resolve_resource_quota(self.ap, workspace, 'extensions')
         safe_install_info = {
             key: value
             for key, value in install_info.items()
@@ -2123,7 +2129,7 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
             .where(persistence_plugin.PluginSetting.plugin_name == plugin_name)
         )
 
-        async def persist(execute):
+        async def persist(execute, uow=None):
             from ..api.application.plugin_permissions import read_declaration
             from ..api.application.plugin_capabilities import LEGACY_CAPABILITIES
 
@@ -2131,6 +2137,8 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
             result = await execute(statement)
             setting = result.first()
             if setting is None:
+                if quota.limit >= 0:
+                    await require_capacity(uow, workspace, quota)
                 installation_uuid = str(uuid.uuid4())
                 runtime_revision = 1
                 previous_snapshot = None
@@ -2219,10 +2227,14 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
                 previous_was_durable,
             )
 
+        if quota.limit >= 0:
+            async with self.ap.persistence_mgr.tenant_write_uow(workspace, operation='resource.admission') as uow:
+                await lock_resource_bucket(self.ap.persistence_mgr, uow, workspace, quota)
+                return await persist(uow.execute, uow)
         tenant_uow = getattr(self.ap.persistence_mgr, 'tenant_uow', None)
         if callable(tenant_uow):
-            async with tenant_uow(execution_context.workspace_uuid) as uow:
-                return await persist(uow.execute)
+            async with tenant_uow(workspace) as uow:
+                return await persist(uow.execute, uow)
         return await persist(self.ap.persistence_mgr.execute_async)
 
     async def _restore_installation_snapshot(
@@ -2897,6 +2909,9 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
             task_context.set_current_action('preparing plugin installation')
             task_context.metadata['progress_percent'] = 45
 
+        from ..api.http.service.workspace_limits import resolve_resource_quota
+
+        quota = await resolve_resource_quota(self.ap, execution_context.workspace_uuid, 'extensions')
         if task_context is not None:
             task_context.set_current_action('storing plugin package')
         artifact_digest = hashlib.sha256(file_bytes).hexdigest()
@@ -2920,6 +2935,7 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
                     install_source=install_source,
                     install_info=install_info,
                     artifact_digest=artifact_digest,
+                    quota=quota,
                 )
                 _, permission_setting = await self._setting_for_plugin(plugin_author, plugin_name)
                 desired = PluginInstallationDesiredState(

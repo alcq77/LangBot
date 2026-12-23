@@ -1,83 +1,80 @@
 # FastGPTConnector
 
-> **Community maintained.** This plugin is not maintained by the LangBot team. It stays in the repository for existing users and is maintained by the community. The official team does not fix bugs in, test, or guarantee compatibility for it, and automated tests and certification do not cover it. Community pull requests are welcome.
->
 > **社区维护。** 本插件不由 LangBot 官方维护，保留在仓库中供现有用户继续使用，由社区维护。官方不负责修复问题、不做测试，也不保证兼容性，自动化测试和认证不覆盖本插件。欢迎社区提交 PR。
 
-Retrieve knowledge from FastGPT knowledge bases using the FastGPT API.
+使用 FastGPT API 从 FastGPT 知识库中检索知识。
 
-## About FastGPT
+## 关于 FastGPT
 
-FastGPT is an open-source knowledge base question-answering system built on LLM models. It provides an out-of-the-box data processing and model invocation capabilities for complex question-answering scenarios.
+FastGPT 是一个基于 LLM 大语言模型的开源知识库问答系统。它提供开箱即用的数据处理和模型调用能力，适用于复杂的问答场景。
 
-## Features
+## 功能特性
 
-- Search and retrieve knowledge from FastGPT datasets/knowledge bases
-- Support multiple search modes (embedding, full-text recall, mixed recall)
-- Configurable similarity thresholds and token limits
-- Optional re-ranking for better results
-- Query optimization with extension models
+- 从 FastGPT 数据集/知识库中搜索和检索知识
+- 支持多种搜索模式（向量搜索、全文检索、混合检索）
+- 可配置的相似度阈值和 token 限制
+- 可选的重排序功能以获得更好的结果
+- 使用扩展模型进行查询优化
 
-## Configuration
+## 配置
 
-This plugin requires the following configuration parameters:
+本插件需要以下配置参数：
 
-### Required Parameters
+### 必填参数
 
-- **api_base_url**: Base URL for FastGPT API
-  - For local deployment: `http://localhost:3000` (default)
-  - For remote server: Your server URL (e.g., `https://your-domain.com`)
-- **api_key**: Your FastGPT API key
-  - Format: `fastgpt-xxxxx`
-- **dataset_id**: The ID of your FastGPT knowledge base/dataset
+- **api_base_url**：FastGPT API 的基础 URL
+  - 本地部署：`http://localhost:3000`（默认）
+  - 远程服务器：您的服务器 URL（例如 `https://your-domain.com`）
+- **api_key**：您的 FastGPT API 密钥
+  - 格式：`fastgpt-xxxxx`
+- **dataset_id**：您的 FastGPT 知识库/数据集的 ID
 
-### Optional Parameters
+### 可选参数
 
-- **limit** (default: 5000): Maximum number of tokens to retrieve
-- **similarity** (default: 0.0): Minimum similarity score (0-1)
-- **search_mode** (default: embedding): The search method to use
-  - `embedding`: Semantic embedding search
-  - `fullTextRecall`: Full-text keyword search
-  - `mixedRecall`: Mixed search combining both methods
-- **using_rerank** (default: false): Whether to use re-ranking
-- **dataset_search_using_extension_query** (default: false): Whether to use query optimization
-- **dataset_search_extension_model** (optional): Model for query optimization
-- **dataset_search_extension_bg** (optional): Background description for query optimization
+- **limit**（默认：5000）：返回的最大 token 数量
+- **similarity**（默认：0.0）：最低相似度分数（0-1）
+- **search_mode**（默认：embedding）：使用的搜索方法
+  - `embedding`：语义向量搜索
+  - `fullTextRecall`：全文关键词搜索
+  - `mixedRecall`：混合搜索，结合两种方法
+- **using_rerank**（默认：false）：是否使用重排序
+- **dataset_search_using_extension_query**（默认：false）：是否使用查询优化
+- **dataset_search_extension_model**（可选）：查询优化使用的模型
+- **dataset_search_extension_bg**（可选）：查询优化的背景描述
 
-## How to Get Configuration Values
+## 如何获取配置值
 
-### Getting your FastGPT API Key
+### 获取您的 FastGPT API 密钥
 
-1. Access your FastGPT instance (e.g., `http://localhost:3000`)
-2. Navigate to the API management or settings section
-3. Create or copy your API key (format: `fastgpt-xxxxx`)
+1. 访问您的 FastGPT 实例（例如 `http://localhost:3000`）
+2. 导航到 API 管理或设置部分
+3. 创建或复制您的 API 密钥（格式：`fastgpt-xxxxx`）
 
-### Getting your Dataset ID
+### 获取您的数据集 ID
 
-1. In FastGPT, go to your knowledge base list
-2. Click on a knowledge base to view its details
-3. The dataset ID can be found in the URL or dataset details page
+1. 在 FastGPT 中，进入您的知识库列表
+2. 点击知识库查看其详细信息
+3. 数据集 ID 可以在 URL 或数据集详情页面中找到
 
-## API Reference
+## API 参考
 
-This plugin uses the FastGPT Dataset Search Test API:
-- Endpoint: `POST /api/core/dataset/searchTest`
-- Documentation: https://doc.fastgpt.io/docs/introduction/development/openapi/dataset
+本插件使用 FastGPT 数据集搜索测试 API：
+- 端点：`POST /api/core/dataset/searchTest`
+- 文档：https://doc.fastgpt.io/docs/introduction/development/openapi/dataset
 
-## Search Methods
+## 搜索方法
 
-### Embedding Search
-Uses semantic similarity based on vector embeddings. Best for understanding query intent and finding semantically related content.
+### 向量搜索（Embedding Search）
+使用基于向量嵌入的语义相似度。最适合理解查询意图并找到语义相关的内容。
 
-### Full-Text Recall
-Traditional keyword-based full-text search. Best for finding exact matches and specific terms.
+### 全文检索（Full-Text Recall）
+传统的基于关键词的全文搜索。最适合查找精确匹配和特定术语。
 
-### Mixed Recall
-Combines both embedding and full-text search methods. Provides balanced results with both semantic understanding and keyword matching.
+### 混合检索（Mixed Recall）
+结合向量搜索和全文搜索两种方法。提供兼具语义理解和关键词匹配的平衡结果。
 
-## Runtime placement
+## 运行时部署方式
 
-This version remains dedicated. SDK 0.7.4 shared singleton placement requires a
-signed `stateless-v1` component model, not just `shared-runtime-v1`.
-The existing per-installation mutation state and cancellation model have
-not passed that contract. See [the audit](../SHARED_RUNTIME.md).
+当前版本保持专属运行。SDK 0.7.4 共享单例部署要求签名的 `stateless-v1` 组件模型，
+而不仅是 `shared-runtime-v1` 声明。现有按安装划分的变更状态及取消模型尚未通过该契约验证。
+参见[审计说明](../SHARED_RUNTIME.md)。

@@ -1,42 +1,31 @@
-# Official plugin source migration
+# 官方插件源码迁移
 
-All 40 plugins and their supporting files were imported from
-`langbot-app/langbot-plugins` commit
-`50c3ece7cc0a3663383eac31eb8c7a05305b1912` (also recorded in
-`SOURCE.json`). The original source repository retains
-the pre-migration Git history; this import does not rewrite plugin identities or
-claim to have merged that history into Core.
+所有 40 个插件及其支持文件均从 `langbot-app/langbot-plugins` 的提交
+`50c3ece7cc0a3663383eac31eb8c7a05305b1912` 导入（亦记录于 `SOURCE.json`）。
+原始源码仓库保留迁移前的 Git 历史；本次导入不改写插件身份，也不声称将该历史合并至 Core。
 
-The source layout is `plugins/{Runner,KnowledgeEngine,misc}/<plugin>`.
-The six existing CI workflows moved to `.github/workflows/plugins-*.yml` at the
-repository root. The plugin request template also moved to the root `.github`.
-`catalog.json` is the machine-readable index; `README.md` is the human index.
-Historical source trees and certification notes in `SHARED_SOURCE_LEDGER.md`
-remain historical evidence, not certification of newly built packages.
+源码布局为 `plugins/{Runner,KnowledgeEngine,misc}/<plugin>`。
+原有六项 CI 工作流已移至仓库根目录的 `.github/workflows/plugins-*.yml`。
+插件请求模板也移至根目录的 `.github`。
+`catalog.json` 是机器可读索引，`README.md` 是供人阅读的索引。
+`SHARED_SOURCE_LEDGER.md` 中的历史源码树及认证说明仍仅是历史证据，并非新构建软件包的认证证明。
 
-## Boundaries
+## 边界
 
-- Source ownership is consolidated; SDK, process isolation, plugin IDs, versions,
-  installation, configuration and Marketplace publication remain independent.
-- Each plugin retains its dependency declarations and test environment. Core's
-  pytest configuration and pre-commit formatting do not apply to plugin suites.
-- Core consumer tests use this checkout's `plugins/` directly when the source lock
-  is marked `in-tree`; the listed files are required to exist, but their contents
-  are not pinned so ordinary plugin changes do not require fixture updates.
-  Hashes remain available for externally provisioned, revision-pinned sources.
-  Published SDK compatibility continues to be tested by the independent plugin
-  workflows.
-- Core wheels, sdists, Docker contexts, release ZIPs and fnOS staging exclude
-  this tree and `.lbpkg` files. Git export archives exclude this tree as well;
-  a normal Git checkout still contains all plugin sources.
-- Core tags/releases do not build or publish plugin packages. The independent
-  manual package workflow has no Marketplace credentials or publication step.
+- 源码所有权已合并；SDK、进程隔离、插件 ID、版本、安装、配置和市场发布仍保持独立。
+- 每个插件保留自身依赖声明及测试环境。Core 的 pytest 配置与 pre-commit 格式化规则不适用于插件测试套件。
+- 源码锁标记为 `in-tree` 时，Core 消费方测试直接使用本检出目录的 `plugins/`。
+  要求所列文件存在，但不固定其内容，因此普通插件变更无需更新测试数据。
+  对于外部提供、固定修订版本的源码，仍可使用哈希。
+  已发布 SDK 的兼容性继续由独立插件工作流测试。
+- Core wheel、sdist、Docker 构建上下文、发布 ZIP 及 fnOS 暂存均排除此源码树及 `.lbpkg` 文件。
+  Git 导出归档同样排除此树，正常 Git 检出仍包含全部插件源码。
+- Core 标签/发布不构建或发布插件包。独立手动打包工作流没有市场凭据或发布步骤。
 
-## Cutover
+## 切换
 
-Merge and validate the new source location before retiring the old write entry.
-Move open plugin PRs to this repository and point the old README to `plugins/`.
-Archiving the old repository and changing live Marketplace metadata require a
-separate authorized operation. Existing published artifacts are not modified by
-this source migration. Future plugin publications carry the new source links;
-version bumps and any required artifact certification remain release decisions.
+停用旧写入入口前，先合并并验证新的源码位置。
+将尚未关闭的插件 PR 移至此仓库，并让旧 README 指向 `plugins/`。
+归档旧仓库及修改线上市场元数据需单独授权。
+本次源码迁移不修改已有发布制品。未来插件发布会带有新源码链接；
+版本提升及可能需要的制品认证仍属于发布决策。

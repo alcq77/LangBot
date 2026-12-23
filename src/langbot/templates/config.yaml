@@ -56,6 +56,21 @@ concurrency:
     # Hard admission limits for queued + running pipeline queries.
     pending_queries: 1000
     pending_queries_per_workspace: 100
+# Kafka 是默认持久消息队列，必须预先配置并创建主题。
+# 多实例共享 Kafka 集群时，每个 LangBot 实例必须使用独立主题及消费者组。
+# memory 仅供显式旧版兼容；Kafka 不可用时不会自动回退。
+pipeline_queue:
+    backend: kafka
+    bootstrap_servers: localhost:9092
+    topic: langbot.pipeline.v1
+    # null 表示使用 topic + ".admission"，独立于执行主题。
+    admission_topic: null
+    dead_letter_topic: langbot.pipeline.dlq.v1
+    group_id: langbot.pipeline.v1
+    max_inflight: 32
+    # 每条Kafka通道独立预算；null自动使用 max(1, min(8, max_inflight // 2))。
+    max_inflight_per_workspace: null
+    client_options: {}
 webhooks:
     # Bound database materialization and per-message outbound fan-out.
     # Existing rows above this limit remain deletable through the management

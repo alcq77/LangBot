@@ -1,13 +1,15 @@
-# Debug LangBot Frontend
+# 调试 LangBot 前端
 
-Please refer to the [Development Guide](https://langbot.app/docs/en/develop/dev-config) for more information.
+更多信息请参阅[开发指南](https://langbot.app/docs/en/develop/dev-config)。
 
-## Tests
+<a id="tests"></a>
 
-Run the frontend smoke tests without a backend process:
+## 测试
+
+在不启动后端进程的情况下运行前端冒烟测试：
 
 ```bash
 pnpm test:e2e
 ```
 
-The Playwright suite starts Vite and mocks the LangBot backend and Space APIs.
+Playwright 测试套件会启动 Vite，并模拟 LangBot 后端与 Space API。

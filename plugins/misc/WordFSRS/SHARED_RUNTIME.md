@@ -1,76 +1,51 @@
-# Shared runtime source candidate (SDK >=0.7.4)
+# 共享运行时源码候选版本（SDK >=0.7.4）
 
-This source declares `shared-runtime-v1` and `stateless-v1`. It is **not certified**
-and is not a claim of live acceptance. The exact archive requires independent
-review, signer approval, and two-Workspace invocation acceptance.
+此源码声明 `shared-runtime-v1` 和 `stateless-v1`。**尚未认证**，不声称通过真实验收。
+具体归档包需要独立审查、签名方批准以及两个工作区的调用验收。
 
-## What is per invocation
+## 每次调用独立的数据
 
-- Tenant settings are read from the invocation snapshot on every use
-  (`self.get_config()`), never captured in `initialize()` or in an instance
-  field: `language`, `daily_new_limit` and `desired_retention`.
-- One `Scheduler(desired_retention=...)` is built per graded card, so two
-  installations of the same artifact digest can schedule with different
-  retention targets through one process object.
-- `initialize()` is process-scoped only; under shared placement it runs once per
-  worker with an empty config and it must not read tenant settings.
-- Card decks stay in Host KV storage and are loaded/saved per command. No
-  installation config, credential or deck is cached on the shared object.
-- Deck rows are keyed with the installation scope: Host rows are
-  `[instance_uuid, workspace_uuid, owner_type, owner, key]` with **no**
-  installation dimension, so the installation identity is carried in the
-  plugin's own key.
+- 每次使用时从调用快照（`self.get_config()`）读取租户设置，绝不在 `initialize()` 或实例字段中捕获：
+  `language`、`daily_new_limit` 和 `desired_retention`。
+- 为每张已评分卡片构建一个 `Scheduler(desired_retention=...)`，因此同一制品摘要的两个安装
+  可以通过同一进程对象使用不同的记忆保持率目标安排复习。
+- `initialize()` 仅在进程范围运行；共享运行时每个工作进程以空配置运行一次，不得读取租户设置。
+- 卡组保存在 Host KV 存储中，按命令加载和保存。不在共享对象上缓存安装配置、凭据或卡组。
+- 卡组记录的键包含安装作用域：Host 记录以 `[instance_uuid, workspace_uuid, owner_type, owner, key]` 为键，
+  **没有**安装维度，因此安装身份须包含在插件自身的键中。
 
-## Storage key scope
+## 存储键作用域
 
-- Shared/bound invocation:
-  `deck:<instance_uuid>:<workspace_uuid>:<installation_uuid>:<launcher_type>:<launcher_id>`
-  (`runtime_revision` is excluded so a worker upgrade does not orphan the
-  tenant's decks).
-- Binding-less placement (dedicated worker, or a runtime that sends no
-  installation binding): the legacy unscoped row
-  `deck:<launcher_type>:<launcher_id>` is used unchanged.
-- **No migration is performed.** A legacy row is simply left alone: the scoped
-  path never reads it, and the binding-less path never reads a scoped row.
-  A deployment that switches from binding-less placement to shared placement
-  therefore starts with empty decks; the old rows remain in the Host store.
+- 共享/绑定调用：`deck:<instance_uuid>:<workspace_uuid>:<installation_uuid>:<launcher_type>:<launcher_id>`
+  （排除 `runtime_revision`，这样工作进程升级后租户卡组不会失去关联）。
+- 无绑定运行（专属工作进程或不发送安装绑定的运行时）：继续使用旧版无作用域记录
+  `deck:<launcher_type>:<launcher_id>`。
+- **不执行迁移。** 旧记录原样保留：带作用域路径绝不读取它，无绑定路径也不读取带作用域记录。
+  因此，从无绑定运行切换至共享运行时，部署将从空卡组开始；旧记录仍留在 Host 存储中。
 
-## What is binding-keyed and released on revocation
+## 按绑定标识保存、撤销时释放的数据
 
-- One `asyncio.Lock` per full installation binding
-  (`instance:workspace:installation`) serialises the deck read-modify-write of
-  `add` / `del` / `grade`, so overlapping commands of one installation cannot
-  lose a card (load → modify → save) to each other.
-- The lock registry is the only process-local per-tenant state.
-  `BasePlugin.on_installation_revoked(binding)` pops that binding's entry.
-  Invocations of other installations are unaffected because every lock is
-  independent.
-- Dedicated workers (no binding) use a single `__unbound__` entry; that process
-  state disappears when the dedicated worker shuts down.
+- 每个完整安装绑定（`instance:workspace:installation`）对应一个 `asyncio.Lock`，
+  将 `add` / `del` / `grade` 的卡组读改写操作串行化，
+  使一个安装中的并发命令（加载 → 修改 → 保存）不会互相导致卡片丢失。
+- 锁注册表是唯一进程局部租户状态。`BasePlugin.on_installation_revoked(binding)`
+  移除该绑定的条目。其他安装的调用不受影响，因为锁彼此独立。
+- 专属工作进程（无绑定）使用单个 `__unbound__` 条目，该进程状态随工作进程关闭消失。
 
-## Known limits
+## 已知限制
 
-- Deck rows are installation-scoped (see above). Two installations of this
-  plugin inside one Workspace — even sharing a launcher id — keep separate
-  decks, and the binding-less legacy row is reachable only without a binding.
-  The trade-off is that the legacy row is not migrated into the scoped
-  namespace when placement changes.
-- The read-modify-write lock is per installation, not per session: commands of
-  one installation are serialised against each other. This is intentionally
-  coarse (a few JSON bytes of work) and never crosses installations.
-- The lock is in-process only. A crash between the storage read and the write
-  still loses the last update; the Host KV store offers no transaction.
-- `language` must be one of the message languages shipped in `i18n.py`
-  (`en_US`, `zh_Hans`); any other value falls back to the raw key path of
-  `get_text`.
+- 卡组记录按安装划分（见上文）。同一工作区中的该插件两个安装，即便共用发起者 ID，也分别保存独立卡组；
+  无绑定旧记录仅可在无绑定时访问。代价是运行方式发生变化时，不会将旧记录迁移到带作用域的命名空间。
+- 读改写锁按安装而非会话划分：一个安装中的命令彼此串行。
+  这是有意采用粗粒度（操作仅涉及少量 JSON 字节），绝不会跨安装。
+- 锁仅在进程内有效。存储读写之间发生崩溃仍会丢失最后一次更新；Host KV 存储不提供事务。
+- `language` 必须是 `i18n.py` 自带的消息语言之一（`en_US`、`zh_Hans`）；
+  其他值均回退到 `get_text` 的原始键路径。
 
-## Evidence
+## 证据
 
-`tests/test_shared_runtime.py` drives two installation bindings through one
-plugin object with the real SDK `bind_invocation` + `InstallationBinding`
-envelope: per-installation language/daily limit, per-installation retention in
-the scheduled due date, two concurrent grades on one session (no card lost),
-two installations in one Workspace sharing a launcher id (separate deck rows),
-the binding-less legacy row, and revocation releasing only the revoked
-installation's lock. Every assertion in that file was executed against revision
-0.2.2 and fails there.
+`tests/test_shared_runtime.py` 使用真实 SDK 的 `bind_invocation` + `InstallationBinding` 调用封装，
+让两个安装绑定通过同一个插件对象运行：按安装划分的语言/每日限额、复习日期中的按安装记忆保持率、
+同一会话两次并发评分（无卡片丢失）、同工作区两个安装共用发起者 ID（各自独立卡组记录）、
+无绑定旧记录，以及撤销仅释放对应安装的锁。
+该文件中的每项断言均在 0.2.2 修订版本上执行过，并在该旧版本上失败。

@@ -43,6 +43,7 @@ jobs:
           enable-cache: true
       - uses: ./.github/actions/build-lbctl
         id: lbctl
+      - uses: ./.github/actions/start-test-kafka
       - name: Install SDK and isolated OpenSandbox control plane
         run: |
           uv sync --dev --frozen --extra opensandbox

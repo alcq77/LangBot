@@ -1,6 +1,6 @@
 # Event Based Agents 架构设计总览
 
-> Product revision (2026-09-07): [Event processors and Pipeline plugin compatibility](./09-event-processors.md) defines an explicitly bound Runner alongside Pipeline and Agent. It supersedes the automatic EBA observer product model below; the new component and UI are planned, not yet implemented.
+> 产品修订（2026-09-07）：[事件处理器与 Pipeline 插件兼容性](./09-event-processors.md) 定义了与流水线及智能体并列的显式绑定 Runner。它取代下文自动 EBA 观察者产品模型；新组件及 UI 处于规划阶段，尚未实现。
 
 > 当前状态（2026-09-05）：平台事件、Bot `event_bindings`、独立 Agent、Pipeline / Agent 平级路由及 WebUI 已集成到 `dev/4.11.x`。实现入口为 `pkg/platform/botmgr.py::RuntimeBot` 与 `pkg/agent/runner/`。下文“当前架构的局限性”“现有架构”描述改造前背景；EventBus / EventRouter 图表示职责划分，不表示存在同名独立服务。当前实现和验收以 [STATUS.md](../agent-runner-pluginization/STATUS.md) 为准，平台动作使用[授权工具](../agent-runner-pluginization/PLATFORM_ACTION_TOOLS.md)。
 

@@ -1,0 +1,41 @@
+name: Start isolated test Kafka
+description: Start a loopback-only Kafka KRaft broker for Core and E2E contracts
+runs:
+  using: composite
+  steps:
+    - name: Start Kafka and provision default test topics
+      shell: bash
+      run: |
+        set -euo pipefail
+        docker run --detach --name langbot-ci-kafka --network host \
+          -e CLUSTER_ID=MkU3OEVBNTcwNTJENDM2Qk \
+          -e KAFKA_NODE_ID=1 \
+          -e KAFKA_PROCESS_ROLES=broker,controller \
+          -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@127.0.0.1:19093 \
+          -e KAFKA_LISTENERS=PLAINTEXT://127.0.0.1:19092,CONTROLLER://127.0.0.1:19093 \
+          -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://127.0.0.1:19092 \
+          -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
+          -e KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT \
+          -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT \
+          -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
+          -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 \
+          -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 \
+          -e KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0 \
+          -e KAFKA_AUTO_CREATE_TOPICS_ENABLE=false \
+          -e KAFKA_HEAP_OPTS='-Xms128m -Xmx512m' \
+          apache/kafka:4.1.2
+        topics() { docker exec langbot-ci-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server 127.0.0.1:19092 "$@"; }
+        ready=false
+        for i in $(seq 1 40); do
+          if topics --list >/dev/null 2>&1; then ready=true; break; fi
+          sleep 1
+        done
+        if [[ "$ready" != true ]]; then docker logs langbot-ci-kafka; exit 1; fi
+        for topic in langbot.pipeline.v1 langbot.pipeline.v1.admission langbot.pipeline.dlq.v1; do
+          topics --create --if-not-exists --topic "$topic" --partitions 3 --replication-factor 1
+        done
+        {
+          echo 'LANGBOT_KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:19092'
+          echo 'LANGBOT_TEST_KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:19092'
+          echo 'LANGBOT_TEST_KAFKA_ISOLATE=1'
+        } >> "$GITHUB_ENV"

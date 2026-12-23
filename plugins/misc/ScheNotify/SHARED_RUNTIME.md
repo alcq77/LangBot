@@ -1,109 +1,51 @@
-# Shared runtime placement (`shared-runtime-v1` + `stateless-v1`)
+# 共享运行时部署（`shared-runtime-v1` + `stateless-v1`）
 
-This source declares `execution.sharedRuntime: shared-runtime-v1` and
-`execution.componentModel: stateless-v1` in `manifest.yaml`. It is a source
-declaration only: it is **not certified**, has no signed archive, and has not been
-accepted against a live multi-Workspace deployment. The exact archive still needs
-independent review and acceptance runs.
+本源码在 `manifest.yaml` 中声明 `execution.sharedRuntime: shared-runtime-v1` 与
+`execution.componentModel: stateless-v1`。这仅是源码声明：**未认证**、没有已签名归档，且尚未在真实多 Workspace 部署中验收。
+确切归档仍需独立审核及验收运行。
 
-Under shared placement one `ScheNotify` object and one of every declared component
-serve every installation of the artifact digest. Installation attachments are
-lightweight contexts; they do not create another object graph.
+共享部署下，一个 `ScheNotify` 对象及每个声明组件各一个对象服务同一制品摘要的所有安装。安装附着是轻量级上下文，不会创建另一套对象图。
 
-## Per invocation
+## 每次调用
 
-- The `language` and `timezone` configs are read through `self.plugin.get_config()`
-  inside the command and Tool components that use them. No config value is stored
-  on the shared object or in a scheduled event: a reminder stores a
-  timezone-aware instant, so the detached scheduler compares it with the current
-  UTC time without reading any installation's config.
-- `get_installation_binding()` is read per invocation and never retained past the
-  call; it decides which installation's schedule `add_scheduled_event`,
-  `get_scheduled_events` and `delete_scheduled_event` read and write.
-- Inside one installation a reminder belongs to the full session identity
-  `(bot_uuid, target_type, target_id)` derived from the trusted platform session.
-  The `!sche` and `!dsche` commands pass that key, and `delete_scheduled_event`
-  refuses to remove a record that does not belong to the caller's session, so two
-  bots of one installation, or the person/group namespaces with the same id, are
-  never treated as the same session.
-- `initialize()` is process-scoped and only logs: it runs once per worker with an
-  empty config, before any installation is known, so it starts no scheduler.
+- `language` 及 `timezone` 配置在使用它们的命令与 Tool 组件内，通过 `self.plugin.get_config()` 读取。
+  共享对象或调度事件中不存储配置值：提醒存储含时区的时刻，使分离调度器能够与当前 UTC 时间比较，不读取任何安装配置。
+- 每次调用读取 `get_installation_binding()`，绝不在调用结束后保留；其决定 `add_scheduled_event`、`get_scheduled_events` 与 `delete_scheduled_event` 读写哪个安装的日程。
+- 同一安装内，提醒归属从可信平台会话推导的完整会话标识
+  `(bot_uuid, target_type, target_id)`。
+  `!sche` 与 `!dsche` 命令传递此键，`delete_scheduled_event` 拒绝移除不属于调用方会话的记录，因此同一安装的两个机器人、或具有相同 ID 的私聊/群聊命名空间，绝不会被视为同一会话。
+- `initialize()` 处于进程范围，仅记录日志：在任何安装可知前使用空配置，每 worker 运行一次，因此不会启动调度器。
 
-## Per binding, released on revocation
+## 每个绑定，撤销时释放
 
-- `_events` is keyed by the installation scope
-  `<instance_uuid>:<workspace_uuid>:<installation_uuid>` and holds that
-  installation's pending reminders only. `runtime_revision` is deliberately excluded
-  from the token, so a worker upgrade does not orphan a tenant's pending reminders
-  within the process lifetime.
-- `_loops` holds one minute-scheduler task per installation scope.
-- `BasePlugin.on_installation_revoked(binding)` cancels that installation's
-  scheduler (bounded 5 s wait) and drops its pending reminders, so a revoked
-  installation can never fire an already-scheduled notification afterwards.
-- The schedule is in-memory only (unchanged pre-existing behaviour): nothing about a
-  reminder is written to Host storage, so revocation has no durable row to clean up.
-- Dedicated (binding-less) workers keep a single binding-less schedule and their
-  existing behaviour; their schedulers are stopped by process shutdown.
+- `_events` 以安装范围 `<instance_uuid>:<workspace_uuid>:<installation_uuid>` 为键，仅保存该安装的待处理提醒。`runtime_revision` 刻意排除于令牌之外，避免 worker 升级使租户待处理提醒在进程生命周期内成为孤立数据。
+- `_loops` 为每安装范围保存一个分钟级调度器任务。
+- `BasePlugin.on_installation_revoked(binding)` 取消该安装调度器（有界等待 5 秒）并丢弃其待处理提醒，因此已撤销安装绝不会在此后触发已设定通知。
+- 日程仅存于内存（既有行为不变）：提醒的任何相关信息均不写到 Host 存储，所以撤销没有待清理持久行。
+- 专用（无绑定）worker 保留单个无绑定日程及原有行为，其调度器由进程关闭停止。
 
-## The detached scheduler
+## 分离调度器
 
-Each installation's scheduler is a detached task, registered per installation and
-stopped by revocation. The task starts from an empty `contextvars.Context()`
-rather than a copy of the scheduling invocation's context: that copy would carry
-the SDK's per-action audit correlation, which the SDK closes when the action
-returns, so every later send failed with `Plugin audit invocation has ended`. It carries its installation scope as an explicit argument
-and re-enters the invocation it was started from: the handler, config and binding
-captured at scheduling time are passed back into `bind_invocation(...)` for the
-whole life of the loop, so every `SEND_MESSAGE` a firing reminder makes is
-attributable to the installation that scheduled it instead of falling back to the
-worker's connection default. `on_installation_revoked(binding)` cancels the task,
-which exits that scope and drops the authority with it; the same hook drops the
-installation's pending reminders, so a revoked (or upgraded) installation can
-neither fire nor send afterwards. Because the scope token excludes
-`runtime_revision`, a worker upgrade presents a new binding for the same token;
-the next scheduling invocation then cancels the superseded task and starts the
-loop again under the new binding, while the installation's pending reminders are
-kept. The scheduler never reads config or any other invocation-scoped API itself:
-delivery is language-independent (`NOTIFY_PREFIX`).
+每个安装的调度器为分离任务，按安装注册并由撤销停止。
+任务从空 `contextvars.Context()` 开始，而非调度调用上下文的副本；副本会携带 SDK 的每操作审计关联，SDK 在操作返回时关闭它，导致每次后续发送均以 `Plugin audit invocation has ended` 失败。
+任务以显式参数携带安装范围并重新进入启动它的调用：调度时间捕获的处理器、配置及绑定重新传入 `bind_invocation(...)`，在循环整个生命周期内生效，因此提醒触发时的每个 `SEND_MESSAGE` 均可归因到调度它的安装，而非回退至 worker 连接默认值。
+`on_installation_revoked(binding)` 取消任务，任务退出该范围并随之丢弃权限；相同钩子丢弃安装待处理提醒，所以撤销（或升级后）的安装之后既不能触发也不能发送。
+由于范围令牌排除 `runtime_revision`，worker 升级为相同令牌提供新绑定；下一次调度调用取消被取代的任务，并在新绑定下重启循环，同时保留安装待处理提醒。
+调度器自身绝不读取配置或其他调用范围 API：交付与语言无关（`NOTIFY_PREFIX`）。
 
-## Known limits
+## 已知限制
 
-- The scheduler is in-memory: pending reminders are lost on process restart (also
-  the pre-existing behaviour).
-- Editing the `language` config only affects messages produced by later
-  invocations; notification delivery itself reads no config, because the prefix is
-  language-independent (the previous per-language lookup produced the same literal
-  for both supported languages and was removed).
-- `get_scheduled_events()` returns a new list of the pending event records; the
-  records themselves are the live dicts, so callers must not mutate them.
-- One installation's queue holds at most `MAX_EVENTS_PER_INSTALLATION` (100)
-  reminders and each stored message is capped at `MAX_MESSAGE_LENGTH` (2000)
-  characters; further reminders are rejected with a message instead of growing the
-  worker's memory. A delivery that the Host refuses is kept queued with its failure
-  count recorded, so it is retried on the next pass instead of being dropped.
-- Per-installation state is only freed by revocation. The runtime revokes on
-  uninstall, disable, Workspace removal and upgrade.
-- Revocation is serialized per installation but may overlap with sibling
-  installations' invocations; per-installation state is isolated, nothing is shared.
+- 调度器在内存中运行：进程重启时丢失待处理提醒（与原有行为一致）。
+- 编辑 `language` 配置只影响后续调用产生的消息；通知交付本身不读取配置，因为前缀与语言无关（此前每语言查询为两种支持语言生成相同字面量，已被移除）。
+- `get_scheduled_events()` 返回待处理事件记录的新列表；记录本身为活跃字典，调用方不得修改。
+- 一个安装的队列最多保存 `MAX_EVENTS_PER_INSTALLATION`（100）个提醒，每条存储消息上限为 `MAX_MESSAGE_LENGTH`（2000）字符；更多提醒会收到拒绝消息，而不是持续增大 worker 内存。Host 拒绝的交付保持排队并记录失败次数，下一轮重试而非丢弃。
+- 每安装状态仅通过撤销释放。运行时在卸载、禁用、Workspace 移除及升级时撤销。
+- 每安装的撤销串行进行，但可能与其他安装的调用重叠；每安装状态隔离，不共享任何数据。
 
-## Tests
+## 测试
 
-`tests/test_installation_schedule.py` drives two distinct `InstallationBinding`s
-(same instance and Workspace, different installation uuids) through one plugin
-object with the installed SDK's `bind_invocation`, over a stub Host that records
-notification relays. It asserts that B's `get_scheduled_events` returns only B's
-reminder (pre-fix it returned both, from one shared list), that A's scheduler fires
-only A's due reminder and leaves B's pending, that the scheduler is registered per
-binding and stopped by revocation with the revoked installation's schedule dropped
-(no late delivery) while a sibling's schedule survives, that `initialize()` starts
-no scheduler, and that the scope token is the full binding.
+`tests/test_installation_schedule.py` 使用已安装 SDK 的 `bind_invocation`，通过一个记录通知中继的 Host 桩，在同一插件对象中驱动两个不同的
+`InstallationBinding`（实例与 Workspace 相同，安装 UUID 不同）。
+断言 B 的 `get_scheduled_events` 仅返回 B 的提醒（修复前从一个共享列表返回两者），A 的调度器仅触发 A 的到期提醒且保留 B 的待处理提醒，调度器按绑定注册并由撤销停止，丢弃被撤销安装的日程（无迟到交付）而另一安装日程保留，`initialize()` 不启动调度器，且范围令牌为完整绑定。
 
-The second-round tests add: the detached relay's Host call carries the scheduling
-installation's binding (pre-fix `None`); a worker upgrade restarts the loop under
-the new binding instead of delivering with the superseded task; `!sche`/`!dsche`
-and the Tool use the full session identity, so another bot or namespace with the
-same id is neither listed nor deleted (pre-fix the command listed and deleted the
-other session's reminder); a refused send stays queued with its failure count; a
-sibling delete during the awaited send no longer raises `ValueError` from
-`list.remove`; and the queue is bounded while the reminder text is no longer
-written to the debug log.
+第二轮测试新增：分离中继的 Host 调用携带调度安装的绑定（修复前为 `None`）；worker 升级在新绑定下重启循环，而非通过已取代任务交付；`!sche`/`!dsche` 及 Tool 使用完整会话标识，因此相同 ID 的其他机器人或命名空间不会被列出或删除（修复前命令列出并删除另一会话提醒）；发送被拒绝时仍排队并记录失败次数；等待发送期间另一个调用删除记录时，不再因 `list.remove` 抛出 `ValueError`；队列有界且提醒文本不再写入调试日志。

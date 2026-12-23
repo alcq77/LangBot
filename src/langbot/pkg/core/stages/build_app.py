@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from .. import stage, app, entities as core_entities
 from ...utils import version, proxy, constants
-from ...pipeline import pool, controller, pipelinemgr
+from ...pipeline import controller, pipelinemgr
+from ...pipeline.queue.pool import build_pipeline_pool
 from ...pipeline import aggregator as message_aggregator
 from ...box import service as box_service
 from ...plugin import connector as plugin_connector
@@ -301,7 +302,8 @@ class BuildAppStage(stage.BootingStage):
             )
 
         concurrency_config = ap.instance_config.data.get('concurrency', {})
-        ap.query_pool = pool.QueryPool(
+        ap.query_pool = build_pipeline_pool(
+            ap,
             singleton_context_resolver=resolve_singleton_execution_context,
             max_queries=int(concurrency_config.get('pending_queries', 1000)),
             max_queries_per_workspace=int(concurrency_config.get('pending_queries_per_workspace', 100)),

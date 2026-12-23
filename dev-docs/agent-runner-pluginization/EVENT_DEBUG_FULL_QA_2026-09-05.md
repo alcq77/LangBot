@@ -1,99 +1,154 @@
-# Event debug full QA and release verification — 2026-09-05
+# 事件调试完整 QA 及发布验证 — 2026-09-05
 
-## Scope and inventory
+## 范围及清单
 
-This follow-up investigates repeated welcome actions, verifies the debug surface with standalone Box/Plugin Runtime, and checks the changes before committing/pushing Core, SDK, and LocalAgent. Real messaging-platform effects must remain isolated from debug runs.
+此次后续调查重复欢迎操作，使用独立 Box/Plugin Runtime 验证调试界面，
+并在提交/推送 Core、SDK 和 LocalAgent 之前检查变更。
+真实消息平台的副作用必须与调试运行隔离。
 
-| Area | Required checks | Evidence |
+| 领域 | 必需检查 | 证据 |
 | --- | --- | --- |
-| Root cause | Follow-up messages/tool IDs preserved; direct model replay before/after mock guidance; original welcome prompt | Sanitized local traces, browser tool count |
-| Events | All 15 built-in event types plus custom; nested/Unicode data and identity/target mapping | Browser results and parameterized service tests |
-| Platform actions | Every catalog tool; frozen and explicit targets; permission/event/API intersection | Parameterized host boundary tests, browser reply/query/moderation/request cases |
-| Mock scenarios | Success, error, query fixture, unsupported API; malformed options rejected | Browser and service tests |
-| Input | Empty message/name, invalid/non-object JSON, unsupported event, actor/subject validation | Browser and request tests |
-| Trace | Thinking/text/tool ordering, final snapshot deduplication, status/error correctness, no-call summary | Browser and reducer tests |
-| Lifecycle | Cancel retains partial record; rerun; tabs/Agent switching; provider failure/fallback; reconnect | Browser and transport/runner tests |
-| Native tools | Exec/file operations, nonzero exit, timeout and path escape | Browser and native-tool tests |
-| Layout | Long output/parameters, automatic bottom scroll, narrow view, KB card spacing | DOM geometry and screenshots |
-| Release | Python/SDK suites, frontend build/lint, whitespace checks, change review, commit and push | Commands, counts and remote SHAs |
+| 根因 | 保留后续消息/工具 ID；模拟指导前/后的直接模型重放；原始欢迎提示词 | 脱敏本地跟踪、浏览器工具调用数 |
+| 事件 | 全部 15 种内置事件类型及自定义；嵌套/Unicode 数据及标识/目标映射 | 浏览器结果及参数化服务测试 |
+| 平台操作 | 每个目录工具；冻结及显式目标；权限/事件/API 交集 | 参数化 Host 边界测试、浏览器回复/查询/管理/请求用例 |
+| 模拟场景 | 成功、错误、查询夹具、不支持的 API；拒绝格式错误选项 | 浏览器和服务测试 |
+| 输入 | 空消息/名称、非法/非对象 JSON、不支持的事件、行为主体/对象验证 | 浏览器和请求测试 |
+| 跟踪 | 思考/文本/工具顺序、最终快照去重、状态/错误正确性、无调用摘要 | 浏览器和 reducer 测试 |
+| 生命周期 | 取消保留部分记录；重跑；标签页/Agent 切换；Provider 故障/回退；重连 | 浏览器和传输/runner 测试 |
+| 原生工具 | Exec/文件操作、非零退出、超时及路径逃逸 | 浏览器和原生工具测试 |
+| 布局 | 长输出/参数、自动滚动到底、窄视图、知识库卡片间距 | DOM 几何及截图 |
+| 发布 | Python/SDK 套件、前端构建/lint、空白检查、变更审查、提交及推送 | 命令、数量及远端 SHA |
 
-## Investigation
+## 调查
 
-The real follow-up request contained the assistant tool call and successful tool result with matching IDs. No loss occurred at the LocalAgent → SDK → Host model boundary. Direct replay to the configured provider, bypassing the runner, reproduced `event_reply` after success. Adding explicit mock completion semantics stopped further calls in two direct replays. The previous LocalAgent system context omitted the debug/mock semantics although the tool result said no real platform operation occurred.
+真实后续请求包含 ID 匹配的助手工具调用及成功工具结果。
+LocalAgent → SDK → Host 模型边界没有数据丢失。
+绕过 Runner 直接向配置的 Provider 重放，在成功后复现 `event_reply`。
+添加明确模拟完成语义后，两次直接重放停止进一步调用。
+此前 LocalAgent 系统上下文缺少调试/模拟语义，尽管工具结果说明未发生真实平台操作。
 
-The configured upstream `claude-opus-4-8` also returned an unsolicited CLI identity statement in direct replay. This originates in the provider response, not the debug renderer. It is separate from preserving tool results; it must not be presented as normal LangBot-generated status.
+配置的上游 `claude-opus-4-8` 在直接重放中还主动返回 CLI 身份声明。
+这源于 Provider 响应，而非调试渲染器。
+这与保留工具结果是独立问题；不得将其呈现为正常 LangBot 生成的状态。
 
-## Final results
+## 最终结果
 
-### Browser event matrix
+### 浏览器事件矩阵
 
-Executed through the real Edge WebUI, against Core `:5300`, Vite `:3000`, standalone Plugin Runtime `:5400/:5401`, and Docker-backed standalone Box `:5410`. The unbound `E2E Debug 0905` Agent uses `deepseek-v4-flash`; the user's original Agent and welcome prompt remain unchanged and use `claude-opus-4-8`.
+通过真实 Edge WebUI 执行，针对 Core `:5300`、Vite `:3000`、
+独立 Plugin Runtime `:5400/:5401` 及 Docker 后端独立 Box `:5410`。
+未绑定的 `E2E Debug 0905` Agent 使用 `deepseek-v4-flash`；
+用户原有 Agent 及欢迎提示词保持不变，使用 `claude-opus-4-8`。
 
-| Event | Observed result in this pass |
+| 事件 | 本次观测结果 |
 | --- | --- |
-| `bot.invited_to_group` | Actor/group queries and `event_respond_group_invite(approve=true)` succeeded; request ID frozen to `debug-group-request`. |
-| `bot.muted`, `bot.removed_from_group` | One `event_get_group` call each, correct group target. |
-| `bot.unmuted` | One actor query; correct user target. |
-| `feedback.received` | One mock reply, `FEEDBACK_MOCK_OK`, person target. |
-| `friend.added` | One mock reply, `FRIEND_ADDED_OK`, person target. |
-| `friend.request_received` | Acceptance and separate explicit rejection exercised; rejection preserved `approve=false`, Unicode remark and frozen request ID. |
-| `group.member_banned` | One member lookup, SDK-compatible nested `user` and `group_id`. |
-| `group.member_left` | One group lookup, SDK-compatible `id`/`name`. |
-| `group.member_joined` | Welcome reply, configured failure, query fixture, unsupported API, and mute/unmute/kick scenarios. Original-model repeat caveat below. |
-| `message.deleted` | One actor lookup, SDK-compatible `id`/`nickname`. |
-| `message.edited` | One simulated deletion; frozen group, chat and message IDs. |
-| `message.reaction` | One reply, `REACTION_OK`, and correct `👍` event data. |
-| `message.received` | Real six-tool file/exec chain, plain-text recovery, cancellation, draft retention, nonzero exit and timeout. |
-| `platform.specific` | Preserved nested arrays, booleans, null and `测试🙂`; no tools called. |
-| `custom.event`, `custom.e2e` | Empty object and named custom event with `CUSTOM_中文🙂`; no tools called. |
+| `bot.invited_to_group` | 行为主体/群组查询及 `event_respond_group_invite(approve=true)` 成功；请求 ID 冻结为 `debug-group-request`。 |
+| `bot.muted`、`bot.removed_from_group` | 各一次 `event_get_group` 调用，群组目标正确。 |
+| `bot.unmuted` | 一次行为主体查询，用户目标正确。 |
+| `feedback.received` | 一次模拟回复，`FEEDBACK_MOCK_OK`，个人目标。 |
+| `friend.added` | 一次模拟回复，`FRIEND_ADDED_OK`，个人目标。 |
+| `friend.request_received` | 覆盖接受及独立显式拒绝；拒绝保留 `approve=false`、Unicode 备注和冻结请求 ID。 |
+| `group.member_banned` | 一次成员查询，SDK 兼容的嵌套 `user` 和 `group_id`。 |
+| `group.member_left` | 一次群组查询，SDK 兼容的 `id`/`name`。 |
+| `group.member_joined` | 欢迎回复、配置失败、查询夹具、不支持 API 及禁言/解除禁言/踢出场景。原模型重复问题见下文。 |
+| `message.deleted` | 一次行为主体查询，SDK 兼容的 `id`/`nickname`。 |
+| `message.edited` | 一次模拟删除；冻结群组、聊天及消息 ID。 |
+| `message.reaction` | 一次回复，`REACTION_OK`，及正确的 `👍` 事件数据。 |
+| `message.received` | 真实六工具文件/exec 链、纯文本恢复、取消、草稿保留、非零退出及超时。 |
+| `platform.specific` | 保留嵌套数组、布尔值、null 和 `测试🙂`；无工具调用。 |
+| `custom.event`、`custom.e2e` | 空对象及含 `CUSTOM_中文🙂` 的命名自定义事件；无工具调用。 |
 
-The first invitation/default friend-request runs submitted the preset text; they are recorded as default-behavior cases, not as explicit one-call/rejection tests. The rejection was separately rerun with the actual submitted instruction verified. Browser automation reads the controlled input after filling before treating a scenario as submitted.
+首次邀请/默认好友申请运行提交预设文本；记录为默认行为用例，而非显式单次调用/拒绝测试。
+拒绝用例单独重跑，并验证实际提交的指令。
+浏览器自动化填写后读取受控输入，才将场景视为已提交。
 
-### Mock and execution behavior
+### 模拟及执行行为
 
-- Platform Mock runs the actual model/tool selection, authorization, parameter validation and frozen-target resolution; only the adapter boundary is simulated. Tests assert that mock execution never accesses the real bot manager. Native tools retain real Box behavior.
-- The platform catalog contains 24 tools. Parameterized tests exercise success and configured failure for all 24, plus permission/event/API filtering, explicit/frozen targets, SDK fixture shapes and invalid options. This is full catalog contract coverage, not 24 separate browser clicks or proof of live adapter support.
-- `errors.event_reply = "E2E permission denied"` produced one failed call and the **模拟执行失败 · Mock** status. The model reported the actual error without retrying in this scenario.
-- `results.event_get_actor` returned the configured `fixture-user-77` / `测试用户🙂`; the model used these values instead of the original event identity. Default query results now serialize SDK platform models; default lists contain one synthetic entry and can be overridden with `[]`.
-- Disabling `send_message` removed `event_reply` from the model's available tools. It returned `REPLY_UNAVAILABLE`, with the explicit no-tool-call summary. Clearing Mock options restored action availability; the three moderation calls succeeded with the correct group/member IDs.
-- Mock `[]`, unknown tool names, whitespace-only message/custom name, malformed event JSON and event JSON `[]` were rejected. Browser transcript counts did not increase for client-side validation failures. Backend tests additionally cover falsey/non-object actor, subject and data values, conflicting outcomes and invalid API names.
-- Thinking returned by the provider, intermediate text, tool parameters, results and final text remain distinct and ordered. Missing thinking is not fabricated. Cumulative final snapshots and prior tool-turn prefixes are deduplicated without hiding actual repeated tool calls.
+- 平台 Mock 运行实际模型/工具选择、授权、参数验证及冻结目标解析；
+  仅模拟适配器边界。测试断言模拟执行绝不访问真实机器人管理器。
+  原生工具保留真实 Box 行为。
+- 平台目录含 24 个工具。参数化测试覆盖全部 24 个的成功及配置失败，
+  以及权限/事件/API 过滤、显式/冻结目标、SDK 夹具形状及非法选项。
+  这是完整目录契约覆盖，而非 24 次独立浏览器点击或实时适配器支持证明。
+- `errors.event_reply = "E2E permission denied"` 产生一次失败调用和**模拟执行失败 · Mock** 状态。
+  该场景中模型报告实际错误，不重试。
+- `results.event_get_actor` 返回配置的 `fixture-user-77` / `测试用户🙂`；
+  模型使用这些值而非原事件标识。默认查询结果现在序列化 SDK 平台模型；
+  默认列表含一条合成条目，可使用 `[]` 覆盖。
+- 禁用 `send_message` 从模型可用工具中移除 `event_reply`。
+  返回 `REPLY_UNAVAILABLE`，带显式无工具调用摘要。
+  清空 Mock 选项恢复操作可用性；三次管理调用以正确群组/成员 ID 成功。
+- 拒绝 Mock `[]`、未知工具名称、仅空白消息/自定义名称、格式错误事件 JSON 及事件 JSON `[]`。
+  客户端验证失败时浏览器对话记录计数未增加。
+  后端测试额外覆盖假值/非对象行为主体、对象及数据值、冲突结果和非法 API 名称。
+- Provider 返回的思考、中间文本、工具参数、结果及最终文本保持独立且有序。
+  缺失的思考不会伪造。累计最终快照及之前工具轮次前缀去重，但不隐藏实际重复工具调用。
 
-### Lifecycle, native tools and layout
+### 生命周期、原生工具及布局
 
-- A browser cancellation regression exposed a stuck **停止调试** button: the `finally` block skipped resetting state for aborted requests. It now clears the matching controller and resets running state even after user cancellation. Retest retained partial thinking/tool arguments, marked the unfinished call **未返回结果**, showed the cancellation notice and restored **运行测试**.
-- Two subsequent recovery requests encountered the bounded-stream error below. A later request in the same tab/session returned `42` successfully; further real tool runs also completed. Cancellation and recovery are therefore verified, but immediate model success after cancellation is not guaranteed.
-- Editing `NEXT_DRAFT_FINAL_0905` while a `sleep 5` run was still awaiting its final response preserved the draft after completion.
-- Real `write → read → edit → glob → grep → exec` succeeded. `final.txt` changed from `FINAL_WRITE` to `FINAL_EDIT`; grep without `include` found one match; exec returned `FINAL_EXEC` with exit code 0. Writes stayed under `/workspace/e2e-debug-0905`.
-- `printf E2E_ERROR >&2; exit 7` preserved stderr and exit code 7 and displayed failure. `sleep 3` with `timeout_sec=1` returned `timed_out` in 1025 ms and displayed failure. Neither was retried.
-- Separate tabs retained separate transcripts during concurrent runs. Agent switching reset the debug surface. File workspace sharing remains intentional; transcript isolation does not mean separate Box filesystems.
-- The final transcript measured 674 px high with 16,630 px scroll height, distance from bottom 0, and equal client/scroll widths of 468 px. Visual inspection confirmed contained parameters/results and accessible input controls. The earlier pass also verified 1280 × 800; the final attempted viewport override did not change this tab, so that attempt is not counted as an additional narrow-screen result. Temporary overrides were reset.
-- Knowledge-base card geometry: retrieval card bottom 1413 px, danger card top 1437 px, giving the expected **24 px** gap. Both adjacent card gaps measured 24 px.
-- Core health check returned `ok`; Plugin Runtime was connected and all development service ports remained listening. Previous restart/reconnect evidence is in the earlier report.
+- 浏览器取消回归暴露卡住的**停止调试**按钮：`finally` 块对已中止请求跳过重置状态。
+  现清除匹配控制器，并在用户取消后仍重置运行状态。
+  重测保留部分思考/工具参数，将未完成调用标记为**未返回结果**，显示取消通知并恢复**运行测试**。
+- 随后两次恢复请求遇到下文有界流错误。
+  同一标签页/会话后续请求成功返回 `42`，进一步真实工具运行也完成。
+  因此取消及恢复已验证，但不保证取消后模型立即成功。
+- 在 `sleep 5` 运行仍等待最终响应期间编辑 `NEXT_DRAFT_FINAL_0905`，完成后保留了草稿。
+- 真实 `write → read → edit → glob → grep → exec` 成功。
+  `final.txt` 从 `FINAL_WRITE` 改为 `FINAL_EDIT`；未带 `include` 的 grep 找到一个匹配；
+  exec 返回 `FINAL_EXEC`，退出码 0。写入保持在 `/workspace/e2e-debug-0905` 下。
+- `printf E2E_ERROR >&2; exit 7` 保留 stderr 和退出码 7 并显示失败。
+  `sleep 3` 配合 `timeout_sec=1` 在 1025 ms 返回 `timed_out` 并显示失败。两者均未重试。
+- 并发运行期间独立标签页保持独立对话记录。切换 Agent 重置调试界面。
+  文件 Workspace 共享是有意行为；对话记录隔离并不意味着独立 Box 文件系统。
+- 最终对话记录测得高度 674 px、滚动高度 16,630 px、距底部距离 0、客户区/滚动宽度相等为 468 px。
+  视觉检查确认参数/结果受约束、输入控件可访问。
+  之前运行还验证 1280 × 800；最终试图覆盖视口未改变该标签，因此该尝试不计为额外窄屏结果。
+  已重置临时覆盖。
+- 知识库卡片几何：检索卡片底部 1413 px、危险卡片顶部 1437 px，预期间距 **24 px**。
+  两处相邻卡片间距均测得 24 px。
+- Core 健康检查返回 `ok`；Plugin Runtime 已连接，全部开发服务端口仍在监听。
+  之前重启/重连证据见较早报告。
 
-### Automated checks
+### 自动化检查
 
-| Suite | Result |
+| 套件 | 结果 |
 | --- | --- |
-| Core agent unit directory plus debug service/controller, native/skill tools and model conversion | 659 passed, 24 Windows-only skips |
-| Final changed platform/debug service/controller checks | 133 passed |
-| Linux Docker: native tools, skill tools and all platform tools | 150 passed, 0 skipped; includes the 24 POSIX cases skipped on Windows |
-| SDK API suite plus runtime I/O handler | 411 passed |
-| LocalAgent full suite (`PYTHONUTF8=1`) | 187 passed |
-| Frontend unit suite | 69 passed |
-| Skills CLI suite | 122 passed |
-| Frontend TypeScript/Vite build and changed-file ESLint | Passed; existing large-bundle advisory remains |
-| Changed Python Ruff; Git whitespace checks | Passed |
-| Skills index generation, validate and index consistency | Passed |
+| Core Agent 单元目录加调试服务/控制器、原生/Skill 工具及模型转换 | 659 项通过，24 项在 Windows 上跳过 |
+| 最终已更改平台/调试服务/控制器检查 | 133 项通过 |
+| Linux Docker：原生工具、Skill 工具及全部平台工具 | 150 项通过，0 项跳过；包括 Windows 跳过的 24 个 POSIX 用例 |
+| SDK API 套件加 Runtime I/O 处理函数 | 411 项通过 |
+| LocalAgent 完整套件（`PYTHONUTF8=1`） | 187 项通过 |
+| 前端单元套件 | 69 项通过 |
+| Skills CLI 套件 | 122 项通过 |
+| 前端 TypeScript/Vite 构建及变更文件 ESLint | 通过；已有大型 bundle 提示仍存在 |
+| 变更 Python 的 Ruff；Git 空白检查 | 通过 |
+| Skills 索引生成、验证及索引一致性 | 通过 |
 
-Counts overlap where a final focused/Linux run repeats an earlier suite; do not add them as unique tests. Existing Pydantic deprecation warnings remain. This is the relevant subsystem regression set, not the entire repository/integration matrix. Provider fallback has deterministic LocalAgent tests; live fallback after a partially emitted response is deliberately unsupported and was not claimed as a successful browser fallback.
+最终针对性/Linux 运行重复较早套件时统计数量有重叠；不要相加作为独立测试数量。
+已有 Pydantic 弃用警告仍存在。
+这是相关子系统回归集合，而非整个仓库/集成矩阵。
+Provider 回退具有确定性 LocalAgent 测试；
+部分发出响应后的实时回退刻意不支持，未声称为成功浏览器回退。
 
-The full regression also found Windows portability problems in the skills tooling: LF-only frontmatter parsing, `/cases/` detection and native path separators in generated references. These are fixed and covered by the CLI suite. Two frontend source-contract expectations were stale after the existing three-tab workbench/layout changes; they were updated to the actual product structure.
+完整回归还发现 Skills 工具的 Windows 可移植性问题：
+仅 LF 的 frontmatter 解析、`/cases/` 检测及生成引用中的原生路径分隔符。
+这些已修复并由 CLI 套件覆盖。
+已有三标签工作台/布局变更后，两项前端源码契约预期过时；已更新为实际产品结构。
 
-### Remaining limits and reproduction
+### 剩余限制及复现
 
-1. **Original provider is still nondeterministic.** With the latest LocalAgent guidance, one rerun made exactly one successful `event_reply`; another made repeated successful replies before stopping. The trace faithfully records each call. Earlier invalid `_call` arguments were rejected. Direct provider replay proved that repeated calls can originate upstream even with a valid matching tool result. Prompt guidance reduces ambiguity but does not establish exactly-once actions. No silent deduplication or fabricated success was added.
-2. **Bounded stream pressure can fail long responses.** Two recovery runs emitted thinking and then `Streaming action consumer is too slow; response buffer full`; later recovery and six-tool runs succeeded. The error originates in the SDK's existing 128-frame response queue and is preserved in the UI. It is not a missing-tool-result or 30-second HTTP timeout. Full end-to-end flow control under sustained overload remains open; queue limits were not removed to conceal the failure.
-3. Mock results verify debug behavior, not real platform credentials, permissions, delivery, or every adapter/event Cartesian combination. Already launched external tool termination timing was not independently measured. A development-branch push does not mean these remaining production release gates passed.
+1. **原始 Provider 仍非确定性。** 使用最新 LocalAgent 指导，一次重跑恰好一次成功 `event_reply`；
+   另一次停止前产生重复成功回复。跟踪忠实记录每次调用。此前非法 `_call` 参数被拒绝。
+   直接 Provider 重放证明，即使有有效匹配工具结果，重复调用仍可能源于上游。
+   提示词指导减少歧义，但不能证明操作恰好一次。未添加无声去重或伪造成功。
+2. **有界流压力可能导致长响应失败。** 两次恢复运行发出思考后出现
+   `Streaming action consumer is too slow; response buffer full`；
+   后续恢复及六工具运行成功。错误源于 SDK 已有 128 帧响应队列并在 UI 中保留。
+   不是工具结果缺失或 30 秒 HTTP 超时。
+   持续过载下完整端到端流控仍待解决；未移除队列限制以掩盖失败。
+3. Mock 结果验证调试行为，而非真实平台凭据、权限、投递或每种适配器/事件笛卡尔组合。
+   已启动外部工具的终止时序未独立测量。开发分支推送不意味着这些剩余生产发布关卡已通过。
 
-For reproduction, use the retained test Agent, the Mock examples in [AGENT_RUNNER_QA_GUIDE.md](./AGENT_RUNNER_QA_GUIDE.md), and the original welcome Agent. Local diagnostic traces and fixture artifacts are excluded from Git; they contain model responses and local runtime state. This report contains outcomes rather than raw provider reasoning or secrets.
+复现时使用保留的测试 Agent、[AGENT_RUNNER_QA_GUIDE.md](./AGENT_RUNNER_QA_GUIDE.md) 中的 Mock 示例及原始欢迎 Agent。
+本地诊断跟踪和夹具制品不纳入 Git；它们包含模型响应及本地 Runtime 状态。
+本报告包含结果，而非原始 Provider 推理或秘密。

@@ -1,15 +1,19 @@
-# Browser Access Selection
+# 浏览器访问方式选择
 
-Choose the lightest browser-control path that can complete the task.
+选择能够完成任务的最轻量浏览器控制方式。
 
-## Decision Order
+<a id="decision-order"></a>
 
-1. If Codex Computer Use, Claude Computer Use, or another visible browser-control tool is available, use `computer-use.md`.
-2. If no computer-control tool is available but Playwright MCP is available, use `playwright-mcp.md`.
-3. If the browser session must survive restarts or OAuth login is required, also use `oauth-browser-profile.md`.
-4. If running under WSL, add `wsl-notes.md`.
-5. If external sites or model providers time out, add `proxy.md`.
+## 决策顺序
 
-## Principle
+1. 如果 Codex Computer Use、Claude Computer Use 或其他可见浏览器控制工具可用，使用 `computer-use.md`。
+2. 如果没有计算机控制工具，但 Playwright MCP 可用，使用 `playwright-mcp.md`。
+3. 如果浏览器会话必须在重启后保留，或需要 OAuth 登录，还应使用 `oauth-browser-profile.md`。
+4. 如果在 WSL 环境中运行，补充参考 `wsl-notes.md`。
+5. 如果外部网站或模型提供方访问超时，补充参考 `proxy.md`。
 
-Computer Use and Playwright MCP are alternative browser-control paths. Both still need LangBot services to be reachable, so service checks stay in `service-startup.md`.
+<a id="principle"></a>
+
+## 原则
+
+Computer Use 与 Playwright MCP 是两种可选的浏览器控制方式。两种方式都需要能够访问 LangBot 服务，因此服务检查仍应参照 `service-startup.md`。

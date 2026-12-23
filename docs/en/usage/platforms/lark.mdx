@@ -1,180 +1,180 @@
 ---
-title: "Feishu"
-description: "Build a Feishu/Lark AI bot with LangBot. Connect GPT, Claude, Dify and more to Feishu groups and messaging."
+title: "飞书"
+description: "用 LangBot 搭建飞书 AI 机器人，将 GPT、Claude、Dify 等接入飞书群组与消息。"
 icon: "/images/platforms/lark.svg"
 ---
 
-## Select Platform Domain
+## 选择平台域名 [#select-platform-domain]
 
-When creating a bot, you need to select the **Platform Domain** in the **Adapter Configuration** section:
+创建机器人时，需要在**适配器配置**中选择**平台域名**：
 
-- **Feishu (open.feishu.cn)**: For mainland China Feishu users (default)
-- **Lark (open.larksuite.com)**: For overseas Lark users
-- **Custom**: For private deployment users
+- **飞书 (open.feishu.cn)**：适用于国内飞书用户（默认选项）
+- **Lark (open.larksuite.com)**：适用于海外 Lark 用户
+- **自定义 (custom)**：适用于使用私有化部署的用户
 
-![Select Platform Domain](/images/zh/deploy/bots/lark/lark_platform_domain.png)
+![选择平台域名](/images/zh/deploy/bots/lark/lark_platform_domain.png)
 
 <Warning>
-If you select overseas Lark, make sure to use the `open.larksuite.com` domain, otherwise the connection may fail. For private deployment users, please select custom and fill in the corresponding domain based on your actual deployment address.
+如果选择海外版 Lark，请确保使用 `open.larksuite.com` 域名，否则可能导致连接失败。私有化部署用户请根据实际部署地址选择自定义并填写对应域名。
 </Warning>
 
-## One-Click Setup (Recommended)
+## 一键配置（推荐） [#one-click-setup-recommended]
 
-LangBot supports one-click Feishu app creation with automatic credential filling — no manual copy-paste needed.
+LangBot 支持一键创建飞书应用并自动填写凭证，无需手动复制粘贴。
 
-1. Open LangBot WebUI, go to **Bots > Create Bot**
-2. Enter a bot name, select `Feishu` as the platform/adapter
-3. In the **One-Click Create App** section that appears, click the **Start** button
+1. 打开 LangBot WebUI，进入**机器人 > 创建机器人**
+2. 填写机器人名称，平台/适配器选择 `Feishu`（飞书）
+3. 在下方出现的**一键创建应用**区域，点击右侧的 **开始** 按钮
 
-![One-Click Create Feishu App](/images/zh/deploy/bots/lark/lark_oneclick_qrcode.png)
+![一键创建飞书应用](/images/zh/deploy/bots/lark/lark_oneclick_qrcode.png)
 
-4. Scan the QR code with Feishu. On your phone, you'll see the Feishu Open Platform's bot creation page
-5. Choose to **use an existing app** or **create a new one**:
+4. 使用飞书扫描弹出的二维码，手机端会进入飞书开放平台的创建智能体应用页面
+5. 可以选择**已有应用**或**立即创建**新应用：
 
-![Select on Phone](/images/zh/deploy/bots/lark/lark_select_or_create_bot.png)
+![手机端选择](/images/zh/deploy/bots/lark/lark_select_or_create_bot.png)
 
-If you choose an existing app, a list of your apps will be shown:
+如果选择已有应用，会展示应用列表供你选择：
 
-![Select Existing App](/images/zh/deploy/bots/lark/lark_select_existing.png)
+![选择已有应用](/images/zh/deploy/bots/lark/lark_select_existing.png)
 
-6. After authorization, the phone will show "Configuration Successful", and app_id / app_secret will be **auto-filled** in the LangBot WebUI
+6. 授权成功后，手机端会显示「配置成功」，同时 LangBot WebUI 中的应用ID、应用密钥等凭证会**自动填入**
 
-![Config Success](/images/zh/deploy/bots/lark/lark_config_success.png)
+![配置成功](/images/zh/deploy/bots/lark/lark_config_success.png)
 
-7. The new adapter identifies the bot automatically; no bot name is needed to recognize group mentions. If the legacy adapter still shows this field, enter the same name as the Feishu bot.
+7. 新版适配器会自动获取机器人身份，无需填写用于识别群内 @ 的机器人名称。如果使用旧版适配器且仍显示该字段，请填写与飞书机器人一致的名称。
 
-![Fill Bot Name](/images/zh/deploy/bots/lark/lark_fill_bot_name.png)
+![手动填写机器人名称](/images/zh/deploy/bots/lark/lark_fill_bot_name.png)
 
-8. Click **Submit** to complete
+8. 点击**提交**，完成创建
 
-### Additional permissions and event subscriptions
+### 补充权限和事件订阅 [#additional-permissions-and-event-subscriptions]
 
 <Note>
-An app created or authorized by QR code may not have all the permissions and event subscriptions your use case requires. Sending and receiving messages does not mean member join/leave events are subscribed. You can update the existing app in the developer console without creating another bot.
+扫码创建或授权应用后，应用权限和事件订阅可能尚未覆盖你要使用的全部功能。能正常收发消息，不代表已经订阅了成员进退群等事件。无需重新创建机器人，可以到开发者平台为现有应用补充配置。
 </Note>
 
-1. Open the [Feishu developer console](https://open.feishu.cn/app) or [Lark developer console](https://open.larksuite.com/app). Select the app you created or authorized, using its App ID to confirm.
-2. Under **Permissions**, add the permissions required for your features. Permissions control which data and operations the bot can access.
-3. Under **Events & Callbacks > Event Configuration**, subscribe to the events you need. Subscriptions control which notifications are sent to LangBot; granting permissions does not automatically subscribe to events.
-4. Save the changes and complete any release or administrator approval requested by the platform. Once effective, trigger a new event to verify delivery; earlier actions are not replayed by adding a subscription.
+1. 打开[飞书开发者平台](https://open.feishu.cn/app)（海外版使用 [Lark 开发者平台](https://open.larksuite.com/app)），选择扫码时创建或授权的应用，可通过 App ID 核对。
+2. 在**权限管理**中，按需要添加功能所需的权限。应用权限决定机器人可以读取哪些数据、执行哪些操作。
+3. 在**事件与回调 > 事件配置**中，添加需要接收的事件。事件订阅决定飞书会向 LangBot 推送哪些通知；仅添加权限不会自动订阅事件。
+4. 按平台提示保存配置，并完成所需的版本发布或管理员审批。配置生效后，再触发一次事件验证，之前的操作不会因补充订阅而自动重放。
 
 <Warning>
-**Remember to publish a new app version after adding events.** Complete the release under **Version Management & Release**, and wait for administrator approval if required. Adding and saving an event does not activate changes that are still pending release. LangBot may show a healthy connection while these events are not delivered.
+**添加事件后，别忘记发布应用新版本。** 在开发者平台的**版本管理与发布**中完成发布；如需管理员审批，还需等待审批通过。仅在配置页添加并保存事件，待发布的配置尚未生效，即使 LangBot 显示连接正常，也可能收不到这些事件。
 </Warning>
 
-If member join/leave events still do not arrive after subscribing, first check for changes pending release or approval. Once the new version is effective, have a member join or leave a group containing the bot again, then check the event records in LangBot.
+如果添加订阅后仍收不到成员进退群等事件，先检查应用是否还有**待发布或待审批**的变更。确认新版本生效后，在机器人所在群内重新操作一次成员进群或退群，再查看 LangBot 的事件记录。
 
-To receive group membership changes, the bot must be in the group and the app must subscribe to:
+例如，监听群成员变化需要订阅以下两个事件，且机器人需要在对应群聊中：
 
-| Feature | Feishu event |
+| 功能 | 飞书事件 |
 | --- | --- |
-| User joins a group | `im.chat.member.user.added_v1` |
-| User leaves or is removed from a group | `im.chat.member.user.deleted_v1` |
+| 用户进群 | `im.chat.member.user.added_v1` |
+| 用户主动退群或被移出群聊 | `im.chat.member.user.deleted_v1` |
 
-The bot joining a group (`im.chat.member.bot.added_v1`) is a separate event and does not cover other members. Also configure **Event Routing** in LangBot to send these events to an Agent or plugin processor; Chats only process message events.
+“机器人进群”是另一个事件（`im.chat.member.bot.added_v1`），只订阅它不会收到其他成员的进退群通知。订阅生效后，还需要在 LangBot 的**事件路由**中将对应事件交给 Agent 或插件处理器；聊天只处理消息事件。
 
 ---
 
-## Create Bot
+## 创建机器人（手动配置） [#create-bot]
 
-Go to the [Feishu Open Platform](https://open.feishu.cn/app), log in, and create an enterprise self-built application or store application. [(difference introduction)](https://open.feishu.cn/document/platform-overveiw/overview)
+前往[飞书开放平台](https://open.feishu.cn/app)，登录后，创建企业自建应用/商店应用 [(区别介绍)](https://open.feishu.cn/document/platform-overveiw/overview)。
 
 ![alt text](/images/zh/deploy/bots/lark/lark_01.png)
 
 ![alt text](/images/zh/deploy/bots/lark/lark_02.png)
 
-Add bot capability to the application:
+为应用添加机器人能力：
 ![alt text](/images/zh/deploy/bots/lark/lark_03.png)
 
-Add the permissions shown in the image in the permission management:
+在权限管理中添加图中所示权限：
 
 ![alt text](/images/zh/deploy/bots/lark/lark_04.png)
 
-If card streaming permissions are required, additionally add the following card creation and update permissions as shown in the image:
+如需卡片流式权限则多添加如下图的创建与更新卡片：
 
 ![img_1.png](../../../images/zh/deploy/bots/lark/lark_14.png)
 
 <Warning>
-If you need to change the default card template, you need to modify the card template in the platform adapter's code yourself.
+默认卡片模板如需更换，需要自己去平台适配器的代码中修改卡片模板
 </Warning>
 
-### Connect to LangBot
+### 对接 LangBot [#connect-to-langbot]
 
-Find `app_id` and `app_secret` on the `Credentials and Basic Information` page.
+在`Credentials and Basic Information`（凭证与基础信息）页找到`app_id`和`app_secret`。
 
 ![alt text](/images/zh/deploy/bots/lark/lark_05.png)
 
 
 
-Open LangBot's Webui configuration page, create a new bot
+打开LangBot 的 Webui 配置页面，创建一个新的机器人
 
-Fill in the relevant information in the form
+将相关信息填入表单
 
 ![alt text](/images/zh/deploy/bots/lark/connect_to_langbot.png)
 
-Streaming related:
-![Streaming related](../../../images/zh/deploy/bots/lark/connect_to_langbot01.png)
+流式相关：
+![流式相关](../../../images/zh/deploy/bots/lark/connect_to_langbot01.png)
 
-After filling in, start LangBot. If configured successfully, the log will show `[01-29 23:42:56.796] manager.py (68) - [INFO] : Initializing platform adapter 1: lark`, keep LangBot running.
+填写完成后启动 LangBot，若成功配置，日志中会出现`[01-29 23:42:56.796] manager.py (68) - [INFO] : Initializing platform adapter 1: lark`的字样，保持 LangBot 运行。
 
 <Warning title="">
-By default, WebSocket long connection mode is used, corresponding to the long connection subscription below. But in some cases (such as international version of Feishu), long connection mode is not available, in which case you need to use Webhook mode, corresponding to the `Send events to developer server` mode, please refer to the following configuration:
+默认使用的是 WebSocket 长连接模式，对应下方的长连接订阅。但某些情况下（如国际版飞书）不具有长连接模式，此时需要使用 Webhook 模式，对应`Send events to developer server`（将事件发送到开发者服务器）模式，请参考以下配置：
 
-- `enable-webhook`: Set to `true`
-- `encrypt-key`: Set to `Encrypt Key` in the `Encryption Strategy` of the `Events and Callbacks` page
+- `enable-webhook`：设置为`true`
+- `encrypt-key`：设置为`Events and Callbacks`（事件与回调）页面的`Encryption Strategy`（加密策略）中的`Encrypt Key`
 
-Note that in Webhook mode, LangBot needs to be deployed on a server with a public IP, and ensure that the firewall has opened the port configured above.
+注意，在Webhook模式中，LangBot 需要部署在具有公网 IP 的服务器上，并确保防火墙已开放上方配置的端口。
 
 </Warning>
 <Tip>
-**No public server?** [LangBot Cloud](https://space.langbot.app/cloud) includes built-in domain and HTTPS — get Lark bots working out of the box.
+**没有公网服务器？** [LangBot Cloud](https://space.langbot.app/cloud) 自带域名和 HTTPS，开箱即用飞书机器人。
 </Tip>
 
-### Configure Event Subscription
+### 配置事件订阅 [#configure-event-subscription]
 
-Go to the `Events and Callbacks` page, configure the subscription method as `Long Connection`:
+前往`Events and Callbacks`（事件与回调）页，配置订阅方式为`Long Connection`（长连接）：
 
 ![alt text](/images/zh/deploy/bots/lark/lark_07.png)
 
-And add the event: `Receive Messages`
+并添加事件：`Receive Messages`（接收消息）
 
 ![alt text](/images/zh/deploy/bots/lark/lark_08.png)
 
 
-Set up `Callback Configuration`, select the long connection callback (use webhook if using webhook mode)
+设置`Callback Configuration`（回调配置），选择使用长连接的回调(如果是webhook则使用webhook)
 
-![Set up callback configuration](/images/zh/deploy/bots/lark/lark_16.png)
+![设置回调配置](/images/zh/deploy/bots/lark/lark_16.png)
 
-Add the callback `Card Callback Interaction`
+添加回调`Card Callback Interaction`（卡片回传交互）
 
-![Add callback](/images/zh/deploy/bots/lark/lark_17.png)
+![添加回调](/images/zh/deploy/bots/lark/lark_17.png)
 
 <Warning title="">
-Webhook mode configuration method:
+Webhook 模式配置方式：
 
 ![alt text](/images/zh/deploy/bots/lark/lark_13.png)
 
-Please start LangBot first, fill in the Webhook address obtained from LangBot here.
+请先启动 LangBot，在此处填写从 LangBot 获取的 Webhook 地址
 
 </Warning>
 
-### Publish Bot
+### 发布机器人 [#publish-bot]
 
-Click `Create Version` at the top, fill in the version number and other information, click `Save` below.
+点击顶部`Create Version`（创建版本），填写版本号等信息，点击下方`Save`（保存）。
 
 ![alt text](/images/zh/deploy/bots/lark/lark_09.png)
 
-Add the bot to a Feishu group to use it:
+在飞书群中添加机器人，即可使用：
 
 ![alt text](/images/zh/deploy/bots/lark/lark_10.png)
 
 ![alt text](/images/zh/deploy/bots/lark/lark_11.png)
 
-Private chat can also be used directly
+私聊也可以直接使用
 
 ![alt text](/images/zh/deploy/bots/lark/lark_12.png)
 
-## Common Issues
-- Store app bots cannot respond to chat messages immediately after creation/saving. Due to the [app_ticket event](https://open.feishu.cn/document/server-docs/application-v6/event/app_ticket-events) delay mechanism, you need to wait about 2 minutes before it can work normally.
+## 常见问题 [#common-issues]
+- 商店应用机器人创建/保存后无法立刻响应聊天消息，由于[app_ticket事件](https://open.feishu.cn/document/server-docs/application-v6/event/app_ticket-events)延迟机制，需要等待2分钟左右才可以正常使用。
 
-With streaming replies enabled, Chat tool-call and knowledge-search notices update the same Feishu/Lark card. The final answer replaces its progress content. Without streaming, notices are sent as ordinary messages.
+启用流式回复后，Chat 的工具调用和知识库检索提示会持续更新同一张飞书卡片，最终回答替换卡片中的进度文字。未启用流式时，提示以普通消息发送。

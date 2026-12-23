@@ -1508,6 +1508,7 @@ jobs:
         run: |
           mkdir -p .qa/supplemental
           uv sync --dev --frozen
+      - uses: ./.github/actions/start-test-kafka
       - name: Exercise grants, revocations and reinstallation in a real Core
         id: permissions
         env:

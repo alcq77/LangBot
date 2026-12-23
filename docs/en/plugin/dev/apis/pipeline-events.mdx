@@ -1,24 +1,24 @@
 ---
-title: "Message Lifecycle Events and APIs"
+title: "消息生命周期事件和 API"
 ---
 
-LangBot plugins can hook into each stage a bot goes through after receiving a message (the message lifecycle) using a [Component: Event Listener](/en/plugin/dev/components/event-listener). These hooks belong to the **bot**: they fire by the same rules whether the message ends up in a Chat, an Agent, or a plugin command.
+LangBot 插件可通过[组件：事件监听器](/en/plugin/dev/components/event-listener)监听机器人收到消息后的各个阶段（消息生命周期）。这些钩子挂在**机器人**上，不论消息最终交给聊天、Agent 还是插件命令处理，都按同一套规则触发。
 
 <Info>
-This page was formerly called "Pipeline Events". Event classes and fields are unchanged, so existing plugins keep working.
+本页原名「流水线事件」。事件类名和字段没有变化，旧插件无需修改。
 </Info>
 
-## Where plugins are enabled
+## 插件在哪里启用 [#where-plugins-are-enabled]
 
-Plugins are enabled on the **bot**. The bot's "Event routing → Plugins" tab works like the former Chat plugin setting: enable all plugins, or pick plugins manually. A single route can override the bot setting. Enabling a plugin enables all of its commands and event listeners; a plugin that is not enabled receives no events from this bot and its commands do not match.
+插件在**机器人**上启用：机器人的「事件路由 → 插件」页签与聊天原来的插件设置一样，可以「启用所有插件」，也可以手动选择插件；单条路由可以覆盖机器人的设置。启用一个插件，就同时启用了它的全部命令和事件监听器；未启用的插件收不到这个机器人的任何事件，命令也不会匹配。
 
-The plugin list in a Chat now only controls which plugin tools the AI may call. It no longer decides whether listeners fire.
+聊天里的插件列表现在只决定 AI 可以调用哪些插件工具，不再决定监听器是否触发。
 
-An event is dispatched to plugins in the order of the bot's plugin list. Plugins that did not register the event are skipped.
+同一事件按机器人插件列表中的顺序分发给插件；没有注册该事件的插件会被跳过。
 
-## Message lifecycle
+## 消息生命周期 [#message-lifecycle]
 
-When a bot receives a message (`message.received`), it goes through these steps:
+机器人收到一条消息（`message.received`）后按以下顺序处理：
 
 ```text
 Route preselection (only works out which route matches; nothing runs yet)
@@ -33,36 +33,36 @@ Route preselection (only works out which route matches; nothing runs yet)
           → Outbound policy
 ```
 
-- Each message creates one Query. Hooks, commands and the processor share it, so `reply()`, `get_bot_uuid()` and query variables work in every hook and command.
-- `*MessageReceived` fires **before** inbound policy such as group response rules, so plugins see group messages that do not mention the bot. Messages that a route rule discards fire it too.
-- Inbound and outbound policy come from the bot's "Message policy"; see [Bots](/en/usage/platforms/readme).
+- 每条消息只创建一个查询（Query）。钩子、命令和后续处理器共用它，所以在任何钩子和命令里都能使用 `reply()`、`get_bot_uuid()` 和查询变量。
+- `*MessageReceived` 在群响应规则等入口策略**之前**触发，插件能看到群里没有 @ 机器人的消息；路由规则判定丢弃的消息也会触发它。
+- 入口和出口策略来自机器人的「消息策略」，详见[机器人](/en/usage/platforms/readme)。
 
-## Which processors each hook applies to
+## 每个钩子在哪些处理器上生效 [#which-processors-each-hook-applies-to]
 
-| Event | Chat | Agent | Plugin command |
+| 事件 | 聊天 | Agent | 插件命令 |
 | --- | --- | --- | --- |
 | `*MessageReceived` | ✓ | ✓ | ✓ |
 | `*NormalMessageReceived` | ✓ | ✓ | — |
 | `*CommandSent` | — | — | ✓ |
-| `NormalMessageResponded` | ✓ | ✓ (observe only for streaming replies) | — |
+| `NormalMessageResponded` | ✓ | ✓（流式回复只能旁观） | — |
 | `PromptPreProcessing` | ✓ | — | — |
-| Platform notifications (below) | ✓ | ✓ | ✓ |
+| 平台事件通知（见下文） | ✓ | ✓ | ✓ |
 
-Known limitations:
+已知限制：
 
-- `PromptPreProcessing` fires only in Chats, not for Agents.
-- A streaming reply has already reached the user while it is being generated, so `NormalMessageResponded` is only a notification and cannot rewrite or replace it. Non-streaming replies can be rewritten.
-- Plugin processors (events a route hands straight to a plugin) skip inbound interception, but their replies go through the same outbound policy.
+- `PromptPreProcessing` 只在聊天中触发，Agent 不会触发。
+- 流式回复在发送过程中已经发给用户，`NormalMessageResponded` 只能收到通知，不能改写或替换已发出的内容。非流式回复可以改写。
+- 插件处理器（事件路由直接交给插件处理的事件）不经过入口拦截，但它的回复会经过同一个出口策略。
 
-The bot's "Plugins" tab labels each hook as active or inactive for the processor of the selected route.
+机器人的「插件」页签会按当前路由的处理器给每个钩子打上「生效 / 不生效」标签。
 
-## List of Events
+## 可监听的事件列表 [#list-of-events]
 
-Some events have `settable attributes`, which can be modified by plugin code and used in subsequent LangBot processing.
+某些事件具有`settable attributes`（可设置的属性），这些属性可以被插件代码修改，并在之后被用在 LangBot 后续的处理中。
 
-### \*MessageReceived
+### \*MessageReceived [#messagereceived]
 
-Triggered when the bot receives any group or private message, before group response rules and command matching. After `prevent_default()` the message is not processed further; a rewritten `message_chain` is passed on to later steps.
+机器人收到群聊或私聊的任何消息时触发，早于群响应规则和命令匹配。拦截（`prevent_default()`）后这条消息不再继续处理；插件改写的 `message_chain` 会传给后续步骤。
 
 ```python
 class PersonMessageReceived(BaseEventModel):
@@ -111,9 +111,9 @@ class GroupMessageReceived(BaseEventModel):
     """Message chain"""
 ```
 
-### \*NormalMessageReceived
+### \*NormalMessageReceived [#normalmessagereceived]
 
-Triggered when a message has passed inbound policy and is handed to a Chat or an Agent (it is not a command). A plugin that prevents default and replies replaces the AI reply; a plugin that rewrites the input makes the AI receive the rewritten content.
+消息通过入口策略、确定交给聊天或 Agent 处理（不是命令）时触发。插件拦截并回复则替代 AI 回复；改写输入则 AI 收到改写后的内容。
 
 ```python
 class PersonNormalMessageReceived(BaseEventModel):
@@ -184,9 +184,9 @@ class GroupNormalMessageReceived(BaseEventModel):
     """Direct reply message chain, only effective when preventing default behavior"""
 ```
 
-### \*CommandSent
+### \*CommandSent [#commandsent]
 
-Triggered after a plugin command passes inbound policy and before it runs. `prevent_default()` skips the command; set `reply_message_chain` to reply instead. Implement the command itself with a [Component: Command](/en/plugin/dev/components/command).
+插件命令通过入口策略之后、执行之前触发。调用 `prevent_default()` 则不执行命令，可通过 `reply_message_chain` 给出替代回复。命令本身请使用[组件：命令](/en/plugin/dev/components/command)实现。
 
 ```python
 class PersonCommandSent(BaseEventModel):
@@ -237,9 +237,9 @@ class GroupCommandSent(BaseEventModel):
     """Whether it's an administrator"""
 ```
 
-### NormalMessageResponded
+### NormalMessageResponded [#normalmessageresponded]
 
-Triggered after a Chat or an Agent produces a reply. For non-streaming replies it fires before sending and can rewrite or replace the reply; for streaming replies it is a notification only.
+聊天或 Agent 产生回复后触发。非流式回复在发送前触发，可以改写或替换；流式回复只做旁观通知。
 
 ```python
 class NormalMessageResponded(BaseEventModel):
@@ -274,9 +274,9 @@ class NormalMessageResponded(BaseEventModel):
     """Reply message component list, only effective when preventing default behavior"""
 ```
 
-### PromptPreProcessing
+### PromptPreProcessing [#promptpreprocessing]
 
-Triggered when a Chat builds the LLM context (prompt). Agents do not trigger this event.
+聊天构建 LLM 上下文（prompt）时触发。Agent 不触发此事件。
 
 ```python
 class PromptPreProcessing(BaseEventModel):
@@ -296,38 +296,38 @@ class PromptPreProcessing(BaseEventModel):
     """Existing message records for this conversation, can be modified, langbot_plugin.api.entities.builtin.provider.message.Message or langbot_plugin.api.entities.builtin.provider.message.MessageChunk type"""
 ```
 
-For turn-specific retrieved evidence, append a `Message(role="system", content=...)` to `prompt` or `default_prompt`. The Host exposes new or modified system messages from `prompt` through the Runner's `get_prompt()` API, after the effective `default_prompt`. Their final hook order is preserved, and the projection is rebuilt for each turn. The Runner applies its context budget before invoking the model. Conversation history continues to use the Runner's history API. Prompt preprocessing context is scoped to the current run.
+注入本轮检索证据时，可向 `prompt` 或 `default_prompt` 追加 `Message(role="system", content=...)`。Host 会把 `prompt` 中新增或修改的系统消息通过 Runner 的 `get_prompt()` API 传递，排在生效的 `default_prompt` 之后，保留最终事件处理顺序，并在每一轮重新构建。Runner 在调用模型前应用上下文预算。对话历史继续通过 Runner 的历史 API 获取。提示词预处理上下文的作用域为当前运行。
 
-The post-hook `_knowledge_base_uuids` query variable selects automatic retrieval for that run. An empty list disables automatic retrieval, and an unset variable retains the configured selection. Explicit retrieval APIs continue to validate the run's frozen resource grants. A memory plugin should finish its own query-scoped retrieval before removing its KB from the automatic selection.
+事件处理后的 `_knowledge_base_uuids` 查询变量决定本次运行的自动检索范围。空列表会关闭自动检索，未设置时沿用配置中的选择。显式检索 API 继续校验运行时冻结的资源授权。记忆插件应先完成自身的查询级检索，再从自动检索范围中移除其知识库。
 
-## Platform notifications
+## 平台事件通知 [#platform-notifications]
 
-These events notify enabled plugins when the messaging platform produces the corresponding event. They are **notifications only**: they cannot be intercepted and do not affect routing. `MessageReceived` (without a Person/Group prefix) is the generic notification for `message.received` and is sent before `*MessageReceived`.
+以下事件在消息平台产生对应事件时通知已启用的插件，**只通知、不能拦截**，也不影响路由。`MessageReceived`（不带 Person/Group 前缀）是 `message.received` 的通用通知，在 `*MessageReceived` 之前发出。
 
-| Event | Platforms that produce it |
+| 事件 | 可产生该事件的平台 |
 | --- | --- |
-| `MessageReceived` | All platforms |
-| `MessageDeleted` | OneBot v11, Discord, Lark, LINE, Slack, WeCom Customer Service |
-| `MessageEdited` | Discord, Slack, Telegram |
-| `MessageReactionReceived` | Discord, Lark, QQ Official, Slack, Telegram |
-| `GroupMemberJoined` / `GroupMemberLeft` / `BotInvitedToGroup` / `BotRemovedFromGroup` | Discord, Lark, LINE, OneBot v11, QQ Official, Slack, Telegram |
-| `GroupMemberBanned` | OneBot v11, Telegram |
+| `MessageReceived` | 全部平台 |
+| `MessageDeleted` | OneBot v11、Discord、飞书、LINE、Slack、企业微信客服 |
+| `MessageEdited` | Discord、Slack、Telegram |
+| `MessageReactionReceived` | Discord、飞书、QQ 官方、Slack、Telegram |
+| `GroupMemberJoined` / `GroupMemberLeft` / `BotInvitedToGroup` / `BotRemovedFromGroup` | Discord、飞书、LINE、OneBot v11、QQ 官方、Slack、Telegram |
+| `GroupMemberBanned` | OneBot v11、Telegram |
 | `BotMuted` / `BotUnmuted` | Telegram |
-| `FeedbackReceived` | DingTalk, WeCom Bot |
-| `PlatformSpecificEventReceived` | DingTalk, KOOK, Lark, LINE, WeChat Official Account, OneBot v11, QQ Official, Slack, Telegram, WeCom, WeCom Bot, WeCom Customer Service |
+| `FeedbackReceived` | 钉钉、企业微信智能机器人 |
+| `PlatformSpecificEventReceived` | 钉钉、KOOK、飞书、LINE、微信公众号、OneBot v11、QQ 官方、Slack、Telegram、企业微信、企业微信智能机器人、企业微信客服 |
 
-Whether a plugin receives them depends on the platform delivering the event to the bot.
+能否收到取决于平台是否把对应事件推送给机器人。
 
-## EventListener context
+## EventListener 上下文 [#eventlistener-context]
 
-Event handlers read the current event through `event_context.event`. See [Context APIs](/en/plugin/dev/apis/agent-run#eventlistener) for the complete `EventContext` properties and methods.
+事件处理函数通过 `event_context.event` 读取当前事件。`EventContext` 的完整属性和方法见[上下文 API](/en/plugin/dev/apis/agent-run#eventlistener)。
 
-### Prevent default behavior
+### 阻止默认行为 [#prevent-default-behavior]
 
-Calling `event_context.prevent_default()` stops the default handling of the current event. Only these events support it:
+调用 `event_context.prevent_default()` 后，当前事件的默认处理将停止。仅以下事件支持此操作：
 
 <Info>
-Only the following events can prevent default behavior:
+仅以下事件可阻止默认行为：
 
   - PersonMessageReceived
   - GroupMessageReceived
@@ -338,14 +338,14 @@ Only the following events can prevent default behavior:
   - NormalMessageResponded
 </Info>
 
-Call `event_context.prevent_postorder()` to stop later plugins from handling the current event.
+调用 `event_context.prevent_postorder()` 可阻止后续插件继续处理当前事件。
 
-#### How it shows up in monitoring
+#### 在监控中的显示 [#how-it-shows-up-in-monitoring]
 
-When a plugin calls `prevent_default()` on a message event to take the message over, LangBot's monitoring marks the message as "Handled by plugin author/name", and the Chat or Agent is no longer shown as its handler. What the plugin sends while handling the event is recorded too:
+插件对消息类事件调用 `prevent_default()` 接管消息后，LangBot 的监控页会把这条消息标记为「插件处理 · 作者/插件名」，聊天或 Agent 不会再显示为处理者。插件在处理事件时发出的内容也会记入监控：
 
-- Replies sent with `event_context.reply()` are recorded as replies to the message. A failed send records a `PluginReplyError` error.
-- Messages sent with `self.plugin.send_message()` are recorded as plugin-sent messages. A failed send records a `PluginSendError` error.
-- Calls to `self.plugin.invoke_llm()` / `invoke_llm_stream()` are recorded as LLM calls.
+- `event_context.reply()` 发出的回复，记为这条消息的回复；发送失败会记一条 `PluginReplyError` 错误。
+- `self.plugin.send_message()` 发出的消息，记为插件发送的消息；发送失败会记一条 `PluginSendError` 错误。
+- `self.plugin.invoke_llm()` / `invoke_llm_stream()` 的调用，记入 LLM 调用记录。
 
-Linking the plugin's messages and LLM calls to the triggering message needs a Plugin Runtime (`langbot-plugin`) that supports event origin attribution. Older Runtimes still get these records, without the link. Background work that runs after the handler returns is not linked to the message.
+需要插件运行时（`langbot-plugin`）支持事件来源归因，才能把插件发出的消息和 LLM 调用关联到触发它的那条消息；较旧的运行时仍会记录这些内容，但不会关联。在处理函数返回后才执行的后台任务不会关联到原消息。

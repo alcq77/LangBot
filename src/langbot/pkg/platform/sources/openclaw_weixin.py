@@ -246,6 +246,32 @@ class OpenClawWeixinEventConverter(abstract_platform_adapter.AbstractEventConver
 
 
 class OpenClawWeixinAdapter(abstract_platform_adapter.AbstractMessagePlatformAdapter):
+    def encode_queue_source(self, raw):
+        from dataclasses import asdict
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+
+        if raw is None or type(raw) is dict:
+            return 'json-v1', raw
+        if not isinstance(raw, WeixinMessage):
+            raise UnsupportedQueueSource('Unsupported OpenClaw Weixin source')
+        return 'openclaw-weixin-message-v1', asdict(raw)
+
+    def decode_queue_source(self, codec, raw):
+        from langbot.libs.openclaw_weixin_api.client import _parse_weixin_message
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+
+        if codec == 'json-v1':
+            return raw
+        if codec != 'openclaw-weixin-message-v1' or not isinstance(raw, dict):
+            raise UnsupportedQueueSource('Unsupported OpenClaw Weixin codec')
+        message = _parse_weixin_message(raw)
+        message.update_time_ms = raw.get('update_time_ms')
+        message.delete_time_ms = raw.get('delete_time_ms')
+        # Recover the original reply capability only if no newer ingress token exists.
+        if message.from_user_id and message.context_token:
+            self._context_tokens.setdefault(message.from_user_id, message.context_token)
+        return message
+
     """LangBot adapter for OpenClaw WeChat (long-poll based)."""
 
     name: str = 'openclaw-weixin'

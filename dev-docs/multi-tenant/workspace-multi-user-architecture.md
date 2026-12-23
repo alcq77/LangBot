@@ -254,7 +254,9 @@ Core 负责：
 Core 是 Bot、Pipeline、Model、Knowledge、Plugin installation、MCP configuration 和 Monitoring 数据的权威来源，
 也是每个业务和运行时请求的最终授权边界。
 
-### 6.2 Closed Cloud Control Plane
+<a id="62-closed-cloud-control-plane"></a>
+
+### 6.2 闭源 Cloud 控制平面
 
 Control Plane 负责：
 
@@ -727,7 +729,9 @@ Cloud policy 下，目录 mutation 由闭源 Control Plane 负责；Core 对本�
 5. 校验 permission 和 entitlement。
 6. 创建 RequestContext 与 TenantUnitOfWork。
 
-### 13.2 SaaS Control Plane API
+<a id="132-saas-control-plane-api"></a>
+
+### 13.2 SaaS 控制平面 API
 
 SaaS 产品 API 包含：
 
@@ -846,7 +850,9 @@ SaaS：
 - 固定术语、RequestContext、角色矩阵、edition policy 和错误语义。
 - 建立升级备份、回滚和跨租户负向测试基线。
 
-### Phase 1：OSS tenancy kernel
+<a id="phase-1oss-tenancy-kernel"></a>
+
+### 阶段 1：OSS 租户内核
 
 - Account、Workspace、Membership、Invitation。
 - singleton bootstrap、多用户邀请、RBAC 和前端权限。

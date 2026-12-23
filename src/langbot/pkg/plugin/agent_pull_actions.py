@@ -208,9 +208,12 @@ def register(h):
         store = EventLogStore(h.ap.persistence_mgr.get_db_engine())
 
         try:
-            event = await store.get_event(event_id)
+            workspace_id = _get_run_authorization(session).get('workspace_id')
+            if not isinstance(workspace_id, str) or not workspace_id.strip():
+                return handler.ActionResponse.error(message='Event is not accessible without a run Workspace')
+            event = await store.get_event(event_id, workspace_id=workspace_id)
             if not event:
-                return handler.ActionResponse.error(message=f'Event {event_id} not found')
+                return handler.ActionResponse.error(message=f'Event {event_id} is not accessible by this run')
 
             # Validate event is in the same conversation as the run, or was created by the same run.
             session_conversation_id = _get_run_authorization(session).get('conversation_id')

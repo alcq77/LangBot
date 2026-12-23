@@ -1,38 +1,38 @@
-# Testing Plugins Against a Running LangBot
+# 在运行中的 LangBot 上测试插件
 
-For deployment use the `langbot-deploy` skill or `docker/docker-compose.yaml`; for instance setup (models, pipelines, bots) use the `langbot-mcp-ops` skill instead of raw HTTP.
+部署请使用 `langbot-deploy` 技能或 `docker/docker-compose.yaml`；设置实例（模型、流水线、机器人）请使用 `langbot-mcp-ops` 技能，而非直接使用 HTTP。
 
-## WebSocket Testing
+## WebSocket 测试
 
-LangBot's WebUI chat uses WebSocket. Connect to test message flow:
+LangBot 的 WebUI 聊天使用 WebSocket。连接后测试消息流：
 
 ```
 ws://<host>:<port>/api/v1/pipelines/<pipeline_uuid>/ws/connect?session_type=group
 ```
 
-- `session_type=group` for group chat simulation
-- `session_type=person` for private chat (always triggers pipeline)
+- `session_type=group` 用于模拟群聊
+- `session_type=person` 用于私聊（始终触发流水线）
 
-**Requires Origin header** to pass CORS:
+**需要 Origin 请求头** 才能通过 CORS：
 ```javascript
 const ws = new WebSocket(url, {
   headers: { Origin: 'https://your-langbot-domain' }
 });
 ```
 
-Send messages:
+发送消息：
 ```json
 {"type": "message", "message": [{"type": "Plain", "text": "hello"}]}
 ```
 
-Receive:
-- `{"type": "connected", ...}` — connection established
-- `{"type": "user_message", "data": {...}}` — echo of sent message
-- `{"type": "response", "data": {"content": "...", "is_final": true/false}}` — bot reply (streamed)
+接收：
+- `{"type": "connected", ...}`：连接建立
+- `{"type": "user_message", "data": {...}}`：已发送消息的回显
+- `{"type": "response", "data": {"content": "...", "is_final": true/false}}`：机器人回复（流式）
 
-## Group Trigger Rules
+## 群聊触发规则
 
-On a real bot, group admission uses the effective `message_policy.trigger`:
+真实机器人依据实际生效的 `message_policy.trigger` 决定群消息是否准入：
 
 ```json
 {
@@ -45,33 +45,33 @@ On a real bot, group admission uses the effective `message_policy.trigger`:
 }
 ```
 
-On an isolated test bot, set `random: 1.0` in the bot or route policy. Chat debug uses a neutral policy and cannot test group admission or reply formatting.
+在隔离的测试机器人上，将机器人或路由策略中的 `random: 1.0` 设置为该值。聊天调试使用中性策略，无法测试群聊准入或回复格式。
 
-`GroupMessageReceived` fires before admission; `GroupNormalMessageReceived` fires only for admitted non-commands.
+`GroupMessageReceived` 在准入之前触发；`GroupNormalMessageReceived` 仅针对准入后的非命令消息触发。
 
-## Plugin Hot-Reload
+## 插件热重载
 
-There is **no hot-reload**. After changing plugin files:
+**不支持热重载**。修改插件文件后：
 
 ```bash
 docker restart <runtime-container>
 # Wait ~5 seconds for plugin to re-mount
 ```
 
-The main LangBot container does NOT need restart for plugin changes — only the runtime container.
+主 LangBot 容器不需要因插件修改而重启，只需重启运行时容器。
 
-## Container Restart Timing
+## 容器重启时机
 
-After plugin file changes, **only the runtime container needs restart**:
+修改插件文件后，**只需重启运行时容器**：
 
 ```bash
 docker restart langbot-test-runtime
 # Wait ~15 seconds before testing
 ```
 
-**When to restart both (runtime first, then host):**
-- Added/removed Command or Tool components (host caches component lists)
-- Changed `manifest.yaml` structure
+**何时两者都要重启（先运行时，再主机）：**
+- 新增或移除 Command 或 Tool 组件（主机缓存组件列表）
+- 修改 `manifest.yaml` 结构
 
 ```bash
 docker restart langbot-test-runtime
@@ -80,33 +80,33 @@ docker restart langbot-test
 sleep 8
 ```
 
-**⚠️ Do NOT restart both simultaneously** — the host may connect before plugins are mounted, causing 502 errors or missing plugin registrations.
+**⚠️ 不要同时重启两者**：主机可能在插件挂载之前建立连接，造成 502 错误或插件注册缺失。
 
-## Testing Webhook Components
+## 测试 Webhook 组件
 
-1. Install the plugin or attach it with `lbp run`, and confirm its permissions in WebUI. Until then the URL returns 403 and the list is empty.
-2. Get the URL from the plugin detail page, `lbctl plugin webhooks <author> <name>`, or `GET /api/v1/plugins/<author>/<name>/webhooks`.
-3. Call it with `curl`, including a wrong credential. Webhook names are part of the path; a sub-path arrives as `request.path`.
+1. 安装插件，或通过 `lbp run` 连接插件，然后在 WebUI 中确认权限。此前，该 URL 返回 403，列表为空。
+2. 从插件详情页、`lbctl plugin webhooks <author> <name>` 或 `GET /api/v1/plugins/<author>/<name>/webhooks` 获取 URL。
+3. 使用 `curl` 调用它，并测试错误凭据。Webhook 名称属于路径的一部分；子路径作为 `request.path` 传入。
 
-| Status | Meaning |
+| 状态码 | 含义 |
 | --- | --- |
-| 403 | Plugin disabled or permissions unconfirmed |
-| 404 | Wrong installation ID or webhook name; reinstalling changes the ID |
-| 413 | Request body over 1 MiB |
-| 429 | Over the per-installation rate or in-flight limit |
-| 502 | `handle()` raised or returned an invalid response; read the plugin logs |
-| 503 | Runtime reconnecting or plugin not running |
-| 504 | `handle()` exceeded 30 seconds; it is cancelled |
+| 403 | 插件已禁用或权限未确认 |
+| 404 | 安装 ID 或 Webhook 名称错误；重新安装会改变 ID |
+| 413 | 请求体超过 1 MiB |
+| 429 | 超出每安装的速率限制或在途请求上限 |
+| 502 | `handle()` 抛出异常或返回无效响应；查看插件日志 |
+| 503 | 运行时正在重连或插件未运行 |
+| 504 | `handle()` 超过 30 秒，已取消 |
 
-If the component is missing, check that its YAML has a `spec` key (`spec: {}` is enough). Config defaults in `manifest.yaml` are not stored until a member saves the config, so treat an empty token as "reject".
+如果组件缺失，检查其 YAML 是否含有 `spec` 键（`spec: {}` 即可）。`manifest.yaml` 中的配置默认值要等成员保存配置后才会存储，因此应将空令牌视为“拒绝”。
 
-## Debugging Checklist
+## 调试清单
 
-When a plugin doesn't work:
+插件无法正常运行时：
 
-1. **Check runtime logs**: `docker logs <runtime-container>` — look for mount/init errors
-2. **Check host logs**: `docker logs <langbot-container>` — look for pipeline processing errors
-3. **Verify plugin loaded**: `GET /api/v1/plugins` — should list your plugin
-4. **Test the Chat directly**: Debug Chat bypasses bot admission. If it works there, repeat the test on the bot.
-5. **Check the route policy**: On a real bot, inspect group rules and the enabled plugin list on the matched route.
-6. **Verify model configured**: The Chat's `config.ai.runner_config[config.ai.runner.id].model.primary` must point to a valid model UUID with working API keys
+1. **检查运行时日志**：`docker logs <runtime-container>`，查找挂载或初始化错误
+2. **检查主机日志**：`docker logs <langbot-container>`，查找流水线处理错误
+3. **确认插件已加载**：`GET /api/v1/plugins` 应列出你的插件
+4. **直接测试聊天**：调试聊天绕过机器人准入。如果在那里正常，则在机器人上重复测试。
+5. **检查路由策略**：在真实机器人上查看群聊规则和命中路由的已启用插件列表。
+6. **确认模型已配置**：聊天的 `config.ai.runner_config[config.ai.runner.id].model.primary` 必须指向有效模型 UUID，且 API 密钥可用。

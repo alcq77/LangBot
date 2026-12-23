@@ -1,53 +1,40 @@
-# Shared runtime source candidate (SDK >=0.7.4)
+# 共享运行时源码候选版本（SDK >=0.7.4）
 
-`manifest.yaml` declares `execution.sharedRuntime: shared-runtime-v1` **and**
-`execution.componentModel: stateless-v1`. This source is **not certified** and
-makes no claim of live acceptance: the archive still needs independent review,
-signer approval, and two-Workspace invocation acceptance.
+`manifest.yaml` 同时声明 `execution.sharedRuntime: shared-runtime-v1`
+**及** `execution.componentModel: stateless-v1`。本源码**未通过认证**，也不声称已通过真实验收；
+归档包仍需独立审查、签名方批准及两个工作区的调用验收。
 
-Under shared placement one process serves every installation of the artifact
-digest and `initialize()` runs once per worker with an empty config, so the
-plugin treats its own object as a process-wide singleton.
+共享运行时，一个进程服务同一制品摘要对应的所有安装，
+且 `initialize()` 每个工作进程仅使用空配置运行一次，因此插件把自身对象视为进程范围的单例。
 
-## Per invocation
+## 每次调用
 
-- `language`, `github_token`, `poll_interval` and `max_events_per_push` are read
-  from `get_config()` on every command invocation; none of them are stored on the
-  plugin object.
-- `initialize()` only returns: it starts no poller and reads no tenant config or
-  storage.
-- Every GitHub API call builds a per-request `httpx.AsyncClient` and uses the
-  invoking installation's token.
+- 每次命令调用均通过 `get_config()` 读取 `language`、`github_token`、`poll_interval`
+  和 `max_events_per_push`；这些值均不保存在插件对象上。
+- `initialize()` 直接返回，不启动轮询器，也不读取租户配置或存储。
+- 每次 GitHub API 请求均新建本次请求专属的 `httpx.AsyncClient`，
+  并使用调用方安装的令牌。
 
-## Binding-keyed, released on revocation
+## 按绑定标识保存、撤销时释放
 
-- Subscriptions are persisted per installation under
-  `subscriptions:<instance>:<workspace>:<installation>`, because Host storage
-  rows are keyed by `[instance, workspace, owner_type, owner, key]` with no
-  installation dimension. A shared worker without a trusted binding refuses to
-  read or write tenant state instead of falling back to a shared key.
-- One background poller task per installation, registered under the full
-  binding. It re-enters an invocation carrying the config and binding captured
-  when it started (detached tasks do not inherit a live invocation) and polls
-  only that installation's subscriptions, pushing with that installation's
-  credentials.
-- `on_installation_revoked(binding)` cancels that installation's poller and
-  drops its registry entry (task, lock, config snapshot) before returning.
-- A worker upgrade keeps the same installation scope (only
-  `runtime_revision` changes), so next-invocation poller startup restarts the
-  task with the new binding.
+- 每个安装的订阅持久化到 `subscriptions:<instance>:<workspace>:<installation>`，
+  因为 Host 存储记录按 `[instance, workspace, owner_type, owner, key]` 作为键，
+  并无安装维度。缺少可信绑定的共享工作进程拒绝读取或写入租户状态，而非回退到共享键。
+- 每个安装具有一个后台轮询任务，按完整绑定登记。
+  它重新进入携带启动时捕获的配置与绑定的调用上下文（分离式后台任务不继承实时调用上下文），
+  只轮询该安装的订阅，并使用该安装的凭据推送。
+- `on_installation_revoked(binding)` 返回前会取消该安装的轮询器，
+  并删除其注册表条目（任务、锁及配置快照）。
+- 工作进程升级后仍保留相同安装作用域（只有 `runtime_revision` 变化），
+  因此下次调用启动轮询器时会使用新绑定重启任务。
 
-## Known limits
+## 已知限制
 
-- Event push does not self-resume after a worker restart until that installation
-  next invokes a GitHubKit command (a query or `!gh sub`); shared placement has
-  no per-installation `initialize()` hook.
-- A config change (for example a rotated token) takes effect on that
-  installation's next invocation; a poller that is already running keeps its
-  captured poll interval until then.
-- Pre-upgrade subscriptions written under the legacy unscoped `subscriptions`
-  row are not adopted by a shared worker. Dedicated (binding-less) placement
-  keeps using the legacy key unchanged.
-- Tests use the installed SDK, a synthetic Host KV that mirrors the real row
-  key, and a stubbed GitHub transport. They are not a live GitHub or LangBot
-  database test, and no network-egress acceptance ran here.
+- 工作进程重启后，事件推送不会自行恢复，直至对应安装再次调用 GitHubKit 命令（查询或 `!gh sub`）；
+  共享运行方式不存在安装级的 `initialize()` 钩子。
+- 配置变更（例如轮换令牌）会在安装的下一次调用时生效；
+  运行中的轮询器此前继续使用已捕获的轮询间隔。
+- 升级前写入旧版无作用域 `subscriptions` 记录的订阅不会被共享工作进程接管。
+  专属（无绑定）运行继续按原方式使用旧键。
+- 测试使用已安装的 SDK、模拟真实记录键的合成 Host KV 存储和桩实现 GitHub 传输。
+  这不是 GitHub 或 LangBot 数据库的真实测试，且此处未进行网络出站策略验收。

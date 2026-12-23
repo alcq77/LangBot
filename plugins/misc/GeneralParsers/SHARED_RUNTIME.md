@@ -1,60 +1,47 @@
-# Shared runtime source candidate (SDK >=0.7.4)
+# 共享运行时源码候选版本（SDK >=0.7.4）
 
-This source declares `sharedRuntime: shared-runtime-v1` and `componentModel: stateless-v1`.
-It is source-reviewed for the multi-tenant contract; it is **not certified** and makes no
-claim of live tenant acceptance.
+本源码声明 `sharedRuntime: shared-runtime-v1` 和 `componentModel: stateless-v1`。
+已依据多租户约定进行源码审查，但**并未认证**，也不声称已通过真实租户验收。
 
-- Configuration (`enable_vision`, `vision_llm_model_uuid`) is read per invocation through
-  `self.get_config()`. Nothing from tenant config is copied onto the plugin, the Parser
-  component or module globals, so a shared worker is never initialized with another
-  installation's settings.
-- The installation binding is resolved per invocation with
-  `self.get_installation_binding()` and only used to derive a cache key; the binding
-  object is not retained after the call.
+- 每次调用通过 `self.get_config()` 读取配置（`enable_vision`、`vision_llm_model_uuid`）。
+  不将租户配置复制到插件、Parser 组件或模块全局变量，因此共享工作进程不会使用其他安装的设置初始化。
+- 每次调用通过 `self.get_installation_binding()` 解析安装绑定，并仅用其派生缓存键；
+  调用结束后不保留绑定对象。
 
-## Binding-keyed state
+## 按绑定标识保存的状态
 
-- Parser telemetry (filenames, MIME types, extensions, durations, parse errors) is tenant
-  data. It is no longer a process-global singleton: `TelemetryRegistry` keeps one
-  `ParserTelemetry` per full installation scope
-  `(instance_uuid, workspace_uuid, installation_uuid)`.
-- `runtime_revision` is deliberately excluded from the scope so a worker upgrade keeps the
-  same bucket.
-- `GeneralParsersPlugin.on_installation_revoked(binding)` calls `release_telemetry(binding)`,
-  dropping that installation's store on uninstall/disable/workspace-removal/upgrade.
+- 解析器遥测（文件名、MIME 类型、扩展名、耗时、解析错误）属于租户数据。
+  它不再是进程全局单例：`TelemetryRegistry` 为每个完整安装作用域
+  `(instance_uuid, workspace_uuid, installation_uuid)` 保存一份 `ParserTelemetry`。
+- 有意排除作用域中的 `runtime_revision`，确保工作进程升级后仍使用同一个数据桶。
+- `GeneralParsersPlugin.on_installation_revoked(binding)` 调用 `release_telemetry(binding)`，
+  在卸载、禁用、工作区移除或升级时移除该安装的存储。
 
-## PDF execution boundary
+## PDF 执行边界
 
-- PyMuPDF is not thread safe and its table finder keeps module-level page state
-  (`EDGES` / `CHARS` in `pymupdf.table`, unchanged across the supported 1.x line). Parsing
-  it from the shared worker's thread pool let concurrent installations re-enter those
-  globals and could return another installation's page text or crash the shared process.
-- Every PDF parse therefore runs in a dedicated short-lived interpreter process
-  (`components/general_parsers/isolated_process.py` + `process_worker.py`) that owns the
-  complete lifecycle: open document -> font/header/footer pass -> `find_tables()` ->
-  table extraction -> text/image extraction -> close document.
-- The boundary is released only after that process has exited. A hard timeout
-  (`DEFAULT_TIMEOUT_SECONDS`, 300 s), a cancellation or a crash terminates and reaps the
-  worker before the caller resumes, so no dependency work can keep running into a later
-  request. PyMuPDF module state only ever exists inside the per-parse worker; the shared
-  process never imports it.
-- Supported dependency range: `PyMuPDF>=1.24.0,<2.0.0` (see `requirements.txt`). The
-  process boundary is what makes the shared runtime safe on this whole range; the range is
-  bounded to the 1.x line this implementation is verified against.
+- PyMuPDF 不是线程安全的，表格查找器保留模块级页面状态
+  （`pymupdf.table` 中的 `EDGES` / `CHARS`，支持的 1.x 版本系列均如此）。
+  若在共享工作进程线程池中解析，并发安装可能重入这些全局变量，
+  返回其他安装的页面文字或导致共享进程崩溃。
+- 因此每次 PDF 解析都在专属的短生命周期解释器进程中执行
+  （`components/general_parsers/isolated_process.py` + `process_worker.py`），该进程负责完整生命周期：
+  打开文档 → 字体/页眉/页脚处理 → `find_tables()` → 表格提取 → 文本/图片提取 → 关闭文档。
+- 仅当该进程已退出后才释放边界。硬超时（`DEFAULT_TIMEOUT_SECONDS`，300 秒）、取消或崩溃
+  会在调用方恢复执行前终止并回收工作进程，因此依赖项的工作不会持续至后续请求。
+  PyMuPDF 模块状态仅存在于每次解析的独立进程内，共享进程从不导入它。
+- 支持的依赖范围为 `PyMuPDF>=1.24.0,<2.0.0`（见 `requirements.txt`）。
+  进程边界使共享运行时在整个范围内安全，该范围限定为已验证实现的 1.x 版本系列。
 
-## Page scoping
+## 页面作用域
 
-`PageRequest` carries no binding. `ParserObservabilityPage` resolves the current
-installation from the task-local SDK binding (`self.get_installation_binding()`), which the
-Host sets from the page request's installation context. `/snapshot` and `/clear` therefore
-act only on the calling installation's store and never expose another installation's
-filenames or errors. When no binding is active (direct, non-invocation use; unit tests) an
-isolated "unscoped" store is used — it never receives records from a bound invocation.
+`PageRequest` 不携带绑定。`ParserObservabilityPage` 从任务局部 SDK 绑定
+（`self.get_installation_binding()`）解析当前安装，Host 根据页面请求的安装上下文设置该绑定。
+因此 `/snapshot` 和 `/clear` 只操作调用方安装的存储，不暴露其他安装的文件名或错误。
+没有活跃绑定时（直接的非调用方式或单元测试），使用独立的“无作用域”存储；
+该存储永远不会接收绑定调用中的记录。
 
-## Known limits
+## 已知限制
 
-- Telemetry is in-memory, per worker. It is not aggregated across workers and is lost on
-  worker restart.
-- The unscoped store is never merged into a tenant view; it exists only for direct use.
-- No claim of certification; independent review and two-Workspace invocation acceptance are
-  still required.
+- 遥测存于内存，每个工作进程独立。不跨工作进程聚合，工作进程重启后丢失。
+- 无作用域存储从不合并到租户视图中，仅供直接使用。
+- 不声称已通过认证，仍需独立审查及两个工作区的调用验收。

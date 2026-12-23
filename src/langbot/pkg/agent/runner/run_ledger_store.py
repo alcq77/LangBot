@@ -1156,16 +1156,26 @@ class RunLedgerStore:
         self,
         *,
         run_id: str,
+        workspace_uuid: str | None = None,
         before_sequence: int | None = None,
         after_sequence: int | None = None,
         limit: int = 50,
         direction: str = 'forward',
     ) -> tuple[list[dict[str, typing.Any]], int | None, int | None, bool]:
-        """Page result events for one run."""
+        """Page result events; scoped callers join to the owning run."""
         limit = min(max(int(limit), 1), 100)
         direction = direction if direction in {'forward', 'backward'} else 'forward'
         async with self._session_factory() as session:
             query = sqlalchemy.select(AgentRunEvent).where(AgentRunEvent.run_id == run_id)
+            if workspace_uuid is not None:
+                if not isinstance(workspace_uuid, str) or not workspace_uuid.strip():
+                    raise ValueError('Workspace ID is required for scoped run events')
+                query = query.where(
+                    sqlalchemy.exists().where(
+                        AgentRun.run_id == AgentRunEvent.run_id,
+                        AgentRun.workspace_id == workspace_uuid,
+                    )
+                )
             if before_sequence is not None:
                 query = query.where(AgentRunEvent.sequence < before_sequence)
             if after_sequence is not None:

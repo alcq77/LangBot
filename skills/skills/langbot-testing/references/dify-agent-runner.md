@@ -1,48 +1,52 @@
 # Dify Runner
 
-Use this reference when validating `langbot-team/DifyAgent` through LangBot WebUI.
+通过 LangBot WebUI 验证 `langbot-team/DifyAgent` 时，参考本文档。
 
-## Prepare Dify
+## 准备 Dify
 
-- Use a Dify Service API key from the target Dify app. Do not print the key in reports.
-- For Dify Agent Chat apps, configure LangBot `app-type` as `agent`.
-- Dify Agent Chat Service API may reject direct `blocking` mode with `Agent Chat App does not support blocking mode`; use streaming for direct diagnostics.
+- 使用目标 Dify 应用的 Dify Service API 密钥。不要在报告中打印密钥。
+- 对于 Dify Agent Chat 应用，把 LangBot 的 `app-type` 配置为 `agent`。
+- Dify Agent Chat Service API 可能会以 `Agent Chat App does not support blocking mode` 拒绝直接的
+  `blocking` 模式；直接诊断时应使用流式模式。
 
-## LangBot Configuration
+## LangBot 配置
 
-1. Open `LANGBOT_FRONTEND_URL`.
-2. Navigate to `Processors` and open the target Chat.
-3. Open `Configuration > AI`.
-4. Select runner `Dify`.
-5. Configure:
-   - `Base URL`: usually `https://api.dify.ai/v1`
-   - `App Type`: `Agent` for Dify Agent Chat apps
-   - `API Key`: Dify Service API key
-   - `Base Prompt`: short neutral prompt unless the case needs a specific prompt
-   - `Timeout`: at least `60` when testing through proxies
-6. Save before using Debug Chat.
+1. 打开 `LANGBOT_FRONTEND_URL`。
+2. 进入 `Processors`（处理器），打开目标聊天。
+3. 打开 `Configuration > AI`（配置 > AI）。
+4. 选择 Runner `Dify`。
+5. 配置：
+   - `Base URL`（基础地址）：通常为 `https://api.dify.ai/v1`
+   - `App Type`（应用类型）：Dify Agent Chat 应用选择 `Agent`
+   - `API Key`（API 密钥）：Dify Service API 密钥
+   - `Base Prompt`（基础提示词）：使用简短且中性的提示词，除非用例要求特定提示词
+   - `Timeout`（超时）：通过代理测试时至少为 `60`
+6. 保存后再使用调试聊天。
 
-## Debug Chat Check
+## 调试聊天检查
 
-Send a prompt with a unique sentinel:
+发送一条含唯一哨兵标记的提示词：
 
 ```text
 Reply exactly with LANGBOT_DIFY_<date_or_random> and nothing else.
 ```
 
-Pass only when:
+只有满足以下条件才算通过：
 
-- UI shows a `Bot` message containing the sentinel.
-- WebSocket history or DOM inspection confirms the sentinel is in an assistant/bot message, not only in the user message.
-- Backend logs show the request completed, for example `HTTP Request: POST https://api.dify.ai/v1/chat-messages "HTTP/1.1 200 OK"` and `Conversation(0) Streaming completed`.
+- 界面显示一条含哨兵标记的 `Bot` 消息。
+- WebSocket 历史或 DOM 检查确认标记位于助手/机器人消息中，而非仅出现在用户消息中。
+- 后端日志显示请求完成，例如 `HTTP Request: POST https://api.dify.ai/v1/chat-messages "HTTP/1.1 200 OK"`
+  和 `Conversation(0) Streaming completed`。
 
-## Diagnostics
+## 诊断
 
-- `GET /api/v1/pipelines/{uuid}` can confirm the saved runner id is `plugin:langbot-team/DifyAgent/default` and runner config contains `app-type`, `base-url`, and `api-key`.
-- Direct Dify streaming API calls are useful only to distinguish invalid Dify credentials from LangBot runner issues.
-- If Debug Chat returns `Agent runner execution failed`, inspect backend logs before changing UI settings.
+- `GET /api/v1/pipelines/{uuid}` 可用于确认保存的 Runner ID 为 `plugin:langbot-team/DifyAgent/default`，
+  且 Runner 配置包含 `app-type`、`base-url` 和 `api-key`。
+- 直接调用 Dify 流式 API 仅用于区分 Dify 凭据无效与 LangBot Runner 问题。
+- 如果调试聊天返回 `Agent runner execution failed`，先检查后端日志，再修改界面设置。
 
-## Known Failure Signatures
+## 已知故障特征
 
-- `AttributeError: 'ActorContext' object has no attribute 'type'`: runner code is reading old actor fields; see troubleshooting `agent-runner-actor-context-fields`.
-- Multiple runner options display as `默认`: component labels are ambiguous; see troubleshooting `ambiguous-runner-default-label`.
+- `AttributeError: 'ActorContext' object has no attribute 'type'`：Runner 代码读取了旧的行动主体字段；
+  参见故障排查 `agent-runner-actor-context-fields`。
+- 多个 Runner 选项显示为 `默认`：组件标签含义不清；参见故障排查 `ambiguous-runner-default-label`。

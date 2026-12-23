@@ -1,122 +1,117 @@
-# MCP Stdio Testing
+# MCP Stdio 测试
 
-Use this reference when validating MCP server creation, tool discovery, and local-agent tool calls.
+验证 MCP 服务创建、工具发现及本地 Agent 工具调用时，参考本文档。
 
-## Minimal Fixture
+## 最小测试数据
 
-Use the bundled test server:
+使用自带测试服务：
 
 ```text
 fixtures/mcp/qa_mcp_echo_server.py
 ```
 
-It exposes one tool:
+其暴露一个工具：
 
 ```text
 qa_mcp_echo(text: str) -> str
 ```
 
-Expected tool result:
+预期工具结果：
 
 ```text
 qa_mcp_echo:<input>
 ```
 
-Older versions of this fixture used the visible name `qa_echo`, which collides
-with the `qa-plugin-smoke` plugin tool. This fixture now uses the unique
-`qa_mcp_echo` name. If a run still returns the plugin sentinel:
+旧版测试数据曾使用可见名称 `qa_echo`，与 `qa-plugin-smoke` 插件工具产生冲突。
+现在采用唯一名称 `qa_mcp_echo`。如果运行仍返回插件哨兵标记：
 
 ```text
 qa-plugin-smoke:<input>
 ```
 
-that proves the run used the plugin tool or a stale MCP registration, not the
-current MCP fixture. Refresh the MCP server/tool registration before treating
-the result as MCP coverage.
+则证明运行使用了插件工具或过期 MCP 注册，而非当前 MCP 测试数据。
+先刷新 MCP 服务/工具注册，再将结果视为 MCP 覆盖证据。
 
-## Browser Flow
+## 浏览器流程
 
-1. Open `LANGBOT_FRONTEND_URL`.
-2. Navigate to `MCP Servers`.
-3. Create a new MCP server.
-4. Set mode to `Stdio`.
-5. Fill the command and each argument separately:
-   - Command: `python`
-   - Arg 1: absolute path to `fixtures/mcp/qa_mcp_echo_server.py`
-6. Click `Test`.
-7. Submit the server.
-8. Confirm the server page shows `Tools: 1` and `qa_mcp_echo`.
+1. 打开 `LANGBOT_FRONTEND_URL`。
+2. 进入 `MCP Servers`（MCP 服务）。
+3. 新建 MCP 服务。
+4. 将模式设为 `Stdio`。
+5. 分别填写命令及各参数：
+   - 命令：`python`
+   - 参数 1：`fixtures/mcp/qa_mcp_echo_server.py` 的绝对路径
+6. 点击 `Test`（测试）。
+7. 提交服务。
+8. 确认服务页面显示 `Tools: 1` 及 `qa_mcp_echo`。
 
-Do not paste `python ...` into the command field as one string. LangBot stores `command` and `args` separately.
+不要将 `python ...` 作为一个字符串粘贴到命令字段。LangBot 分别存储 `command` 和 `args`。
 
-## Tool Discovery Checks
+## 工具发现检查
 
-- UI: MCP detail page shows status connected and `qa_mcp_echo`.
-- API diagnostic: `GET /api/v1/mcp/servers` shows `runtime_info.status=connected`.
-- API diagnostic: `GET /api/v1/tools` contains `qa_mcp_echo`.
+- UI：MCP 详情页显示已连接及 `qa_mcp_echo`。
+- API 诊断：`GET /api/v1/mcp/servers` 显示 `runtime_info.status=connected`。
+- API 诊断：`GET /api/v1/tools` 包含 `qa_mcp_echo`。
 
-## Provider-Independent Fixture Check
+## 独立于服务商的测试数据检查
 
-Use this diagnostic before blaming Local Agent or a model provider:
+将问题归咎 Local Agent 或模型服务商之前，先使用此诊断：
 
 ```bash
 node scripts/e2e/mcp-stdio-fixture.mjs
 ```
 
-It launches the bundled stdio server directly, lists tools over MCP, and calls
-`qa_mcp_echo` without invoking a LangBot model. A pass proves the fixture and MCP
-stdio framing work; it does not prove the provider-backed Local Agent tool loop.
+它直接启动自带的 stdio 服务，通过 MCP 列出工具并调用 `qa_mcp_echo`，不调用 LangBot 模型。
+通过证明测试数据和 MCP stdio 帧格式可用，但不证明有服务商支持的 Local Agent 工具循环正常。
 
-## LangBot Runtime Registration Check
+## LangBot 运行时注册检查
 
-Use this diagnostic when the direct fixture passes but LangBot still lists an old
-tool name or the saved MCP server may be stale:
+直接测试数据检查通过，但 LangBot 仍列出旧工具名称，或已保存 MCP 服务可能过时时，使用以下诊断：
 
 ```bash
 node scripts/e2e/mcp-stdio-register.mjs
 ```
 
-It upserts `qa-local-stdio` through the authenticated WebUI session, points it at
-the bundled `qa_mcp_echo_server.py`, then checks `/api/v1/tools` and the MCP
-runtime info. A pass proves LangBot has refreshed the saved server and exposes
-`qa_mcp_echo` before any model provider is involved. It also writes the resolved
-server UUID to `LANGBOT_MCP_QA_STDIO_SERVER_UUID` in `skills/.env.local`; pipeline
-extension binding uses this UUID, not the human-readable server name.
+该诊断通过已认证 WebUI 会话以 upsert 方式更新 `qa-local-stdio`，使其指向自带的
+`qa_mcp_echo_server.py`，随后检查 `/api/v1/tools` 与 MCP 运行时信息。
+通过证明在不涉及任何模型服务商之前，LangBot 已刷新保存的服务并暴露 `qa_mcp_echo`。
+它还将解析后的服务 UUID 写入 `skills/.env.local` 中的 `LANGBOT_MCP_QA_STDIO_SERVER_UUID`；
+流水线扩展绑定使用此 UUID，而不是可读服务名称。
 
-## Local-Agent Tool Call Check
+## 本地 Agent 工具调用检查
 
-The required release case prepares and uses the dedicated QA fake-provider
-pipeline. This keeps the host, LocalAgent, MCP discovery, function-call
-conversion, tool execution, and result-return path deterministic. A real model
-that ignores the tool instruction must not be reported as an MCP bridge failure.
+必需的发布用例准备并使用专用 QA 假服务商流水线，使 Host、LocalAgent、MCP 发现、
+函数调用转换、工具执行及结果返回路径具备确定性。
+真实模型忽略工具指令时，不得报告为 MCP 桥接失败。
 
-1. Run `node scripts/e2e/ensure-fake-provider-pipeline.mjs --write-env`.
-2. Open `LANGBOT_FAKE_PROVIDER_PIPELINE_URL`.
-3. Confirm `Extensions` allows the MCP server, or that all MCP servers are enabled.
-4. Confirm the pipeline uses the pluginized `langbot-team/LocalAgent` runner.
-5. Open `Debug Chat`.
-6. Ask:
+1. 运行 `node scripts/e2e/ensure-fake-provider-pipeline.mjs --write-env`。
+2. 打开 `LANGBOT_FAKE_PROVIDER_PIPELINE_URL`。
+3. 确认 `Extensions`（扩展）允许 MCP 服务，或所有 MCP 服务已启用。
+4. 确认流水线使用插件化的 `langbot-team/LocalAgent` Runner。
+5. 打开 `Debug Chat`（调试聊天）。
+6. 提问：
 
 ```text
 Call the qa_mcp_echo tool with exactly this text: mcp-ok-local-agent. Return only the tool result.
 ```
 
-Pass when the bot response contains:
+当机器人回复包含以下内容时判定通过：
 
 ```text
 qa_mcp_echo:mcp-ok-local-agent
 ```
 
-Do not count this case as passed when the bot returns:
+机器人返回以下内容时，不要将用例计作通过：
 
 ```text
 qa-plugin-smoke:mcp-ok-local-agent
 ```
 
-That proves a plugin tool was called, not the MCP server.
+这证明调用的是插件工具，而非 MCP 服务。
 
-If the provider returns `model_not_found` or `no available channel` only when tools are supplied, switch to a known-good function-calling model before diagnosing MCP or local-agent. That failure means the selected model route is unavailable for the requested tool-call shape.
+如果服务商仅在提供工具时返回 `model_not_found` 或 `no available channel`，
+先切换至已知可正常调用函数的模型，再诊断 MCP 或本地 Agent。
+此失败表示所选模型路由不适用于所请求的工具调用结构。
 
-Run a real-provider tool smoke separately when validating a particular model
-route. It measures provider tool-use behavior in addition to the LangBot path
-and is therefore not the deterministic release gate.
+验证特定模型路由时，单独运行真实服务商工具冒烟测试。
+它除 LangBot 路径外还衡量服务商的工具使用行为，因此不是确定性的发布门禁。

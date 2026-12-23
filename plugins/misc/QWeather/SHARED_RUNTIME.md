@@ -1,34 +1,28 @@
-# Shared runtime source candidate (SDK >=0.7.4)
+# 共享运行时源码候选版本（SDK >=0.7.4）
 
-This source declares `sharedRuntime: shared-runtime-v1` and `componentModel: stateless-v1`.
-It is source-reviewed for the multi-tenant contract; it is **not certified** and makes no
-claim of live tenant acceptance.
+本源码声明 `sharedRuntime: shared-runtime-v1` 和 `componentModel: stateless-v1`。
+已依据多租户约定进行源码审查，但**并未认证**，也不声称已通过真实租户验收。
 
-- The QWeather API key and subscription type are read per invocation from
-  `self.plugin.get_config()`. Nothing is copied onto the plugin or the command component, so
-  a shared worker never serves one installation with another installation's key.
-- The HTTP fan-out (`Weather.load_data`) is fully async: `pkg/weather_data._get_data` uses
-  `httpx.AsyncClient` and is awaited by the command handler. The previous synchronous
-  `requests.Session().get` chain is gone, so a slow upstream no longer stalls other tenants
-  sharing the event loop. Per-request timeout is 10 s.
-- The fan-out is structured: if one request fails, or the invocation is cancelled, the
-  remaining request tasks are cancelled and awaited to completion before the error is
-  propagated, so no request task (and no in-flight use of this invocation's API key)
-  outlives the command call.
-- The command module no longer mutates `sys.path` at import or call time; the plugin root is
-  only expected on `sys.path` the way the SDK loads `components`/`pkg` packages.
+- 每次调用均通过 `self.plugin.get_config()` 读取和风天气 API 密钥及订阅类型。
+  不将其复制到插件或命令组件，因此共享工作进程绝不会用其他安装的密钥为当前安装服务。
+- HTTP 并行请求（`Weather.load_data`）完全异步化：`pkg/weather_data._get_data`
+  使用 `httpx.AsyncClient`，由命令处理器等待其完成。此前的同步
+  `requests.Session().get` 调用链已移除，因此缓慢的上游服务不会再阻塞共享事件循环上的其他租户。
+  单次请求超时为 10 秒。
+- 并行请求采用结构化管理：若一个请求失败或本次调用被取消，剩余请求任务会先被取消并等待全部结束，
+  再传播错误。因此请求任务（以及本次调用的 API 密钥的在途使用）均不会超出命令调用的生命周期。
+- 命令模块不再在导入或调用期间修改 `sys.path`；插件根目录仅按 SDK 加载
+  `components`/`pkg` 包的既定方式出现在 `sys.path` 中。
 
-## Per-invocation vs process state
+## 单次调用与进程状态
 
-- There is no process-global tenant state: a `Weather` data object (city, key, api type,
-  fetched values) is created inside each invocation and discarded when it returns.
-- Consequently there is nothing keyed by an installation binding and nothing to release in
-  `on_installation_revoked`; the command component holds no caches.
+- 不存在进程全局租户状态：每次调用内创建 `Weather` 数据对象（城市、密钥、API 类型、获取的值），
+  调用返回时丢弃。
+- 因此没有基于安装绑定保存的状态，`on_installation_revoked` 无须释放任何内容；命令组件不保存缓存。
 
-## Known limits
+## 已知限制
 
-- Each call creates its own `httpx.AsyncClient` (matching the previous per-call
-  `requests.Session`); there is no connection pooling across invocations.
-- Only the fixed QWeather endpoints are called; no proxy/egress policy is configured here.
-- No claim of certification; independent review and two-Workspace invocation acceptance are
-  still required.
+- 每次调用均创建自己的 `httpx.AsyncClient`（与之前每次调用创建 `requests.Session` 一致），
+  不跨调用共享连接池。
+- 仅调用固定的和风天气端点，此处未配置代理或出站访问策略。
+- 不声称已通过认证，仍需独立审查及两个工作区的调用验收。

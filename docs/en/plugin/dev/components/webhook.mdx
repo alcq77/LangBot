@@ -1,38 +1,38 @@
 ---
-title: "Component: Webhook"
+title: "组件：Webhook"
 ---
 
-A Webhook component gives a plugin a public HTTP URL. External systems (order systems, CI, monitoring alerts, form services, ...) can push requests to it when something happens, and the plugin can then call LangBot APIs, for example to [send a proactive message](/en/plugin/dev/apis/common#send-proactive-message) to a user.
+Webhook 组件为插件开放一个公开的 HTTP 地址。外部系统（订单系统、CI、监控告警、表单服务等）可以在事件发生时向这个地址推送请求，插件收到后可以调用 LangBot API，例如[主动给用户发消息](/en/plugin/dev/apis/common#send-proactive-message)。
 
-## Use Cases
+## 适用场景 [#use-cases]
 
-- **Event notifications**: forward shipped orders, ticket updates or alerts to the right user or group
-- **Third-party callbacks**: receive webhooks in the sender's own format (GitHub, payment providers, ...) and verify their signatures against the raw body
-- **External triggers**: let a script call a URL to run plugin logic
+- **事件通知**：订单发货、工单更新、告警触发后，把消息推送给对应的用户或群
+- **接入第三方回调**：GitHub、支付平台等按自己格式推送的 Webhook，插件可以读取原始请求体并校验签名
+- **外部触发**：外部脚本调用一个地址，让插件执行一段逻辑
 
-## URL Format
+## 地址格式 [#url-format]
 
-After installation, every Webhook component has a fixed URL:
+插件安装后，每个 Webhook 组件都有一个固定地址：
 
 ```text
 {webhook_prefix}/plugins/webhooks/{installation id}/{component name}[/{sub path}]
 ```
 
-- `webhook_prefix` is the same setting used for Bot webhook callbacks (`api.webhook_prefix`); external systems must be able to reach it.
-- The sub path is optional: for `/plugins/webhooks/.../notify/github/push`, the plugin receives `/github/push` as `request.path`.
-- The plugin detail page shows the URLs in a **Webhook URLs** card with a copy button. Uninstalling and reinstalling the plugin generates new URLs.
+- `webhook_prefix` 与机器人 Webhook 回调地址使用同一个配置项（`api.webhook_prefix`），需要保证外部系统能够访问。
+- 子路径可选，`/plugins/webhooks/.../notify/github/push` 中的 `/github/push` 会作为 `request.path` 传给插件。
+- 地址在插件详情页的 **Webhook 地址** 卡片中展示，可以直接复制。卸载后重新安装插件会生成新的地址。
 
 <img width="420" src="/images/en/plugin/dev/components/plugin-webhook-urls.png" />
 
-## Adding a Webhook Component
+## 添加 Webhook 组件 [#adding-a-webhook-component]
 
-Run this in the plugin directory and enter a name and description:
+在插件目录执行命令，按提示输入名称和描述：
 
 ```bash
 lbp comp Webhook
 ```
 
-It creates the manifest and code in `components/webhooks/` and adds component discovery to `manifest.yaml`:
+命令会在 `components/webhooks/` 下生成清单和代码，并在 `manifest.yaml` 中添加组件发现配置：
 
 ```yaml
 spec:
@@ -45,7 +45,7 @@ spec:
       - path: components/webhooks/
 ```
 
-The generated manifest looks like this (`notify.yaml`). `metadata.name` appears in the URL and may only contain letters, digits, `_`, `-` and `.`. The `spec` field is required; use `{}` when there is nothing to configure:
+生成的清单如下（以 `notify.yaml` 为例）。`metadata.name` 会出现在地址中，只能使用字母、数字、`_`、`-`、`.`；`spec` 字段必须存在，没有配置项时写 `{}`：
 
 ```yaml
 apiVersion: v1
@@ -65,9 +65,9 @@ execution:
     attr: NotifyWebhook
 ```
 
-## Handling Requests
+## 处理请求 [#handling-requests]
 
-Subclass `Webhook` and implement `handle`. This example checks a shared token and then messages the user the order belongs to:
+继承 `Webhook` 并实现 `handle`。下面的例子校验共享令牌，然后把订单事件主动发给对应用户：
 
 ```python
 import hmac
@@ -98,9 +98,9 @@ class NotifyWebhook(Webhook):
         return WebhookResponse.json({"delivered": True}, status=202)
 ```
 
-`handle` runs bound to the plugin installation, so `send_message`, plugin storage, `invoke_llm` and the other APIs work just as they do in an event listener.
+`handle` 运行时已绑定当前插件安装，可以像事件监听器一样使用 `send_message`、插件存储、`invoke_llm` 等 API。
 
-If the caller expects a fast response (Sentry, for example, wants one within 1 second), a regular plugin can respond first and send from a background task:
+如果外部系统要求很快响应（例如 Sentry 要求 1 秒内返回），普通插件可以先返回响应，再在后台任务里发送消息：
 
 ```python
 async def handle(self, request: WebhookRequest) -> WebhookResponse:
@@ -110,59 +110,59 @@ async def handle(self, request: WebhookRequest) -> WebhookResponse:
     return WebhookResponse.json({"status": "accepted"}, status=202)
 ```
 
-Sending in the background requires a Plugin Runtime on `langbot-plugin` 0.7.30 or later and works for regular (dedicated) plugins only; [certified plugins](/en/plugin/certified-plugins) must finish sending before `handle` returns. Also note that reinstalling the plugin creates a new webhook address, so update the address (including any token parameter) in the external system.
+后台发送需要 Plugin Runtime 使用 `langbot-plugin` 0.7.30 及以上，并且只适用于普通插件（专属运行）；[认证插件](/en/plugin/certified-plugins)请在 `handle` 返回前完成发送。另外注意：卸载后重新安装插件会生成新的 Webhook 地址，外部系统里的地址（包括其中的令牌参数）需要同步更新。
 
-### WebhookRequest
+### WebhookRequest [#webhookrequest]
 
-| Field | Description |
+| 字段 | 说明 |
 | --- | --- |
-| `method` | Upper-case HTTP method: `GET`, `POST`, `PUT`, `PATCH` or `DELETE` |
-| `path` | Sub path after the component name, empty or starting with `/` |
-| `query` | Query parameters (the last value wins for repeated keys) |
-| `headers` | Request headers with lower-case names; `Cookie` is never forwarded |
-| `body` | Raw request body (`bytes`) for signature verification |
-| `remote_addr` | Client address as seen by LangBot (may be a reverse proxy) |
+| `method` | 大写的 HTTP 方法，支持 `GET`、`POST`、`PUT`、`PATCH`、`DELETE` |
+| `path` | 组件名之后的子路径，为空或以 `/` 开头 |
+| `query` | 查询参数（重复的键取最后一个值） |
+| `headers` | 请求头，键为小写；`Cookie` 不会转发 |
+| `body` | 原始请求体（`bytes`），用于签名校验 |
+| `remote_addr` | LangBot 看到的客户端地址，可能是反向代理 |
 
-Helpers: `request.json_body()` parses the body as JSON and `request.text()` decodes it as text.
+辅助方法：`request.json_body()` 把请求体解析为 JSON，`request.text()` 解码为文本。
 
-### WebhookResponse
+### WebhookResponse [#webhookresponse]
 
-Return `WebhookResponse.json(data, status)`, `WebhookResponse.text(text, status)`, `WebhookResponse.empty(204)`, or build `WebhookResponse(status=..., headers=..., body=...)` directly. Returning `None`, `str`, `bytes` or a JSON-serializable value is converted automatically.
+可以返回 `WebhookResponse.json(data, status)`、`WebhookResponse.text(text, status)`、`WebhookResponse.empty(204)`，或直接构造 `WebhookResponse(status=..., headers=..., body=...)`。直接返回 `None`、`str`、`bytes` 或可序列化为 JSON 的值时会自动转换。
 
-## Security and Limits
+## 安全与限制 [#security-and-limits]
 
 <Warning>
-Webhook URLs are public: anyone who knows the URL can call it. Verify every caller in the plugin, for example with a shared token or the HMAC signature a third-party platform provides (computed over `request.body`), and never trust unverified request content.
+Webhook 地址无需登录即可访问，知道地址的人都可以调用。请在插件中校验来源，例如共享令牌或第三方平台提供的 HMAC 签名（使用 `request.body` 计算），不要信任未校验的请求内容。
 </Warning>
 
-- Request bodies are limited to 1 MiB; larger requests get `413` from LangBot.
-- Response bodies are limited to 1 MiB; a handler that runs longer than about 30 seconds yields `504`.
-- A disabled plugin returns `403`, an unknown URL `404`, and a handler error `502`.
-- Each plugin installation may receive 10 requests per second on average, with bursts of 60 and at most 16 in progress; beyond that callers get `429`.
-- Only `Content-Type`, `Cache-Control`, `ETag`, `Retry-After`, `Allow`, `WWW-Authenticate`, `Content-Language` and headers starting with `X-` or `Webhook-` are returned; `Set-Cookie`, `Location` and others are dropped. Responses always carry a sandbox CSP, so returned HTML cannot run scripts.
-- Proactive messages are subject to each platform's rules; for example, WeChat Official Accounts can only send customer-service messages within 48 hours of the user's last interaction.
+- 请求体上限 1 MiB，超过时 LangBot 直接返回 `413`。
+- 响应体上限 1 MiB；插件处理超时（约 30 秒）返回 `504`。
+- 插件停用时返回 `403`，地址不存在返回 `404`，插件处理出错返回 `502`。
+- 每个插件安装平均每秒最多处理 10 个请求，允许短时突发 60 个，同时处理中的请求最多 16 个，超过时返回 `429`。
+- 返回给调用方的响应头只保留 `Content-Type`、`Cache-Control`、`ETag`、`Retry-After`、`Allow`、`WWW-Authenticate`、`Content-Language` 以及 `X-`、`Webhook-` 开头的头；`Set-Cookie`、`Location` 等会被丢弃。响应会强制加上沙箱 CSP，返回的 HTML 不能执行脚本。
+- 主动发消息受各平台规则限制，例如公众号只能在用户 48 小时内互动后发送客服消息。
 
-## Viewing Requests
+## 查看请求记录 [#viewing-requests]
 
-The **Webhook URLs** card on the plugin detail page shows each URL's successes and failures over the last 24 hours, plus the most recent requests. Opening a request shows:
+插件详情页的 **Webhook 地址** 卡片会显示每个地址近 24 小时的成功、失败次数，以及最近收到的请求。点开一条请求可以看到：
 
-- the method, path, the status LangBot returned to the caller and the duration;
-- the headers (only `Content-Type`, `User-Agent` and event ID headers such as `X-GitHub-Event`), the query parameter names and the first 4 KB of a text body;
-- the exception when the handler failed (kept only here, never returned to the caller);
-- the messages the plugin sent while handling the request.
+- 请求方法、路径、LangBot 返回给调用方的状态码和耗时；
+- 请求头（只保留 `Content-Type`、`User-Agent` 和 `X-GitHub-Event` 这类事件 ID 头）、查询参数名和文本请求体的前 4 KB；
+- 插件处理出错时的异常信息（只记录在这里，不会返回给调用方）；
+- 插件在处理这次请求时发出的消息。
 
-LangBot never keeps credentials: authorization, signature and cookie headers and all query values are dropped. The same records appear in **Monitoring → Executions** (kind Webhook), and messages a plugin sends without a triggering user message are listed there as **Proactive send**. HTTP API: `GET /api/v1/plugins/<author>/<name>/webhooks/deliveries`; MCP tool: `list_plugin_webhook_deliveries`.
+LangBot 不会保存凭证：鉴权、签名、Cookie 请求头和所有查询参数的值都会被丢弃。同样的记录也会出现在 **监控 → 执行记录** 中（类型为 Webhook）；插件在没有用户消息触发时主动发送的消息，会作为「主动发送」单独列出。HTTP API：`GET /api/v1/plugins/<author>/<name>/webhooks/deliveries`；MCP 工具：`list_plugin_webhook_deliveries`。
 
-## Looking Up URLs
+## 查询地址 [#looking-up-urls]
 
-Besides the plugin detail page:
+除了插件详情页，也可以用下面的方式查询：
 
-- In the plugin: declare and be granted the `plugin.webhooks` Workspace operation, then call `self.plugin.workspace.plugin.webhooks(author=..., plugin_name=...)`, for example to put the URL in a command reply.
-- Command line: `lbctl plugin webhooks <author> <name>` (requires an lbctl version with this command).
-- HTTP API: `GET /api/v1/plugins/<author>/<name>/webhooks`; MCP tool: `list_plugin_webhooks`.
+- 插件内：声明并获得 `plugin.webhooks` 工作区操作权限后，调用 `self.plugin.workspace.plugin.webhooks(author=..., plugin_name=...)`，例如把地址放进命令回复。
+- 命令行：`lbctl plugin webhooks <author> <name>`（需要支持该命令的 lbctl 版本）。
+- HTTP API：`GET /api/v1/plugins/<author>/<name>/webhooks`；MCP 工具：`list_plugin_webhooks`。
 
-The list is empty while the plugin is disabled or its permissions are unconfirmed.
+插件停用或尚未确认权限时，列表为空。
 
-## Mapping External Accounts to Chat Users
+## 把外部账号和聊天用户对应起来 [#mapping-external-accounts-to-chat-users]
 
-External systems usually only know their own user IDs. A common pattern is a [command](/en/plugin/dev/components/command) the user runs in chat to link accounts: the plugin stores the external ID together with `bot_uuid`, the session type and the session ID in plugin storage, then looks them up when a push arrives.
+外部系统通常只知道自己的用户 ID。常见做法是让用户在聊天中执行一个[命令](/en/plugin/dev/components/command)完成绑定，插件把外部 ID 与 `bot_uuid`、会话类型和会话 ID 的对应关系写入插件存储；收到推送时再查出对应会话并发送消息。

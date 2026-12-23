@@ -1,39 +1,29 @@
-# Shared runtime candidate
+# 共享运行时候选版本
 
-This source declares the SDK shared-runtime contract. That declaration is not a
-certificate or a claim of live vendor acceptance. Exact archives require a separate
-independent review, signer approval, and two-Workspace acceptance.
+本源码声明 SDK 共享运行时约定。该声明既非证书，也不代表通过真实服务商验收。
+具体的归档包需要单独独立审查、签名方批准及两个工作区验收。
 
-- Configuration and credentials are read per invocation. No SDK process-global
-  settings are modified.
-- Host-managed state and the SDK connection binding supply authority. User config
-  strings and adapter business parameters are not tenant identity.
-- Explicit HTTP(S) self-hosted endpoints remain supported, including private service
-  addresses. Endpoint validation is syntax validation, NOT an SSRF/network sandbox.
-  Shared deployments MUST enforce their own egress policy against metadata/control
-  endpoints and foreign tenant services. Do not certify a deployment without that
-  network-policy evidence. Environment HTTP proxies are no longer implicitly inherited.
-- Redirects are not followed by HTTP clients. Configure the final endpoint/attachment
-  URL; redirect-dependent workflows must update their URL rather than forwarding
-  credentials to an unreviewed destination.
-- Tests use installed SDK types and actual local transports/processes, with explicitly
-  simulated vendor replies. They are not paid/live vendor-account tests.
+- 每次调用读取配置和凭据，不修改 SDK 进程全局设置。
+- Host 管理的状态以及 SDK 连接绑定提供授权依据。用户配置字符串与适配器业务参数并不代表租户身份。
+- 仍支持显式指定的自托管 HTTP(S) 端点，包括私有服务地址。端点校验只是语法校验，
+  **并非 SSRF/网络沙箱**。共享部署**必须**自行实施出站网络访问策略，以防访问元数据/控制端点
+  或其他租户服务。没有相关网络策略证据的部署不得认证。不再隐式继承环境 HTTP 代理。
+- HTTP 客户端不跟随重定向。请配置最终端点/附件 URL；依赖重定向的工作流应更新 URL，
+  而非将凭据转发到未经审查的目的地。
+- 测试使用已安装的 SDK 类型及真实本地传输机制/进程，同时显式模拟服务商回复。
+  它们并非付费或真实服务商账户测试。
 
-## Upstream identity migration
+## 上游身份迁移
 
-The identity is derived from the current invocation's trusted SDK installation
-binding; the connection binding is only the dedicated-worker fallback, and a
-shared worker whose invocation carries no binding refuses the call instead of
-falling back to a weaker scope. With that authority,
-the user name this plugin derives is a deterministic `lb_` SHA-256 name scoped to
-that authority, and it reaches WeKnora as the **session title** (`IM Chat - <name>`).
-The agent and knowledge chat request bodies this client builds carry no user field,
-so the scoped name is not sent as an upstream user id; any vendor-side per-user state
-keyed independently of the session is outside this plugin's control. Dedicated OSS
-without either scope retains the existing legacy IDs. Existing vendor conversations
-associated with the old unscoped user may require a new conversation after upgrading;
-no automatic cross-user memory migration is performed. Host-scoped state is not copied
-between tenants. A run whose sender is not a trusted Host actor is refused before any
-outbound call instead of minting a per-run vendor user; this plugin exposes no
-conversation-scoped `user-id-source` mode, so no vendor user is derived without a
-trusted Host actor.
+身份从当前调用的可信 SDK 安装绑定派生；连接绑定仅作为专属工作进程的回退，
+共享工作进程如果缺少调用绑定，会拒绝调用，而不是回退到更弱的作用域。
+基于此授权，插件派生的用户名是限定在该授权作用域内、带 `lb_` 前缀的确定性 SHA-256 名称，
+并作为**会话标题**（`IM Chat - <name>`）传给 WeKnora。
+客户端构建的 Agent 和知识聊天请求体不含用户字段，因此不将此作用域名称作为上游用户 ID 发送；
+服务商端独立于会话键控的用户状态不在本插件控制范围内。
+两种作用域都不存在的 OSS 专属运行方式仍保留现有旧版 ID。
+此前关联旧版无作用域用户的服务商会话，升级后可能需要新建会话；
+不执行跨用户记忆自动迁移。Host 作用域内的状态不会跨租户复制。
+如果运行的发送者不是可信 Host 行动主体，会在执行任何出站调用前拒绝运行，
+而不是为每次运行生成服务商用户；本插件不提供会话作用域的 `user-id-source` 模式，
+因此缺少可信 Host 行动主体时，不派生服务商用户。

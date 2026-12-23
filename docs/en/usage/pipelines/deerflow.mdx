@@ -1,66 +1,67 @@
 ---
-title: "Using DeerFlow with LangBot"
-description: "Use DeerFlow with LangBot to power your AI bot's Chat across messaging platforms."
+title: "在 LangBot 上使用 DeerFlow"
+description: "在 LangBot 中使用 DeerFlow，为 AI 机器人的对话管线提供支持。"
 ---
 
-[DeerFlow](https://github.com/bytedance/deer-flow) is an open-source AI Agent framework based on Large Language Models (LLMs), developed by ByteDance. It focuses on deep research, information retrieval, and multi-agent collaborative orchestration.  
-The framework is built on LangGraph with a configurable workflow engine, supporting advanced features such as planning mode, sub-agent concurrency, and chain-of-thought reasoning. It is suitable for scenarios that require deep information gathering and structured analysis.
+[DeerFlow](https://github.com/bytedance/deer-flow) 是字节跳动开源的基于大语言模型（LLM）的 AI Agent 框架，专注于深度研究、信息检索与多智能体协作编排。\
+框架基于 LangGraph 构建，采用可配置的工作流引擎，支持规划模式、子智能体并发、思维链等高级特性，适用于需要深度信息搜集和结构化分析的场景。
 
-Current integration targets DeerFlow **2.0 `main` branch**. The DeerFlow official team has migrated the original Deep Research framework to the `main-1.x` branch for ongoing maintenance. Therefore, if you are using version 2.0, please refer to the official documentation and backend API of the `main` branch.
+当前适配面向 DeerFlow **2.0 `main` 分支**。DeerFlow 官方已将原始 Deep Research 框架迁移到 `main-1.x` 分支持续维护，因此如果你使用的是 2.0 版本，请以 `main` 分支的官方文档和后端 API 为准。
 
-LangBot currently supports DeerFlow as an `AI Capabilities` runner, bringing deep research and agent orchestration capabilities to your Chats.
+LangBot 目前支持将 DeerFlow 作为 `AI Capabilities`（AI 能力） 运行器接入聊天，为你的 Bot 带来深度研究和智能体编排能力。
 
-## Deploying DeerFlow
+## 部署 DeerFlow [#deploying-deerflow]
 
-Please follow the [DeerFlow Official Documentation](https://github.com/bytedance/deer-flow) to install, configure, and start the service:
+请根据 [DeerFlow 官方文档](https://github.com/bytedance/deer-flow) 完成服务的安装、配置与启动：
 
-- [DeerFlow GitHub Repository](https://github.com/bytedance/deer-flow)
-- [DeerFlow Website](https://deerflow.tech/)
-- [DeerFlow Configuration Documentation](https://github.com/bytedance/deer-flow/blob/main/backend/docs/CONFIGURATION.md)
+- [DeerFlow GitHub 仓库](https://github.com/bytedance/deer-flow)
+- [DeerFlow 官方网站](https://deerflow.tech/)
+- [DeerFlow 配置文档](https://github.com/bytedance/deer-flow/blob/main/backend/docs/CONFIGURATION.md)
 
-After deployment, please confirm that DeerFlow has started normally and note its gateway address. By default, the DeerFlow gateway address is `http://127.0.0.1:2026`.
+部署完成后，请确认 DeerFlow 已正常启动，并记下其网关地址。默认情况下，DeerFlow 网关地址为 `http://127.0.0.1:2026`。
 
-<Info title="Network Configuration Tips">
+<Info title="网络配置提示">
 
-- The `API Base URL` must start with `http://` or `https://`.
-- If LangBot and DeerFlow are deployed on the same host and both use Docker deployment, you can refer to the article: [Network Configuration Details](/en/workshop/network-details.html#langbot-and-message-platform-both-running-in-docker-containers). Please add the DeerFlow container to `langbot-network` when starting, and set the `API Base URL` in LangBot configuration to the container interconnection address, for example `http://deerflow-app:2026`.
-- If deployed on different hosts or containers, please replace `127.0.0.1` with the actual accessible intranet address, hostname, or domain of DeerFlow.
+- `API Base URL` 必须以 `http://` 或 `https://` 开头。
+
+- 若 LangBot 与 DeerFlow 部署在同一台主机且都使用 Docker 部署，可以参考文章：[网络配置详解](/en/workshop/network-details.html#langbot-and-message-platform-both-running-in-docker-containers)。请在启动 DeerFlow 时将其容器加入 `langbot-network`，并在 LangBot 配置中将 `API Base URL`（API 基础 URL） 设置为容器互通地址，例如 `http://deerflow-app:2026`。
+- 若部署在不同主机或容器上，请将 `127.0.0.1` 替换为 DeerFlow 实际可访问的内网地址、主机名或域名。
 
 </Info>
 
-## Configuring LangBot
+## 配置 LangBot [#configuring-langbot]
 
-Open the LangBot WebUI page, add a new Chat or switch to the `AI Capabilities` configuration page in an existing Chat.
+打开 LangBot WebUI 页面，添加一个新的聊天或在已有聊天中切换到 `AI Capabilities`（AI 能力） 配置页面。
 
 ![deerflow](/images/zh/deploy/pipelines/deerflow/creat_langbot_pipeline.png)
 
-1. Select `DeerFlow API` in `Runner`.
-2. In the runner configuration items, fill in:
-   - `API Base URL`: The API gateway address of the DeerFlow service, default `http://127.0.0.1:2026`.
-   - `API Key`: Optional. If your DeerFlow gateway uses Bearer Token authentication, you can enter the API Key here.
-   - `Assistant ID`: Corresponds to DeerFlow 2.0 LangGraph's `assistant_id`, default `lead_agent`.
-   - `Model Name Override`: Optional. Used to override the default model configured on the DeerFlow side. If DeerFlow has a model configured, this can be left empty.
-   - `Enable Thinking Mode`: When enabled, DeerFlow will return chain-of-thought content, which can be used to display the reasoning process.
-   - `Enable Planning Mode`: Corresponds to DeerFlow 2.0 runtime parameter `config.configurable.is_plan_mode`. When enabled, the Agent will formulate a research plan before execution.
-   - `Enable Sub-Agents`: Corresponds to DeerFlow 2.0 runtime parameter `config.configurable.subagent_enabled`. When enabled, allows the Agent to dispatch sub-agents to complete tasks in parallel.
-   - `Max Concurrent Sub-Agents`: Corresponds to DeerFlow 2.0 runtime parameter `config.configurable.max_concurrent_subagents`, only effective when sub-agents are enabled, default `3`.
-   - `Recursion Limit`: Corresponds to LangGraph's `recursion_limit`, controls the maximum recursion depth of the workflow, default `1000`.
-3. Click `Save` to complete the configuration.
+1. 在 `Runner`（运行器） 中选择 `DeerFlow API`。
+2. 在运行器的配置项中，填写：
+   - `API Base URL`（API 基础 URL）：DeerFlow 服务的 API 网关地址，默认 `http://127.0.0.1:2026`。
+   - `API Key`（API 密钥）：可选。若你的 DeerFlow 网关使用 Bearer Token 鉴权，可在此填写 API Key。
+   - `Assistant ID`：对应 DeerFlow 2.0 LangGraph 的 `assistant_id`，默认为 `lead_agent`。
+   - `Model Name Override`（模型名称覆盖）：可选。用于覆盖 DeerFlow 侧配置的默认模型。若 DeerFlow 已配置好模型，可留空。
+   - `Enable Thinking Mode`（启用思考模式）：开启后 DeerFlow 将返回思维链内容，可用于展示推理过程。
+   - `Enable Planning Mode`（启用计划模式）：对应 DeerFlow 2.0 运行时参数 `config.configurable.is_plan_mode`，开启后 Agent 会先制定研究计划再执行。
+   - `Enable Sub-Agents`（启用子智能体）：对应 DeerFlow 2.0 运行时参数 `config.configurable.subagent_enabled`，开启后允许 Agent 调度子智能体并行完成任务。
+   - `Max Concurrent Sub-Agents`（子智能体最大并发数）：对应 DeerFlow 2.0 运行时参数 `config.configurable.max_concurrent_subagents`，仅在启用子智能体时生效，默认 `3`。
+   - `Recursion Limit`（递归深度上限）：对应 LangGraph 的 `recursion_limit`，控制工作流的最大递归层数，默认 `1000`。
+3. 点击 `Save`（保存） 完成配置。
 
-<Info title="Configuration Suggestions">
+<Info title="配置建议">
 
-- It is only recommended to enable `Planning Mode` or `Sub-Agent` related options if the corresponding capabilities have been enabled on the DeerFlow side, otherwise the expected effects may not be achieved.
-- LangBot will send both the `config.configurable` runtime parameters recommended by DeerFlow 2.0 and retain backward-compatible legacy fields for easier integration with upstream recent versions.
+- 只有在 DeerFlow 侧已启用相应能力时，才建议开启 `Planning Mode`（计划模式） 或 `Sub-Agent`（子智能体） 相关选项，否则可能不会产生预期效果。
+- LangBot 会同时发送 DeerFlow 2.0 推荐的 `config.configurable` 运行时参数，并保留向后兼容的旧字段，便于对接上游近期版本。
 
 </Info>
 
-After completion, you can use DeerFlow in the Chat to complete deep research and intelligent Q&A.
+完成后，你即可在该聊天中使用 DeerFlow 完成深度研究和智能问答。
 
-## Frequently Asked Questions
+## 常见问题 [#frequently-asked-questions]
 
-- **Save failed or invocation error**: Please verify that the `API Key` and `API Base URL` are correct, and ensure the DeerFlow service has started normally.
-- **No expected content returned**: Please verify that the `Assistant ID` matches the actual available assistant in DeerFlow.
-- **Cannot select `DeerFlow API`**: Please verify that your current LangBot version supports this runner; if not supported, please upgrade to a version that includes the DeerFlow runner.
-- **Meaning of DeerFlow configuration items**: Please refer to the DeerFlow official documentation regarding runtime parameters and capabilities, or consult the DeerFlow community for recommended configurations.
+- **保存失败或调用报错**：请确认 `API Key`（API 密钥） 与 `API Base URL`（API 基础 URL） 是否正确，并确保 DeerFlow 服务已正常启动。
+- **未返回预期内容**：请确认 `Assistant ID` 是否与 DeerFlow 中实际可用的 assistant 一致。
+- **无法选择 `DeerFlow API`**：请确认当前 LangBot 版本是否已支持该运行器；若尚未支持，请升级到包含 DeerFlow 运行器的版本。
+- **DeerFlow 相关配置项含义**：请参考 DeerFlow 官方文档中关于运行时参数和能力的说明，或咨询 DeerFlow 社区获取建议配置。
 
-For more general Chat configuration instructions, please refer to [Modifying Chat Configuration](/en/usage/pipelines/readme).
+更多聊天通用配置说明，请参考[修改聊天配置](/en/usage/pipelines/readme)。

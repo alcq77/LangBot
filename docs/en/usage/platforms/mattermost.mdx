@@ -1,48 +1,48 @@
 ---
 title: "Mattermost"
-description: "Connect a Mattermost bot to LangBot and bring agents and workflows to your Mattermost server in minutes."
+description: "用 LangBot 接入 Mattermost 机器人，几分钟内将 智能体/工作流 接入 Mattermost 服务器。"
 icon: "/images/platforms/mattermost.svg"
 ---
 
 <Note>
-The screenshots below use the Chinese interface. Follow the corresponding menu items and fields described in the text.
+下方截图使用中文界面。请按照正文说明选择对应的菜单项和字段。
 </Note>
 
-## Create a bot account
+## 创建机器人账号 [#create-a-bot-account]
 
-Log in to your Mattermost instance (self-hosted or hosted by Mattermost). Click the `Mattermost icon` in the upper-left corner and select `Integrations` from the menu.
+登录Mattermost实例（自部署/官方皆可），点击左上角的`Mattermost icon`（Mattermost 图标），在下拉菜单中选择`Integrations`（集成）。
 
-![Open Integrations from the Mattermost menu](/images/zh/deploy/bots/mattermost/Mattermost_main_page.png)
+![从 Mattermost 菜单打开集成](/images/zh/deploy/bots/mattermost/Mattermost_main_page.png)
 
-On the Integrations page, select `Bot Accounts` in the left menu, then click `Add Bot Account` in the upper-right corner.
+进入集成页面后，在左侧菜单中选择`Bot Accounts`（机器人账号），点击右上角的 `Add Bot Account`（添加机器人账号）。
 
-![Open Bot Accounts and add a bot account](/images/zh/deploy/bots/mattermost/Mattermost_bot_account.png)
+![打开机器人账号页面并添加账号](/images/zh/deploy/bots/mattermost/Mattermost_bot_account.png)
 
-Choose a username for the bot.
+为机器人起一个用户名。
 
-![Enter the bot username](/images/zh/deploy/bots/mattermost/Mattermost_bot_add_new.png)
+![输入机器人用户名](/images/zh/deploy/bots/mattermost/Mattermost_bot_add_new.png)
 
-Set the role to `Member` (administrator-related features are not currently supported). Select `post:all` if you need direct messages, or select only `post:channels` if you only need public channels. Then click `Create Bot Account` in the lower-right corner.
+身份选择`Member`（成员）即可（暂不支持管理员相关功能），需要私聊选`post:all`，仅需要公共频道就只勾选`post:channels`，然后点击右下角的`Create Bot Account`（创建机器人账号）。
 
-![Select the bot role and posting permissions](/images/zh/deploy/bots/mattermost/Mattermost_bot_deploy.png)
+![选择机器人角色和发送权限](/images/zh/deploy/bots/mattermost/Mattermost_bot_deploy.png)
 
-Click the button to copy the token. It is shown only once, so save it securely. Then click `Done` in the lower-right corner.
+点击按钮复制令牌（只显示一次，记得保存），点右下角`Done`（完成）。
 
-![Copy the bot token before completing account creation](/images/zh/deploy/bots/mattermost/Mattermost_bot_token.png)
+![完成账号创建前复制机器人令牌](/images/zh/deploy/bots/mattermost/Mattermost_bot_token.png)
 
-## Configure the bot in LangBot
+## 配置LangBot机器人 [#configure-the-bot-in-langbot]
 
-Open LangBot Cloud or your self-hosted LangBot instance and follow the red arrows in the screenshot below:
+打开 LangBot Cloud 或自部署的 LangBot 实例，按下图中红箭头指示的顺序操作：
 
-- Hover over the `Bots` tab on the left and click the `+` icon that appears.
-- Enter a name in the `Bot Name` field.
-- Open the platform adapter dropdown and select `Mattermost`.
-- Enter the address of your Mattermost instance and the token for the bot account you just created.
-- (Optional) Disable streaming output if your Chat or AI provider does not support it.
-- Click `Submit` in the upper-right corner to open the bot editing page.
+- 光标移到左侧`Bots`（机器人）选项卡上，会显示一个加号`+`，点击加号
+- 给机器人起一个名字，输进`Bot Name`（机器人名称）的文本框
+- 点击平台适配器选择的选项框，在下拉菜单中选择`Mattermost`
+- 输入 Mattermost 实例的地址和刚才创建的机器人账号的令牌
+- （可选）如果你的聊天/AI供应商不支持流式输出，则关闭该选项
+- 点击右上角的 `Submit`（提交）后会进入编辑该机器人的界面
 
-![Add a Mattermost bot and enter the instance address and token in LangBot](/images/zh/deploy/bots/mattermost/Mattermost_langbot_add_new.png)
+![在 LangBot 中添加 Mattermost 机器人并输入实例地址和令牌](/images/zh/deploy/bots/mattermost/Mattermost_langbot_add_new.png)
 
-Bind an existing Chat, configure routing if needed, and click `Save` in the upper-right corner.
+绑定现有的聊天，以及配置路由（如果有需求的话），并点击右上角的 `Save`（保存）。
 
-![Bind a Chat and save the Mattermost bot configuration](/images/zh/deploy/bots/mattermost/Mattermost_langbot_deploy.png)
+![绑定聊天并保存 Mattermost 机器人配置](/images/zh/deploy/bots/mattermost/Mattermost_langbot_deploy.png)

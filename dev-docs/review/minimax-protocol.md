@@ -1,50 +1,39 @@
-# MiniMax requester compatibility
+# MiniMax 请求器兼容性
 
-Implementation reference: `https://platform.minimax.io/docs/api-reference/text-openai-api.md`
-(checked 2026-10-30).
+实现参考：`https://platform.minimax.io/docs/api-reference/text-openai-api.md`（2026-10-30 核对）。
 
-## Discovery and saved configurations
+## 发现与已保存的配置
 
-New MiniMax configurations use `https://api.minimax.io/v1`. Saved endpoints and
-manually selected model identifiers are not migrated or rewritten.
+新的 MiniMax 配置使用 `https://api.minimax.io/v1`。
+已保存端点和手动选择的模型标识不会被迁移或改写。
 
-Direct discovery recommends MiniMax-M3.1-Flash followed by MiniMax-M3, including
-when the direct service has no model-list endpoint (404). Authentication,
-rate-limit, and server errors still fail the scan. Documented capabilities and
-the 1,000,000-token context are defaults for these direct recommendations;
-advertised context lengths are retained.
+直接发现时优先推荐 MiniMax-M3.1-Flash，其次为 MiniMax-M3，
+包括直接服务没有模型列表端点（404）的情况。认证、限流和服务端错误依然会使扫描失败。
+文档所述能力与 1,000,000 token 上下文是这些直接推荐的默认值；保留服务声明的上下文长度。
 
-OpenRouter discovery never invents routes or replaces advertised metadata.
-All advertised Flash variants precede M3. Only known legacy MiniMax text
-families (M1/M2, MiniMax-01, abab) are removed from discovery; non-text entries,
-other vendors, custom identifiers, and future model families remain available.
-This filtering does not prevent saved/manual legacy models from being invoked.
+OpenRouter 发现不会凭空生成路由或替换服务公布的元数据。
+所有公布的 Flash 变体都排在 M3 之前。仅从发现结果移除已知旧版 MiniMax 文本模型系列
+（M1/M2、MiniMax-01、abab）；非文本条目、其他服务商、自定义标识及未来模型系列仍可用。
+这一过滤不会阻止调用已保存或手动配置的旧模型。
 
-## Thinking and conversation history
+## 思考与会话历史
 
-- Flash supports provider defaults, adaptive thinking (`enabled`), and
-  `low`, `medium`, `high`, `xhigh`, `max` effort; disabling is rejected locally.
-- M3 supports provider defaults, adaptive thinking, and disabled thinking.
-- The default policy sends no additional thinking, admission-tier, or
-  output-format parameters. Gateway requests keep the existing gateway protocol.
-- `remove_think` changes display text, not the assistant history sent back to
-  MiniMax. Both `reasoning_content` and the original inline `<think>` content are
-  retained, including when the next M3 request disables thinking.
+- Flash 支持服务商默认值、自适应思考（`enabled`），以及 `low`、`medium`、`high`、`xhigh`、
+  `max` 推理强度；本地拒绝禁用思考。
+- M3 支持服务商默认值、自适应思考和禁用思考。
+- 默认策略不发送额外思考、准入等级或输出格式参数。网关请求继续使用原有网关协议。
+- `remove_think` 仅更改显示文字，不更改发回 MiniMax 的助手历史。
+  `reasoning_content` 和原来的内联 `<think>` 内容均被保留，即使下一次 M3 请求禁用了思考。
 
-`minimax_raw_content` is internal provider metadata. Non-streaming responses
-store their original content before display filtering. Streaming responses
-buffer raw content and emit one complete snapshot at the finish event, or at
-normal iterator exhaustion when the finish event is absent. This matches Local
-Agent's opaque-field replacement semantics: only `reasoning_content` is a
-concatenated delta there. Sending raw-content deltas would silently retain only
-the last fragment. The internal field is removed during request conversion and
-is not replayed as content when the user switches to another provider.
+`minimax_raw_content` 是服务商内部元数据。非流式响应在显示过滤之前保存原始内容。
+流式响应缓冲原始内容，并在完成事件时发送一次完整快照；
+如果没有完成事件，则在迭代器正常耗尽时发送。这符合 Local Agent 对不透明字段的替换语义：
+只有 `reasoning_content` 是拼接的增量。发送原始内容增量会悄悄只保留最后一个片段。
+转换请求时移除内部字段；用户切换到另一服务商时，不会将该字段作为内容重放。
 
-## Regression coverage
+## 回归覆盖
 
-`tests/unit_tests/provider/test_minimax_protocol.py` covers real locked SDK
-serialization against mocked HTTP/SSE, saved endpoints and identifiers,
-thinking validation, image input, discovery failures and metadata, streaming
-termination, JSON history round trips, tool follow-ups, and provider switching.
-It makes no paid inference calls. The provider suite remains the shared-provider
-regression check; Python packaging is independent of frontend/runtime deployment.
+`tests/unit_tests/provider/test_minimax_protocol.py` 覆盖实际锁定 SDK 的序列化（针对模拟 HTTP/SSE）、
+已保存的端点及标识、思考校验、图像输入、发现错误及元数据、流式终止、JSON 历史往返、
+工具后续调用及服务商切换。测试不发起付费推理调用。
+服务商测试套件仍是共享服务商回归检查；Python 打包独立于前端/运行时部署。

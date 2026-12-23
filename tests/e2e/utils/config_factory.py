@@ -190,6 +190,23 @@ def create_minimal_config(tmpdir: Path, port: int = 15300, database_url: str | N
         'llm': [],  # Empty LLM models
     }
 
+    # Some Core fixtures intentionally strip the process environment; persist
+    # the disposable per-instance broker address and topic names in config as
+    # well. The same workdir is stable across restarts and historical upgrades.
+    if os.environ.get('LANGBOT_TEST_KAFKA_ISOLATE') == '1':
+        from tests.e2e.utils.kafka import prepare_test_kafka
+
+        queue_env = dict(os.environ)
+        prepare_test_kafka(queue_env, tmpdir)
+        config['pipeline_queue'] = {
+            'backend': 'kafka',
+            'bootstrap_servers': queue_env['LANGBOT_KAFKA_BOOTSTRAP_SERVERS'],
+            'topic': queue_env['LANGBOT_KAFKA_PIPELINE_TOPIC'],
+            'admission_topic': queue_env['LANGBOT_KAFKA_ADMISSION_TOPIC'],
+            'dead_letter_topic': queue_env['LANGBOT_KAFKA_DLQ_TOPIC'],
+            'group_id': queue_env['LANGBOT_KAFKA_GROUP_ID'],
+        }
+
     # Ensure data directory exists (LangBot expects config at data/config.yaml)
     data_dir = tmpdir / 'data'
     data_dir.mkdir(parents=True, exist_ok=True)

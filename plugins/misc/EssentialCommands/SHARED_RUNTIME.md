@@ -1,57 +1,44 @@
-# Shared runtime source candidate (SDK >=0.7.4)
+# 共享运行时源码候选版本（SDK >=0.7.4）
 
-This source declares `shared-runtime-v1` and `stateless-v1`. It is **not certified**
-and is not a claim of live acceptance. The exact archive requires independent
-review, signer approval, and two-Workspace invocation acceptance.
+本源码声明 `shared-runtime-v1` 和 `stateless-v1`。**尚未认证**，也不声称通过真实验收。
+具体归档包须独立审查、签名方批准及两个工作区的调用验收。
 
-## What is per invocation
+## 每次调用独立的数据
 
-- `get_language()` resolves the language from the invocation snapshot
-  (`self.get_config()`) on every call. It is never captured in `initialize()` or
-  in an instance field, so two installations of the same artifact digest render
-  their own language through one process object graph.
-- `initialize()` is no longer overridden: this plugin has no process-scoped
-  initialization and therefore no place where an (empty) shared config could be
-  mistaken for tenant configuration. Dedicated placement still works: inside a
-  command invocation the SDK binds the installation config, and outside one
-  `get_config()` falls back to the instance config the dedicated worker set.
-- Every command renders through `get_text(self.plugin.get_language(), ...)`;
-  nothing is stored on the plugin or the command objects.
+- `get_language()` 每次都从调用快照（`self.get_config()`）解析语言。
+  它不在 `initialize()` 或实例字段中捕获语言，因此同一制品摘要的两个安装能通过同一个进程对象图，
+  分别以自己的语言渲染内容。
+- 不再覆盖 `initialize()`：此插件没有进程范围初始化，因此不会将（为空的）共享配置误当成租户配置。
+  专属运行方式依然可用：SDK 在命令调用中绑定安装配置；在调用之外，
+  `get_config()` 回退到专属工作进程所设置的实例配置。
+- 每条命令通过 `get_text(self.plugin.get_language(), ...)` 渲染内容，
+  不在插件或命令对象上存储任何内容。
 
-## Import path handling
+## 导入路径处理
 
-- The plugin-root `i18n` module is still imported as a top-level module named
-  `i18n` (the layout the plugin ships with), but the `sys.path` entry that makes
-  it importable is now added **once**, in the guarded, idempotent insertion in
-  `components/__init__.py` (a package initializer runs exactly once per process,
-  before any command module body). The six command modules do not mutate
-  `sys.path` at import time any more.
-- One artifact digest runs in its own worker process, so the top-level `i18n`
-  name cannot be shadowed by another plugin.
+- 插件根目录的 `i18n` 模块仍以顶层模块 `i18n` 的名称导入（插件自带的布局），
+  但使该模块可导入的 `sys.path` 条目，现在仅在 `components/__init__.py` 中通过带保护的幂等插入
+  **添加一次**（包初始化器在每个进程中恰好执行一次，早于任何命令模块主体）。
+  六个命令模块均不再在导入时修改 `sys.path`。
+- 每个制品摘要在自己的工作进程中运行，因此顶层 `i18n` 名称不会被其他插件遮蔽。
 
-## What is binding-keyed and released on revocation
+## 按绑定标识保存、撤销时释放的数据
 
-- Nothing. The plugin keeps no tenant state in process memory, so
-  `on_installation_revoked()` is intentionally not overridden: there is no cache
-  or task registry to release. All tenant data (conversations, plugin/tool
-  manifests) comes from Host APIs inside the invocation.
+- 无。插件不在进程内存中保留租户状态，因此有意不覆盖 `on_installation_revoked()`：
+  没有需要释放的缓存或任务注册表。所有租户数据（会话、插件/工具清单）均来自调用内的 Host API。
 
-## Known limits
+## 已知限制
 
-- `language` must be a key of `i18n.TRANSLATIONS` (`en_US`, `zh_Hans`); other
-  values fall back to `en_US` inside `get_text`.
-- The `cmd` / `func` / `plugin` listings index the *other* plugins' manifest
-  `metadata.description` dict by the invocation language. A manifest that does
-  not provide that language raises `KeyError` (pre-existing behaviour, unchanged
-  by this revision).
-- No certification claim is made here.
+- `language` 必须为 `i18n.TRANSLATIONS` 的键（`en_US`、`zh_Hans`），
+  其他值在 `get_text` 中回退为 `en_US`。
+- `cmd` / `func` / `plugin` 列表根据调用语言索引其他插件清单中的 `metadata.description` 字典。
+  若某个清单缺少该语言，则抛出 `KeyError`（此前已有的行为，此版本未改变）。
+- 此处不声称已通过认证。
 
-## Evidence
+## 证据
 
-`tests/test_shared_runtime.py` drives two installation bindings through one
-plugin object and its real `Reset` / `Help` command components with the real SDK
-`bind_invocation` + `InstallationBinding` envelope: each installation renders
-its own language, the shared plugin object keeps no tenant attribute, and
-importing all six command modules adds at most one `sys.path` entry (the package
-initializer's). Every assertion in that file was executed against revision
-0.1.9 and fails there.
+`tests/test_shared_runtime.py` 使用真实 SDK 的 `bind_invocation` + `InstallationBinding`
+调用封装，使两个安装绑定通过同一插件对象及其真实 `Reset` / `Help` 命令组件运行：
+每个安装以自身语言渲染信息，共享插件对象不保留租户属性，
+导入全部六个命令模块最多新增一个 `sys.path` 条目（由包初始化器添加）。
+该文件中的每项断言均已在 0.1.9 修订版本上执行，并在该旧版本上失败。

@@ -211,9 +211,7 @@ class WorkflowService:
 
     async def _create(self, context, workflow_data, action):
         workspace_uuid = require_workspace_uuid(context)
-        from .workspace_limits import ensure_processor_capacity
-
-        await ensure_processor_capacity(self.ap, context, workspace_uuid, 'workflow', self)
+        from .workspace_limits import resource_admission
 
         workflow_uuid = str(uuid.uuid4())
         data = dict(workflow_data)
@@ -223,7 +221,10 @@ class WorkflowService:
         self.check_grants(context, None, values.get('graph'))
         values.setdefault('name', 'New Workflow')
         values.setdefault('emoji', '🔄')
-        async with self.ap.persistence_mgr.tenant_write_uow(workspace_uuid, operation='workflow.version'):
+        async with (
+            await resource_admission(self.ap, workspace_uuid, 'workflow'),
+            self.ap.persistence_mgr.tenant_write_uow(workspace_uuid, operation='workflow.version'),
+        ):
             await self.ap.persistence_mgr.execute_async(
                 sqlalchemy.insert(persistence_workflow.Workflow).values(
                     **values, uuid=workflow_uuid, workspace_uuid=workspace_uuid

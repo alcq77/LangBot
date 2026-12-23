@@ -1,134 +1,120 @@
-# n8n Workflow Agent
+# n8n 工作流 Agent
 
-Run an n8n workflow webhook as a LangBot Runner.
+以 LangBot Runner 方式运行 n8n 工作流 Webhook。
 
 [简体中文](readme/README_zh_Hans.md) · [日本語](readme/README_ja_JP.md)
 
-## Files
+## 文件
 
-For an authorized attachment, the JSON request keeps `attachments` metadata and adds `binary[ref]` containing `data` (base64), `fileName`, and `mimeType`. For example, an n8n Code node can return `[{ json: {}, binary: $json.body.binary }]` to pass these files to nodes that use n8n binary data. Requests are limited to 20 files, 10 MiB per file and 50 MiB total. Set `input-files-enabled=false` for workflows that only need refs, including workflows that read through the existing LangBot gateway.
+对于已授权附件，JSON 请求保留 `attachments` 元数据，并增加 `binary[ref]`，
+其中包含 `data`（base64）、`fileName` 和 `mimeType`。
+例如，n8n Code 节点可以返回 `[{ json: {}, binary: $json.body.binary }]`，把文件传给使用 n8n 二进制数据的节点。
+请求最多 20 个文件，单文件 10 MiB，总计 50 MiB。
+仅需引用（包括使用现有 LangBot 网关读取文件）的工作流可设置 `input-files-enabled=false`。
 
-To return a workbook, choose **Binary File** in n8n's **Respond to Webhook** node and set `Content-Disposition: attachment; filename="summary.xlsx"` to name it. The runner reads the response bytes (up to 10 MiB) and sends them to the original conversation if authorized. For smaller payloads, a JSON response may instead contain `{"binary":{"out":{"fileName":"summary.xlsx","mimeType":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","data":"<base64>"}}}`; the existing 1 Mi-character JSON response limit still applies. n8n storage IDs cannot be read as inline bytes. Set `output-files-enabled=false` to disable file replies. `response-handling=ignore` still closes the response without reading its body.
+如需回传工作簿，在 n8n 的 **Respond to Webhook** 节点选择 **Binary File**，
+通过 `Content-Disposition: attachment; filename="summary.xlsx"` 命名文件。
+Runner 读取响应字节（最多 10 MiB），获授权时发送到原会话。
+小文件也可以通过 JSON 响应返回，例如 `{"binary":{"out":{"fileName":"summary.xlsx","mimeType":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","data":"<base64>"}}}`；
+仍适用现有 1 Mi 字符的 JSON 响应上限。n8n 存储 ID 不能作为内联字节读取。
+设置 `output-files-enabled=false` 可禁用文件回复。`response-handling=ignore` 仍然关闭响应而不读取正文。
 
-## Runner ID
+## 运行器 ID
 
 `plugin:langbot-team/N8nAgent/default`
 
-## Configuration
+## 配置
 
-| Field | Type | Required | Default | Description |
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| webhook-url | string | yes | '' | n8n webhook URL |
-| auth-type | select | yes | none | Authentication type (none/basic/jwt/header) |
-| basic-username | string | no | '' | Basic auth username |
-| basic-password | secret | no | '' | Basic auth password |
-| basic-encoding | select | no | utf-8 | `utf-8` keeps the plugin default; `latin1` preserves native non-ASCII Basic credentials |
-| jwt-secret | secret | no | '' | JWT secret |
-| jwt-algorithm | string | no | HS256 | JWT algorithm |
-| header-name | string | no | '' | Custom header name |
-| header-value | secret | no | '' | Custom header value |
-| advanced-settings | boolean | no | false | Show timeout and response mapping controls |
-| timeout | integer | no | 120 | Request timeout (seconds) |
-| output-key | string | no | response | Response output key |
-| response-handling | select | no | reply | `reply` forwards HTTP 200 output; `ignore` accepts any HTTP 2xx without reading or forwarding its body |
-| langbot-assets-enabled | boolean | no | false | Register a short-lived LangBot asset token for each run and inject it into the webhook payload |
-| langbot-assets-gateway-host | string | no | 0.0.0.0 | Host for the local LangBot Asset Gateway |
-| langbot-assets-gateway-port | integer | no | 8765 | Port for the local LangBot Asset Gateway |
-| langbot-assets-gateway-request-timeout | integer | no | 60 | Timeout for individual gateway tool calls |
-| langbot-assets-token-ttl | integer | no | 3600 | Lifetime of each run token in seconds |
-| langbot-assets-input-name | string | no | langbot_asset_run_token | Webhook payload field that receives the run token |
+| webhook-url | string | 是 | '' | n8n Webhook URL |
+| auth-type | select | 是 | none | 认证类型（none/basic/jwt/header） |
+| basic-username | string | 否 | '' | Basic 认证用户名 |
+| basic-password | secret | 否 | '' | Basic 认证密码 |
+| basic-encoding | select | 否 | utf-8 | `utf-8` 保持插件默认值；`latin1` 保留原生非 ASCII Basic 凭据 |
+| jwt-secret | secret | 否 | '' | JWT 密钥 |
+| jwt-algorithm | string | 否 | HS256 | JWT 算法 |
+| header-name | string | 否 | '' | 自定义请求头名称 |
+| header-value | secret | 否 | '' | 自定义请求头值 |
+| advanced-settings | boolean | 否 | false | 展示超时及响应映射控件 |
+| timeout | integer | 否 | 120 | 请求超时（秒） |
+| output-key | string | 否 | response | 响应输出键 |
+| response-handling | select | 否 | reply | `reply` 转发 HTTP 200 输出；`ignore` 接受任意 HTTP 2xx，不读取或转发正文 |
+| langbot-assets-enabled | boolean | 否 | false | 为每次运行注册短期 LangBot 资源令牌并注入 Webhook 载荷 |
+| langbot-assets-gateway-host | string | 否 | 0.0.0.0 | 本地 LangBot 资源网关主机 |
+| langbot-assets-gateway-port | integer | 否 | 8765 | 本地 LangBot 资源网关端口 |
+| langbot-assets-gateway-request-timeout | integer | 否 | 60 | 单次网关工具调用超时 |
+| langbot-assets-token-ttl | integer | 否 | 3600 | 每次运行令牌的有效期（秒） |
+| langbot-assets-input-name | string | 否 | langbot_asset_run_token | 接收运行令牌的 Webhook 载荷字段 |
 
-## Response handling and native migration
+## 响应处理及原生运行器迁移
 
-- `reply` is the default and requires HTTP 200. It parses streaming `item`/`end`
-  objects, the configured JSON `output-key`, or plain text. JSON objects without
-  that key are serialized whole; arrays fall back to the original text.
-- `ignore` waits for HTTP response headers, accepts **all 2xx statuses**, closes
-  the response without reading its body, and completes without a chat reply.
-  It is **not** background fire-and-forget: configure n8n's Webhook to **Respond
-  Immediately**. Non-2xx responses and timeouts still fail.
-- `timeout` (default 120 seconds) bounds the entire webhook request, including
-  headers and reply body, in addition to HTTPX's per-phase timeout. Reply data is
-  capped at 1,048,576 characters, matching the native runner's runtime limit.
-- Ignored responses end the run immediately after acceptance. Asset tokens are
-  revoked then, so a background workflow **cannot** keep using the run's LangBot
-  resources. Leave `langbot-assets-enabled=false` unless callbacks are explicitly
-  authorized and finish before the webhook responds.
+- `reply` 为默认模式，要求 HTTP 200。解析流式 `item`/`end` 对象、配置的 JSON `output-key` 或纯文本。
+  没有该键的 JSON 对象完整序列化，数组回退为原文本。
+- `ignore` 等待 HTTP 响应头，接受**全部 2xx 状态码**，不读取正文即关闭响应，并且不回复聊天消息。
+  这**不是**后台发出即返回：应将 n8n Webhook 配置为 **Respond Immediately（立即响应）**。
+  非 2xx 响应及超时仍会导致失败。
+- `timeout`（默认 120 秒）限制整个 Webhook 请求，包括响应头及正文，并独立于 HTTPX 每阶段超时限制。
+  回复数据上限为 1,048,576 字符，与原生 Runner 的运行时限制一致。
+- 忽略响应时，受理后立即结束运行并撤销资源令牌，因此后台工作流**不能**继续使用本次运行的 LangBot 资源。
+  除非已显式授权回调并且确认它在 Webhook 响应之前完成，否则保持 `langbot-assets-enabled=false`。
 
-Configuration moves from `ai.n8n-service-api` to
-`ai.runner_config["plugin:langbot-team/N8nAgent/default"]`; this is pipeline Runner
-configuration, not plugin-instance settings. All eleven native fields retain
-their names, including `response-handling`. The placeholder webhook URL is no
-longer a default: an explicit working URL is required. Authentication remains
-none/Basic/JWT/custom-header, with JWT `sub=n8n-webhook` and one-hour expiry.
-Secrets are not trimmed. Error bodies and exception details are deliberately
-not echoed to chat/logs; use the n8n service's diagnostics to investigate errors.
+配置从 `ai.n8n-service-api` 移至 `ai.runner_config["plugin:langbot-team/N8nAgent/default"]`；
+这是流水线 Runner 配置，而非插件实例设置。所有 11 个原生字段保留名称，包括 `response-handling`。
+占位 Webhook URL 不再是默认值：必须明确提供有效 URL。
+认证仍支持 none/Basic/JWT/自定义请求头，JWT 使用 `sub=n8n-webhook`，有效期一小时。
+密钥不裁剪。错误正文及异常详情有意不回显到聊天或日志；请使用 n8n 服务的诊断功能调查错误。
 
-Native aiohttp Basic auth used Latin-1; HTTPX defaults to UTF-8. Both are now
-supported through `basic-encoding`. Keep the plugin default `utf-8` for existing
-plugin setups; select `latin1` when preserving native Basic-auth bytes, especially
-for non-ASCII credentials. ASCII credentials produce identical bytes in both.
-Encoding differences are not assumed to be a security improvement.
+原生 aiohttp Basic 认证使用 Latin-1，HTTPX 默认使用 UTF-8。
+现在通过 `basic-encoding` 支持两者。现有插件设置保留默认 `utf-8`；
+保留原生 Basic 认证字节时使用 `latin1`，特别是非 ASCII 凭据。
+ASCII 凭据在两种编码下生成相同字节。不假设编码差异是安全改进。
 
-The modern Host/SDK architecture is retained, with these explicit differences:
+保留现代 Host/SDK 架构，并明确以下差异：
 
-- The plugin streams each item rather than batching every eight native items;
-  Host delivery decides how the channel displays chunks. Incremental UTF-8
-  decoding preserves characters split across network packets.
-- Empty **reply** output remains an explicit `n8n.empty_response` failure rather
-  than a native empty message. It is never a failure in **ignore** mode.
-- `msg_create_time` is always present (default empty string); provided values,
-  including zero, are preserved. Business parameters come from
-  `ctx.adapter.extra.params`, not the old unrestricted `query.variables` object.
-- `external.conversation_id` and `external.session_id` live in Host conversation
-  state; generated IDs do not automatically reuse native session UUIDs. `user_id`
-  still derives from the SDK actor, whereas native used launcher/chat identity.
-  **These are identity/scope changes, not proven security improvements.** Existing
-  workflows require an explicit scoped state/identity migration or approved reset;
-  this change does not migrate state or claim remote conversation continuity.
-- Reserved identity fields cannot be overwritten by adapter parameters. HTTP
-  redirects are not followed automatically; configure the final webhook URL.
-- No native history/max-round loop is restored: native n8n sent current input,
-  not local-agent history. Host history/tools/knowledge callbacks are a separate,
-  opt-in capability; migration must not silently enable them.
+- 插件逐项流式发送，不再按原生每八条批量发送；Host 投递决定通道如何显示分片。
+  增量 UTF-8 解码保留跨网络数据包的分割字符。
+- 空 **reply** 输出仍是明确失败 `n8n.empty_response`，而不是原生空消息；**ignore** 模式绝不会因空输出失败。
+- `msg_create_time` 始终存在（默认空字符串），保留提供的值，包括零。
+  业务参数来自 `ctx.adapter.extra.params`，而非旧版不受限制的 `query.variables` 对象。
+- `external.conversation_id` 和 `external.session_id` 存放在 Host 会话状态中；
+  生成的 ID 不会自动复用原生会话 UUID。`user_id` 仍从 SDK actor 派生，而原生使用发起者/聊天身份。
+  **这些属于身份/作用域变化，而非已证明的安全改进。**
+  既有工作流需要显式执行带作用域的状态/身份迁移或获得批准的重置；
+  本变更不会迁移状态，也不声称远程会话能够连续运行。
+- 适配器参数不可覆盖保留的身份字段。不会自动跟随 HTTP 重定向，请配置最终 Webhook URL。
+- 不恢复原生历史/最大轮数循环：原生 n8n 发送的是当前输入，并非本地 Agent 历史。
+  Host 历史、工具与知识回调属于独立的显式启用能力；迁移不得静默启用它们。
 
-## LangBot Asset Callback Through n8n MCP Client Tool
+## 通过 n8n MCP Client Tool 回调 LangBot 资源
 
-n8n can call back into LangBot assets through the SDK Asset Gateway, the same
-mechanism the Dify runner uses. The gateway is a run-token-authorized MCP server
-(`POST /mcp`, JSON-RPC) that exposes the run-authorized LangBot tools:
-`langbot_list_assets`, `langbot_get_current_event`, `langbot_history_page`,
-`langbot_retrieve_knowledge`, `langbot_get_tool_detail`, and `langbot_call_tool`.
+n8n 可通过 SDK 资源网关回调 LangBot 资源，机制与 Dify Runner 相同。
+该网关是运行令牌授权的 MCP 服务（`POST /mcp`，JSON-RPC），暴露本次运行已授权的 LangBot 工具：
+`langbot_list_assets`、`langbot_get_current_event`、`langbot_history_page`、
+`langbot_retrieve_knowledge`、`langbot_get_tool_detail` 与 `langbot_call_tool`。
 
-### How it works
+### 工作原理
 
-1. When `langbot-assets-enabled` is true, this runner registers a short-lived,
-   run-scoped token before calling the webhook and injects it into the webhook
-   payload under `langbot-assets-input-name` (default `langbot_asset_run_token`).
-2. The n8n workflow consumes the webhook, reads that field, and passes it as the
-   `run_token` argument on every LangBot MCP tool call.
-3. The runner removes the token when the run ends. Tool calls without a valid
-   token are rejected by the gateway.
+1. 当 `langbot-assets-enabled` 为 true，Runner 在调用 Webhook 前注册短期运行作用域令牌，
+   将其注入 Webhook 载荷中的 `langbot-assets-input-name`（默认 `langbot_asset_run_token`）字段。
+2. n8n 工作流消费 Webhook，读取字段并在每次 LangBot MCP 工具调用时将其作为 `run_token` 参数传递。
+3. 运行结束时 Runner 移除令牌。网关拒绝无有效令牌的工具调用。
 
-The gateway accepts the token either via an `Authorization: Bearer` header or via
-a `run_token` tool-call argument. Because n8n credentials are static and cannot
-carry a per-run header, use the **`run_token` argument** approach (same as Dify).
+网关接受通过 `Authorization: Bearer` 请求头或 `run_token` 工具调用参数传递的令牌。
+因为 n8n 凭据是静态的，无法携带逐次运行的请求头，所以采用 **`run_token` 参数**方式（与 Dify 相同）。
 
-### Build the n8n workflow
+### 构建 n8n 工作流
 
-The n8n workflow behind the webhook must use an **AI Agent** node with an
-**MCP Client Tool** node attached:
+Webhook 背后的 n8n 工作流必须使用 **AI Agent** 节点，并连接 **MCP Client Tool** 节点：
 
-1. **Webhook** trigger node — receives the LangBot payload, including
-   `langbot_asset_run_token`. Respond when the last node finishes so the asset
-   callbacks happen inside the request window (before the token is revoked).
-2. **MCP Client Tool** node (n8n version >= 1.2, `defaultVersion` 1.3):
-   - Transport: **HTTP Streamable**.
-   - Endpoint: the public URL that routes to the gateway `/mcp`, e.g.
-     `https://example.com/mcp`.
-   - Authentication: **None** (the token travels as a tool argument, not a header).
-3. **AI Agent** node — attach the MCP Client Tool. In the system prompt, instruct
-   the agent to pass `run_token` on every LangBot tool call, for example:
+1. **Webhook** 触发节点：接收 LangBot 载荷，包括 `langbot_asset_run_token`。
+   最后一个节点完成时响应，使资源回调发生在请求时间窗口内（令牌撤销前）。
+2. **MCP Client Tool** 节点（n8n 版本 >= 1.2，`defaultVersion` 1.3）：
+   - 传输方式：**HTTP Streamable**。
+   - 端点：指向网关 `/mcp` 的公网 URL，例如 `https://example.com/mcp`。
+   - 认证：**None（无）**，令牌通过工具参数传递，而非请求头。
+3. **AI Agent** 节点：挂载 MCP Client Tool。
+   在系统提示词中告知 Agent 每次 LangBot 工具调用时传递 `run_token`，例如：
 
    ```text
    For every LangBot MCP tool call, set run_token exactly to:
@@ -137,12 +123,11 @@ The n8n workflow behind the webhook must use an **AI Agent** node with an
    assets for the current run.
    ```
 
-4. Return the agent output in the webhook response (streaming `type: item`/`end`
-   chunks, or a JSON object keyed by `output-key`).
+4. 在 Webhook 响应中返回 Agent 输出（流式 `type: item`/`end` 分片，或以 `output-key` 为键的 JSON 对象）。
 
-### Configure LangBot
+### 配置 LangBot
 
-Select the n8n runner on the LangBot pipeline and set:
+在 LangBot 流水线上选择 n8n Runner 并设置：
 
 ```text
 webhook-url = <your n8n webhook URL>
@@ -156,40 +141,40 @@ langbot-assets-token-ttl = 3600
 langbot-assets-input-name = langbot_asset_run_token
 ```
 
-The public MCP endpoint configured in the n8n MCP Client Tool node must route to
-this same gateway instance. The runner only injects the short-lived token into
-the webhook payload; it does not create or update the n8n MCP Client Tool node.
+n8n MCP Client Tool 节点配置的公网 MCP 端点必须指向同一个网关实例。
+Runner 只将短期令牌注入 Webhook 载荷，不会创建或更新 n8n MCP Client Tool 节点。
 
-### Limitations
+### 限制
 
-- n8n Cloud (and any n8n that cannot reach `localhost`) needs a public HTTPS URL
-  for the gateway `/mcp` endpoint. Temporary tunnel URLs are for testing only.
-- The run token is short-lived and run-scoped, injected only while LangBot calls
-  the webhook and revoked when the run finishes. The workflow must complete its
-  asset callbacks within the webhook request.
-- The gateway exposes only the assets permitted by the current run: current
-  event, history page, knowledge retrieval, tool detail, and tool call.
-- n8n's MCP Client Tool uses the official MCP SDK (`StreamableHTTPClientTransport`).
-  Verify the `initialize` + `tools/list` handshake against your gateway once when
-  setting it up.
+- n8n Cloud（以及任何无法访问 `localhost` 的 n8n）需要为网关 `/mcp` 提供公网 HTTPS URL。
+  临时隧道 URL 仅用于测试。
+- 运行令牌短期有效且限定于本次运行，只在 LangBot 调用 Webhook 时注入，并在运行完成时撤销。
+  工作流必须在 Webhook 请求期间完成资源回调。
+- 网关仅暴露本次运行允许的资源：当前事件、历史分页、知识检索、工具详情和工具调用。
+- n8n 的 MCP Client Tool 使用官方 MCP SDK（`StreamableHTTPClientTransport`）。
+  配置时与网关验证一次 `initialize` + `tools/list` 握手。
 
-## Legacy Runner
+## 旧版 Runner
 
-Migrated from `n8n-service-api` in LangBot.
+从 LangBot 中的 `n8n-service-api` 迁移而来。
 
-### Provider identity compatibility (`user-id-source`)
+### 服务商身份兼容（`user-id-source`）
 
-Per-pipeline Runner parameter, not plugin-global configuration. `sender` remains the default.
-A `sender` run whose Host actor is missing or empty is refused before any upstream request, instead of minting a per-run provider user; select `legacy-session` explicitly when a conversation-scoped provider user is intended.
-Explicit `legacy-session` preserves native provider identity using trusted Host run context only;
-missing identity fails before any upstream request, never falls back to the sender or business params.
-`legacy-session` uses `conversation.launcher_type` (`group`/`person`) plus `_` plus the exact `conversation.launcher_id`. Host must project the native Query.session launcher into those fields, including interaction/resume runs. Upgrade older Hosts that omit these fields for chat messages.
+流水线级 Runner 参数，而非插件全局配置。`sender` 仍为默认。
+若 `sender` 运行缺少 Host 行动主体或其值为空，则在任何上游请求前拒绝，
+而非生成逐次运行的服务商用户；如需会话作用域的服务商用户，请显式选择 `legacy-session`。
+显式 `legacy-session` 仅使用可信 Host 运行上下文来保留原生服务商身份；
+身份缺失时在任何上游请求前失败，不回退至发送者或业务参数。
+`legacy-session` 使用 `conversation.launcher_type`（`group`/`person`）加 `_`，再加原样的
+`conversation.launcher_id`。Host 必须将原生 Query.session 发起者投影到这些字段，包括交互和恢复运行。
+对于不为聊天消息提供这些字段的旧 Host，请升级。
 
-For a scheduled conversation without a launcher, `legacy-session` uses the group or person in the Host’s `delivery.reply_target`. Ordinary messages and resumed interactions still require a launcher.
+无发起者的定时会话中，`legacy-session` 使用 Host 的 `delivery.reply_target` 中的群组或个人。
+普通消息及恢复的交互仍需发起者。
 
-Provider conversation/session persistence remains Runner-owned. Configuration migration does not import old conversation IDs, threads, transcripts, pending forms or files; finish/cancel pending work or perform a separately authorized state migration. Changing identity on an existing stored provider conversation requires an explicit reset/migration decision.
+服务商会话持久化仍由 Runner 负责。配置迁移不会导入旧会话 ID、线程、对话记录、待处理表单或文件；
+请完成或取消待处理工作，或单独授权状态迁移。修改存储的已有服务商会话身份需显式决定重置或迁移。
 
+## 专属运行时部署
 
-## Dedicated runtime placement
-
-This release is unsigned and dedicated. Historical shared-runtime notes in [SHARED_RUNTIME.md](SHARED_RUNTIME.md) do not grant shared-worker eligibility.
+本版本未签名且为专属运行方式。[SHARED_RUNTIME.md](SHARED_RUNTIME.md) 中的历史共享运行说明不授予共享工作进程资格。

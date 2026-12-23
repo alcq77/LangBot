@@ -1,21 +1,21 @@
 ---
-title: "System Environment Settings"
-description: "Complete reference for LangBot config.yaml: API, concurrency, databases, storage, plugins, MCP, monitoring, and Box."
+title: "系统环境设置"
+description: "完整说明 LangBot config.yaml 的 API、并发、数据库、向量库、存储、插件、MCP、监控与 Box 配置。"
 ---
 
-LangBot runtime configuration lives in `data/config.yaml`. The first startup generates it from the default template. The example below is kept aligned with [`src/langbot/templates/config.yaml`](https://github.com/langbot-app/LangBot/blob/master/src/langbot/templates/config.yaml).
+LangBot 的运行配置位于 `data/config.yaml`。首次启动会从默认模板生成该文件；下面的示例与 LangBot 仓库中的 [`src/langbot/templates/config.yaml`](https://github.com/langbot-app/LangBot/blob/master/src/langbot/templates/config.yaml) 保持一致。
 
 <Info>
-Most self-hosted deployments only need to change public URLs, databases/vector stores, object storage, and Box Runtime. Keep capacity and Cloud safety limits at their defaults unless you understand their operational impact.
+大多数自部署用户只需要关注公网地址、数据库/向量库、对象存储与 Box Runtime。未理解用途的容量和 Cloud 安全上限建议保持默认值。
 </Info>
 
-## Workspace sandbox overrides
+## 工作区沙箱覆盖 [#workspace-sandbox-overrides]
 
-Workspace sandbox settings override deployment defaults. With a matching Core and `lbctl`, use `lbctl sandbox config reset --dry-run` to check prerequisites, then `lbctl sandbox config reset --yes` to clear the Workspace backend, E2B connection credentials and resource limits. New tasks inherit deployment defaults. Existing tasks retain their configuration snapshots.
+工作区沙箱设置覆盖部署默认配置。使用配套的 Core 和 `lbctl`，先运行 `lbctl sandbox config reset --dry-run` 检查前置条件，再运行 `lbctl sandbox config reset --yes` 清除工作区保存的后端、E2B 连接及凭据和资源限制。后续任务继承部署默认配置，已有任务保留配置快照。
 
-The API is `DELETE /api/v1/workspaces/current/sandbox`, with operation `workspace.sandbox.reset` and permission `workspace.update`. The response acknowledges the committed reset with `{reset: true}`. Read the inherited settings separately with GET. Repeating reset is supported. CLI readback also requires `workspace.view`.
+接口为 `DELETE /api/v1/workspaces/current/sandbox`，操作标识为 `workspace.sandbox.reset`，需要 `workspace.update` 权限。响应以 `{reset: true}` 确认重置提交，通过 GET 独立回读继承的配置，支持重复重置。CLI 写后回读还需要 `workspace.view` 权限。
 
-## Complete default configuration
+## 完整默认配置 [#complete-default-configuration]
 
 ```yaml
 api:
@@ -433,63 +433,63 @@ space:
     disable_telemetry: false
 ```
 
-## Configuration groups
+## 配置分组说明 [#configuration-groups]
 
-### API, WebUI, and invitations
+### API、WebUI 与成员邀请 [#api-webui-and-invitations]
 
-- `api.port` is the HTTP API and WebUI port. `api.webhook_prefix` is the public base URL used to generate platform callback URLs; production deployments normally set it to the HTTPS reverse-proxy origin.
-- Set `api.webui_url` when the browser UI and API use different origins. OAuth redirects trust only this server-side value and `webhook_prefix`, never request `Host` or `Origin` headers.
-- `api.global_api_key` authenticates the HTTP Service API and built-in MCP server through `X-API-Key` or `Authorization: Bearer`, without a login session or a database-backed `lbk_` key. Empty means disabled.
-- `workspace.invitations.public_web_url` controls invitation links and falls back to `api.webui_url`, then `api.webhook_prefix`.
-- `email` is the instance mail service shared by invitations and [alerts](/en/deploy/alerts). Choose `resend` or `smtp`, or leave `provider` empty for link-only invitations and no alert email. `workspace.invitations.email` from older releases is moved here on startup, and `WORKSPACE__INVITATIONS__EMAIL__*` variables keep working (the matching `EMAIL__*` wins).
-- `alerts.enabled` turns failure alerts off instance-wide; see [Alerts](/en/deploy/alerts).
+- `api.port` 是 HTTP API 与 WebUI 的端口。`api.webhook_prefix` 是生成平台回调 URL 使用的公网基础 URL；生产部署通常将它设置为 HTTPS 反向代理来源地址。
+- 浏览器 UI 和 API 使用不同来源时设置 `api.webui_url`。OAuth 重定向只信任这一服务端值及 `webhook_prefix`，绝不信任请求的 `Host` 或 `Origin` 头。
+- `api.global_api_key` 通过 `X-API-Key` 或 `Authorization: Bearer` 为 HTTP Service API 及内置 MCP 服务器认证，无需登录会话或数据库保存的 `lbk_` 密钥。为空表示禁用。
+- `workspace.invitations.public_web_url` 控制邀请链接，并依次回退至 `api.webui_url`、`api.webhook_prefix`。
+- `email` 是邀请及[告警](/en/deploy/alerts)共享的实例邮件服务。选择 `resend` 或 `smtp`，或者将 `provider` 留空，以便只生成邀请链接且不发送告警邮件。旧版 `workspace.invitations.email` 在启动时迁移至此，`WORKSPACE__INVITATIONS__EMAIL__*` 变量仍有效（匹配的 `EMAIL__*` 优先）。
+- `alerts.enabled` 在整个实例范围内关闭故障告警；参见[告警](/en/deploy/alerts)。
 
 <Warning>
-Treat the global API key, JWT secret, database credentials, S3 credentials, email-provider secrets, and E2B key as secrets. Prefer environment variables in production, never commit real values, and expose authenticated endpoints only over HTTPS.
+将全局 API 密钥、JWT 秘密、数据库凭据、S3 凭据、邮件服务商秘密及 E2B 密钥视为秘密。生产环境优先使用环境变量，绝不提交真实值，认证端点仅通过 HTTPS 暴露。
 </Warning>
 
-### Admission and capacity limits
+### 准入及容量限制 [#admission-and-capacity-limits]
 
-- `concurrency` bounds running and queued Chat work globally and per Workspace.
-- `webhooks` bounds enabled destinations per Workspace and instance-wide outbound requests. Full request admission fails open rather than retaining an unbounded task queue.
-- `cloud.directory` contains operational safety ceilings for one logical Cloud instance, not subscription entitlements. Oversized authoritative directory updates are rejected atomically instead of being truncated. Most self-hosted deployments should keep these defaults.
-- `system.blocking_executor`, `task_retention`, `session_retention`, `websocket_retention`, and `response_limits` bound process-local workers, cached records, sockets, and upstream output.
-- Values under `system.limitation` are instance limits; `-1` means unlimited. `force_box_session_id_template` is intended for SaaS sandbox confinement and should remain empty for normal self-hosting.
+- `concurrency` 限制全局及每 Workspace 运行中与排队中的 Chat 工作。
+- `webhooks` 限制每 Workspace 的已启用目的地及全实例出站请求。当请求准入槽位占满时，采用 fail-open 方式，而非保留无界任务队列。
+- `cloud.directory` 包含单一逻辑 Cloud 实例的运行安全上限，而非订阅权益。超大的权威目录更新原子拒绝，而非截断。大多数自部署应保留默认值。
+- `system.blocking_executor`、`task_retention`、`session_retention`、`websocket_retention` 和 `response_limits` 限制进程本地 worker、缓存记录、socket 及上游输出。
+- `system.limitation` 下的值为实例限制；`-1` 表示不限。`force_box_session_id_template` 用于 SaaS 沙箱限制，普通自部署应留空。
 
-### Databases and vector stores
+### 数据库与向量存储 [#databases-and-vector-stores]
 
-- `database.use` selects SQLite or PostgreSQL. A non-empty `database.postgresql.url` overrides the structured connection fields and preserves TLS/query options.
-- PostgreSQL pool and timeout settings bound shared runtime resources. `database.cloud_migration.operator_dsn_env` names the environment variable containing the operator-only migration DSN; keep that role separate from the runtime role.
-- Set `vdb.use: none` to disable vector storage for the instance. Text-only LangRAG uses SQLite FTS5 or a PostgreSQL GIN index. Keep the existing backend if any knowledge base or plugin still uses vectors.
-- `vdb.use` selects the vector backend. Configure only the selected backend. `runtime_cache_limit` bounds process-local collection/index handles.
-- SeekDB, Milvus and Valkey Search are optional dependencies that neither the default installation nor the default image includes. For `vdb.use: seekdb` / `milvus` / `valkey_search`, run `lbctl install --extra seekdb` (or `milvus`, `valkey`) for the one-line (lbctl native) install, `uv sync --extra seekdb` (or `milvus`, `valkey`) for a source deployment, `uvx --from 'langbot[seekdb]@latest' langbot` (or `[milvus]`, `[valkey]`) for a package deployment, and switch the `langbot` service to the matching image tag for Docker/Kubernetes, such as `rockchin/langbot:latest-seekdb`, `latest-milvus` or `latest-valkey`. Chroma, Qdrant and pgvector need nothing extra.
-- `vdb.pgvector.use_business_database` reuses `database.postgresql`; `allowed_dimensions` controls the partial ANN indexes created by release migrations.
-- Valkey Search requires a Valkey server with the Search module, such as `valkey/valkey-bundle:9.1.0`.
+- `database.use` 选择 SQLite 或 PostgreSQL。非空 `database.postgresql.url` 覆盖结构化连接字段并保留 TLS/查询选项。
+- PostgreSQL 连接池及超时设置限制共享 Runtime 资源。`database.cloud_migration.operator_dsn_env` 指定包含仅运营者迁移 DSN 的环境变量；将该角色与 Runtime 角色分开。
+- 设置 `vdb.use: none` 禁用实例向量存储。纯文本 LangRAG 使用 SQLite FTS5 或 PostgreSQL GIN 索引。如果任一知识库或插件仍使用向量，则保留已有后端。
+- `vdb.use` 选择向量后端。仅配置实际选中的后端。`runtime_cache_limit` 限制进程内集合/索引句柄。
+- SeekDB、Milvus 与 Valkey Search 是可选依赖，默认安装和默认镜像都不包含。选用 `vdb.use: seekdb` / `milvus` / `valkey_search` 时，一行命令安装（lbctl 原生部署）运行 `lbctl install --extra seekdb`（或 `milvus`、`valkey`），源码部署运行 `uv sync --extra seekdb`（或 `milvus`、`valkey`），包部署运行 `uvx --from 'langbot[seekdb]@latest' langbot`（或 `[milvus]`、`[valkey]`），Docker/Kubernetes 部署将 `langbot` 服务切换至匹配的镜像标签，如 `rockchin/langbot:latest-seekdb`、`latest-milvus` 或 `latest-valkey`。Chroma、Qdrant 和 pgvector 无需额外依赖。
+- `vdb.pgvector.use_business_database` 复用 `database.postgresql`；`allowed_dimensions` 控制发布迁移创建的部分 ANN 索引。
+- Valkey Search 要求带 Search 模块的 Valkey 服务器，例如 `valkey/valkey-bundle:9.1.0`。
 
-### Storage, plugins, MCP, and monitoring
+### 存储、插件、MCP 与监控 [#storage-plugins-mcp-and-monitoring]
 
-- `storage.max_object_read_bytes` caps objects materialized into Core memory. Cleanup limits bound file scans, and `s3.max_concurrency` bounds synchronous boto3 operations delegated to worker threads.
-- `plugin.tool_call_timeout_seconds` (default `180`, env `PLUGIN__TOOL_CALL_TIMEOUT_SECONDS`) is the maximum duration of one plugin tool call. Raise it for long-running tools; the Plugin Runtime applies it to the plugin call when the Runtime supports it (older Runtimes keep 180 seconds). Tools called by an Agent (e.g. LocalAgent) no longer have a separate 180-second cap: a call may use the rest of the run's execution timeout (LocalAgent advanced setting "Timeout", default 300 seconds). For 3–5 minute tools, raise both that value and this one (MCP tools use their own timeout setting).
-- `plugin.worker` defines hard per-installation and instance-wide budgets. Plugin manifests cannot raise them. Restart-window settings suppress Runtime restart storms.
-- `mcp.lifecycle_concurrency` bounds MCP startup/shutdown bursts. `mcp.stdio.enabled` can disable local stdio transports without disabling HTTP/SSE MCP servers.
-- Monitoring query and cleanup limits prevent large pages, exports, offsets, or backlogs from monopolizing memory or PostgreSQL.
+- `storage.max_object_read_bytes` 限制读取至 Core 内存的对象。清理限制限定文件扫描，`s3.max_concurrency` 限制委托给 worker 线程的同步 boto3 操作。
+- `plugin.tool_call_timeout_seconds`（默认 `180`，环境变量 `PLUGIN__TOOL_CALL_TIMEOUT_SECONDS`）是单次插件工具调用的最长时间。长耗时工具可调大；Plugin Runtime 支持该字段时，对插件调用应用它（旧版 Runtime 仍为 180 秒）。Agent（如 LocalAgent）调用的工具不再有独立 180 秒上限：一次调用可以用完本次运行剩余执行超时（LocalAgent 高级设置“Timeout（超时）”，默认 300 秒）。对于 3–5 分钟的工具，请同时调大这两个值（MCP 工具有其自身超时设置）。
+- `plugin.worker` 定义每安装及实例范围的硬预算。插件清单无法提高预算。重启窗口设置抑制 Runtime 重启风暴。
+- `mcp.lifecycle_concurrency` 限制 MCP 启停突发。`mcp.stdio.enabled` 可禁用本地 stdio 传输，不禁用 HTTP/SSE MCP 服务器。
+- 监控查询及清理限制防止大分页、导出、offset 或积压独占内存或 PostgreSQL。
 
-### Box sandbox
+### Box 沙箱 [#box-sandbox]
 
-- `box.enabled` is the master switch. Disabling it also disables native sandbox tools, Skill add/edit, and stdio MCP, while read-only Skill listing and HTTP/SSE MCP remain available.
-- `box.backend` selects `local`, `docker`, `nsjail`, or `e2b`; `runtime.endpoint` connects an external WebSocket Runtime.
-- `box.limits` bounds sessions, processes, workspace scans, retained admission fences, and RPC file size.
-- `box.admission` is the Cloud v2 hard-admission policy. OSS defaults to `required: false`; Chats, Workspace entitlements, and tool calls cannot relax Runtime-owned limits.
-- `box.local` controls the security profile, custom image, and optional workspace disk quota. Box Runtime manages private session workspaces internally and exchanges files with Core over authenticated RPC.
-- `box.default_memory_mb` is the default nsjail cgroup limit for each stdio MCP process. Node.js MCP servers usually need more memory than Python servers; too little commonly produces exit code `137`.
+- `box.enabled` 是总开关。关闭后同时禁用原生沙箱工具、Skill 添加/编辑和 stdio MCP；只读 Skill 列表及 HTTP/SSE MCP 仍可用。
+- `box.backend` 选择 `local`、`docker`、`nsjail` 或 `e2b`；`runtime.endpoint` 连接外部 WebSocket Runtime。
+- `box.limits` 限制会话、进程、Workspace 扫描、保留的准入栅栏及 RPC 文件大小。
+- `box.admission` 是 Cloud v2 硬准入策略。OSS 默认为 `required: false`；Chat、Workspace 权益及工具调用不能放宽 Runtime 所有的限制。
+- `box.local` 控制安全 profile、自定义镜像及可选 Workspace 磁盘配额。Box Runtime 在内部管理会话私有工作区，并通过已认证 RPC 与 Core 交换文件。
+- `box.default_memory_mb` 是每个 stdio MCP 进程的默认 nsjail cgroup 上限。Node.js MCP 服务器通常比 Python MCP 服务器需要更多内存；内存过少常产生退出码 `137`。
 
-### LangBot Space
+### LangBot Space [#langbot-space]
 
-`space.url`, `models_gateway_api_url`, and `oauth_authorize_url` control Space OAuth/API and MaaS endpoints. The two `disable_*` flags independently disable model service use and telemetry.
+`space.url`、`models_gateway_api_url` 和 `oauth_authorize_url` 控制 Space OAuth/API 及 MaaS 端点。两个 `disable_*` 标志独立禁用模型服务使用及遥测。
 
-## Environment-variable overrides
+## 通过环境变量设置 [#environment-variable-overrides]
 
-Convert a nested key to uppercase and join levels with double underscores:
+任何嵌套配置都可以转换为“大写 + 双下划线”环境变量：
 
 - `API__PORT` → `api.port`
 - `WORKSPACE__INVITATIONS__PUBLIC_WEB_URL` → `workspace.invitations.public_web_url`
@@ -501,34 +501,34 @@ Convert a nested key to uppercase and join levels with double underscores:
 - `MCP__STDIO__ENABLED` → `mcp.stdio.enabled`
 - `BOX__DEFAULT_MEMORY_MB` → `box.default_memory_mb`
 
-At startup, LangBot applies these overrides and writes the resulting configuration to `data/config.yaml`.
+启动时，LangBot 会读取环境变量、应用对应配置，并写入 `data/config.yaml`。
 
-For SQLite, `DATABASE__SQLITE__EXPERIMENTAL_WRITE_QUEUE` accepts `split` (separate status queue), `artifact_ledger` (Artifact and Ledger only), `true` (shared queue), or `false` (off), regardless of the previous YAML value. To change a persisted mode, set a new override or remove it and edit the YAML; removing the variable alone keeps the last saved mode.
+SQLite 的 `DATABASE__SQLITE__EXPERIMENTAL_WRITE_QUEUE` 支持 `split`（独立状态队列）、`artifact_ledger`（仅 Artifact 和 Ledger）、`true`（共享队列）和 `false`（关闭），不受原 YAML 值类型影响。要修改已保存的模式，请设置新的覆盖值，或移除环境变量后编辑 YAML；只移除环境变量会保留上次保存的模式。
 
 <Note>
-In Docker deployments, set unified `BOX__*` variables on the `langbot` service. LangBot sends Box configuration to `langbot_box` through INIT RPC; variables set directly on `langbot_box` are not read.
+Docker 部署中，统一把 `BOX__*` 环境变量设置在 `langbot` 服务上。LangBot 会通过 INIT RPC 将 Box 配置传给 `langbot_box`；直接在 `langbot_box` 服务上设置 这些变量 不会被读取。
 </Note>
 
-## Optional telemetry
+## 可选遥测 [#optional-telemetry]
 
-Telemetry is enabled by default and can be disabled.
+遥测默认开启，可以关闭。
 
-Set the following in the existing `space` section of `data/config.yaml`, preserve other settings, and restart LangBot:
+在 `data/config.yaml` 的现有 `space` 节点中设置以下值，保留其他配置，然后重启 LangBot：
 
 ```yaml
 space:
   disable_telemetry: true
 ```
 
-This switch disables product telemetry (including heartbeats and execution records) and survey fetching. Use an unquoted YAML boolean. To restore the default, set it to `false` and restart. Cloud Plugin Runtime operational health reporting is controlled separately by `plugin.runtime_ops.enabled`.
+此开关统一关闭产品遥测（包括心跳和执行记录），并关闭问卷获取。使用 YAML 布尔值，不要加引号。恢复默认开启状态时，改回 `false` 并重启。Cloud 的 Plugin Runtime 运维健康上报由独立的 `plugin.runtime_ops.enabled` 控制。
 
-If `SPACE__DISABLE_TELEMETRY` is set in your deployment, it overrides the file at startup; update or remove it too. Recreate containers when changing their environment. In Cloud, the instance operator controls this setting for every Workspace in the instance. It does not disable the bot or change privacy settings of messaging platforms, model providers or plugins.
+如果部署设置了 `SPACE__DISABLE_TELEMETRY`，该环境变量会在启动时覆盖文件设置；请同时修改或移除它。容器环境变量改变后需要重新创建容器。Cloud 由实例运维方配置，对该实例所有工作区生效。此设置不影响机器人正常运行，也不修改消息平台、模型提供商或插件自身的隐私设置。
 
-### Per-event execution chains
+### 单事件执行链路 [#per-event-execution-chains]
 
-Current 4.11 execution telemetry defaults to full reporting of eligible executions, covering platform events, routing, Chat / Agent / plugin event processors, and the platform API and tool calls they cause. Each completed node generates a record, followed by a closure record when the execution ends; Space reconstructs the chain. These are the defaults in the same `space` section; restart after changing them:
+4.11 当前默认对符合上报条件的执行全量记录，包括平台事件、路由、聊天 / Agent / 插件事件处理器，以及由此触发的平台 API 和工具调用。每个完成的节点生成一条记录，执行结束再生成一条结束记录，由 Space 重组链路。以下为同一 `space` 节点下的默认配置，修改后重启生效：
 
-Platform events without a matching business route, or ignored by a `discard` rule with no matching plugin subscription, upload no execution records. Local logs and monitoring keep their existing behavior. Matching subscriptions, valid interaction resumptions and independent WebUI/API/Chat calls remain eligible, as do unavailable targets, execution failures or Chat filtering after a route matches. Eligibility is checked before sampling; neither Cloud's `all` nor failure fallback bypasses it. A Core upgrade is required.
+平台事件未命中业务路由，或被 `discard` 规则忽略且没有匹配的插件订阅时，整条事件不上报。本地日志和监控保留原有行为。插件订阅匹配、有效交互恢复及独立 WebUI/API/聊天调用仍可上报；命中后的目标不可用、运行失败或聊天内部过滤也保留。该过滤在采样之前执行，Cloud 的 `all` 和失败兜底都不能绕过它，需要升级 Core 才能生效。
 
 ```yaml
 space:
@@ -537,19 +537,19 @@ space:
   telemetry_flush_seconds: 180  # Execution record buffer flush interval, in seconds
 ```
 
-The community edition supports these modes:
+社区版的模式行为如下：
 
-| Mode | Reporting behavior |
+| 模式 | 上报行为 |
 |---|---|
-| `all` | Default; records nodes and closure records for every eligible execution |
-| `sampled` | Makes one stable hash decision from the event identity for all records of that execution; excluded executions that fail still report a closure, without recovering skipped nodes |
-| `failures` | Omits nodes for ordinary executions; reports closures only for failure, cancellation, timeout or a recorded chain failure reason |
-| `off` | Reports neither nodes nor closures; no independent window counters continue, while heartbeats remain controlled by `disable_telemetry` |
+| `all` | 默认值，记录所有符合上报条件的执行的节点和结束记录 |
+| `sampled` | 按事件标识的稳定哈希决定是否保留，同一次执行共享采样决定；未命中的失败执行仍上报结束记录，但不追补节点 |
+| `failures` | 普通执行不保留节点，只上报失败、取消、超时或有链路失败原因的结束记录 |
+| `off` | 不上报执行节点和结束记录，也没有独立的窗口计数继续上报；心跳仍由 `disable_telemetry` 控制 |
 
-WebUI debug runs are retained with a debug flag in `all`, `sampled` and `failures`; `off` or `disable_telemetry: true` stops their upload. **Cloud always uses `all` while product telemetry is enabled and does not apply the sampling mode configured above**; the instance operator can still disable product telemetry with the main switch.
+WebUI 调试执行在 `all`、`sampled` 和 `failures` 下均保留并带有调试标记；`off` 或 `disable_telemetry: true` 会停止其上报。**Cloud 在产品遥测启用时固定使用 `all`，不采用上述采样模式配置**；实例运维方仍可使用总开关关闭产品遥测。
 
-`execution_trace_sample` accepts integers from 1 to 100000; `telemetry_flush_seconds` accepts integers from 1 to 86400. Invalid values fall back to 20 and 180 respectively, and an invalid mode falls back to `all`. Sampling does not select exactly every N-th execution in sequence.
+`execution_trace_sample` 接受 1–100000 的整数；`telemetry_flush_seconds` 接受 1–86400 的整数。无效值分别回退为 20 和 180，无效的模式回退为 `all`。抽样不是严格按顺序每 N 条保留一条。
 
-Each flush sends at most 128 records and the buffer holds at most 512. Failed sends remain buffered for retries; a full buffer drops the oldest records, so full reporting does not guarantee complete delivery. Active Workspaces first send a heartbeat about 30 seconds after startup, then daily in ordinary deployments or every 5 minutes in Cloud runtime. Raw execution records are cleaned up in batches using a 30-day window; backlogs can delay deletion.
+每次刷新最多发送 128 条，缓冲最多 512 条；发送失败保留重试，缓冲满时丢弃最旧记录，因此全量模式也不保证完整送达。活跃工作区在启动约 30 秒后首次发送心跳，此后普通部署每天一次，Cloud runtime 每 5 分钟一次。执行原始记录按 30 天窗口分批清理，积压可能延迟删除。
 
-See [Data Collection Policy](../insight/data-collection-policy).
+参见[数据收集政策](../insight/data-collection-policy)。

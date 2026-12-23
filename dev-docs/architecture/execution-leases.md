@@ -1,22 +1,45 @@
-# Host execution leases
+# Host 执行租约
 
-A leased execution is a running `agent_run` started by the Host (`queue_name IS NULL`), or a `pending` `monitoring_messages` record. The row stores its Host process (`execution_owner_id`, a UUID chosen when the process starts) and an expiry (`execution_lease_expires_at`). While the owner is alive it keeps renewing the expiry. Once the expiry passes, any Host may mark the row as interrupted: the run becomes `failed` with `Execution interrupted: the LangBot host stopped renewing its lease.`, and the message becomes `error` with an `ExecutionInterrupted` monitoring error. Readers treat a `pending` message as live only while its lease is unexpired.
+带租约的执行是 Host 启动的运行中 `agent_run`（`queue_name IS NULL`），或者
+`pending` 状态的 `monitoring_messages` 记录。
+该记录保存其 Host 进程（`execution_owner_id`，进程启动时选定的 UUID）和过期时间（`execution_lease_expires_at`）。
+只要所有者存活，就会持续续期。一旦过期，任何 Host 都可将记录标记为中断：
+运行变为 `failed`，错误为 `Execution interrupted: the LangBot host stopped renewing its lease.`；
+消息变为 `error`，带有 `ExecutionInterrupted` 监控错误。
+读取方仅在租约未过期时将 `pending` 消息视为活跃。
 
-## Why there is a scope registry
+## 为何需要作用域注册表
 
-Before LANG-326, each maintenance pass walked every active Workspace binding. Each Workspace cost one binding validation and two tenant transactions, run one after another. On cloud (about 3,000 Workspaces) one pass took about 140–150 s, which is longer than the 120 s lease. As a result, any execution longer than about two minutes was reaped by its own live Host. Its `finalize_run` then failed with `Cannot transition terminal run ... from failed to completed`, and the user saw "Request failed" even though the reply had been generated.
+LANG-326 之前，每次维护扫描所有活跃工作区绑定。
+每个工作区需执行一次绑定校验及两个租户事务，依次进行。
+云端（约 3,000 个工作区）每次扫描耗时约 140–150 秒，长于 120 秒租约。
+因此超过约两分钟的执行都会被自身仍存活的 Host 回收。
+之后其 `finalize_run` 因 `Cannot transition terminal run ... from failed to completed` 失败，
+用户即使已经生成回复也只能看到“Request failed”。
 
-## Design
+## 设计
 
-`execution_lease_scopes(owner_id, workspace_uuid, expires_at, generation)` is a global table with no row-level security. It names only a Host owner and a Workspace. Rows in it mean "this owner may hold leased rows in this Workspace".
+`execution_lease_scopes(owner_id, workspace_uuid, expires_at, generation)` 是没有行级安全的全局表，
+只指定 Host 所有者及工作区。其记录表示“此所有者可能在该工作区持有带租约记录”。
 
-- **Registration.** `register_execution_scope()` runs before the leased row is written, in its own short transaction, so a crash can never leave a leased row that no scope points at. It is an upsert that increments `generation`. Repeated registrations within one tick (20 s) are answered from memory.
-- **Tick** (every 20 s; lease 120 s):
-  1. Renew all of this owner's unexpired scopes with one `UPDATE`.
-  2. For each of the owner's scopes, with at most 4 at a time, run one tenant transaction per model. That transaction renews the owner's rows, reaps expired rows in the Workspace, and checks whether the owner still holds live rows there. A scope with no live rows and no registration in the last lease period is deleted, but only if its `generation` is unchanged.
-  3. Reap at most 50 expired scopes, which belong to dead or stalled Hosts. Before touching a Workspace, check its binding. If the Workspace belongs to another instance or is fenced, postpone the scope by 10 minutes. If the Workspace no longer exists, drop the scope. Delete a scope only after its owner has no live rows left in that Workspace.
-- **Cost.** A tick costs O(Workspaces with in-flight executions on this Host + expired scopes), independent of the total number of Workspaces. Ticks never list Workspace bindings. The loop logs a warning when a tick takes longer than one third of the lease.
-- **Expired leases are never adopted.** If an owner's lease lapsed, for example because its event loop stalled, its rows may already be reaped. When that owner later finishes the run, `finalize_run` may replace its own `failed`/interrupted state with the real outcome. This applies only when `execution_owner_id` is the current process. A different Host can never resurrect a run.
-- **Upgrade.** Migration `0046_execution_lease_scopes` backfills scopes for rows that are already leased, so executions orphaned by the previous process stay reapable.
+- **注册。** `register_execution_scope()` 在写入带租约记录之前运行，使用独立短事务，
+  因此进程崩溃不会遗留无作用域指向的带租约记录。它通过 upsert 增加 `generation`。
+  同一轮（20 秒）内的重复注册由内存响应。
+- **定时轮询**（每 20 秒；租约 120 秒）：
+  1. 使用一次 `UPDATE` 为此所有者所有未过期作用域续期。
+  2. 对该所有者的每个作用域（最多同时处理 4 个），按模型运行一个租户事务。
+     该事务为所有者记录续期，回收工作区内已过期记录，并检查所有者是否仍有活跃记录。
+     对没有活跃记录且上一租约周期无注册的作用域，只有在其 `generation` 未改变时才删除。
+  3. 回收最多 50 个已过期作用域（属于死亡或停滞的 Host）。
+     接触工作区之前检查其绑定；属于其他实例或处于隔离屏障时将作用域推迟 10 分钟；
+     工作区不存在则移除作用域。仅在所有者不再持有该工作区的活跃记录后删除作用域。
+- **成本。** 一次轮询的复杂度为 O（此 Host 在途执行所涉及工作区数 + 已过期作用域数），
+  与工作区总数无关。轮询从不列出工作区绑定。单次轮询超出租约三分之一时长，循环记录警告。
+- **绝不接管已过期租约。** 如果所有者租约失效（例如事件循环停滞），其记录可能已被回收。
+  该所有者稍后结束运行时，`finalize_run` 可将自身 `failed`/中断状态替换为实际结果。
+  仅当 `execution_owner_id` 指向当前进程时适用。其他 Host 永远不可复活已结束运行。
+- **升级。** 迁移 `0046_execution_lease_scopes` 为已经带租约的记录回填作用域，
+  因而此前进程遗留的孤立执行仍可回收。
 
-Tests: `tests/unit_tests/test_execution_lease_scopes.py` (SQLite) and `tests/integration/persistence/test_execution_lease_scopes_postgres.py`.
+测试：`tests/unit_tests/test_execution_lease_scopes.py`（SQLite）
+及 `tests/integration/persistence/test_execution_lease_scopes_postgres.py`。

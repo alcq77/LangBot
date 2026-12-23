@@ -1,149 +1,136 @@
-# Real Pipeline calibration on 2026-11-16
+# 2026-11-16 真实 Pipeline 校准
 
-This run exercises public LoCoMo questions through installed LangBot plugins,
-LocalAgent and the normal Pipeline scheduler on Linux101. Its eight questions
-come from one conversation. The run establishes reproducible execution and
-identifies implementation and measurement defects. System ranking requires
-the broader evaluation described below.
+此次运行在 Linux101 上通过已安装的 LangBot 插件、LocalAgent 和正常 Pipeline 调度器覆盖公开 LoCoMo 问题。
+八个问题来自同一会话。运行证明可复现执行，并识别实现及测量缺陷。
+系统排名需要下文所述的更广泛评估。
 
-## Source and configuration
+## 来源及配置
 
-The source is LoCoMo by Snap Research, revision
-`3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376`. Dataset SHA-256 is
-`79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4`.
-The question plan selects two questions per category from conv-26 with seed 42.
-Its question-set hash is
-`4c40d67265a0144fe3545cc7bca976ded8c1d7c3eb269aa67609d3a9f5fc35ba`.
-Embedded dataset excerpts retain the source's CC BY-NC 4.0 license. Questions,
-reference answers and dialogue excerpts are reproduced for research evaluation.
-The execution traces and judge annotations are generated evaluation artifacts.
-[LoCoMo source and license](https://github.com/snap-research/locomo/tree/3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376)
+来源为 Snap Research 的 LoCoMo，修订版本为
+`3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376`。数据集 SHA-256 为
+`79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4`。
+问题计划使用种子 42 从 conv-26 的每个类别选择两个问题。
+其问题集哈希为
+`4c40d67265a0144fe3545cc7bca976ded8c1d7c3eb269aa67609d3a9f5fc35ba`。
+嵌入的数据集摘录保留来源的 CC BY-NC 4.0 许可证。
+问题、参考答案及对话摘录用于研究评估而复制。
+执行跟踪及评判标注是生成的评估制品。
+[LoCoMo 来源和许可证](https://github.com/snap-research/locomo/tree/3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376)
 
-`profile.json` records the shared protocol and source identities.
-`pipelines.json` records the four Pipeline configurations. All arms use local
-all-MiniLM-L6-v2 384d embeddings, DeepSeek Flash, temperature zero, a 256-token
-answer limit, source-only instructions and a 12,000-byte input budget. The byte
-budget includes the complete compact-serialized UTF-8 model `messages` list.
-Tools, MCP, skills, Box and capture of test questions are disabled.
+`profile.json` 记录共享协议及来源标识。
+`pipelines.json` 记录四种 Pipeline 配置。
+全部分组使用本地 all-MiniLM-L6-v2 384d 嵌入、DeepSeek Flash、温度零、
+256 token 答案上限、仅来源指令及 12,000 字节输入预算。
+字节预算包括完整的紧凑序列化 UTF-8 模型 `messages` 列表。
+禁用工具、MCP、Skill、Box 及测试问题捕获。
 
-Core was updated to `b05872e8e1a248b9773503ad56daef27ee5550a3` and overlaid
-with the memory integration fix in `476b78a23`. The recorded local patch hash
-identifies the running source overlay. Core uses the in-tree SDK 0.7.25.
-Installed plugin archive versions and SHA-256 values are retained in the profile.
-The original LangRAG arm uses installed 0.2.2. The current source tree contains
-subsequent plugin changes, so rebuilding it produces a separate candidate.
+Core 更新至 `b05872e8e1a248b9773503ad56daef27ee5550a3`，并覆盖 `476b78a23` 的记忆集成修复。
+记录的本地补丁哈希标识正在运行的源码覆盖层。Core 使用源码树内 SDK 0.7.25。
+已安装插件归档版本及 SHA-256 值保留在配置中。
+原始 LangRAG 分组使用已安装的 0.2.2。
+当前源码树包含后续插件变更，因此重新构建会产生独立候选。
 
-The four arms are baseline, LangRAG, LangRAG + LongTermMemory and PowerContext.
-The primary comparison is the combined arm against PowerContext. Baseline and
-LangRAG provide ablations. Each question receives a fresh Pipeline session.
+四个分组为基线、LangRAG、LangRAG + LongTermMemory 及 PowerContext。
+主要比较为组合分组与 PowerContext。
+基线及 LangRAG 提供消融对照。每个问题使用全新 Pipeline 会话。
 
-LangRAG ingested 19 timestamped session files with chunk size 512, overlap 50
-and top-k 10. LongTermMemory imported 419 original turns and recalls top-k 3.
-PowerContext ingested the same 19 sessions as individual Sources, using the
-conversation extraction profile and a flush after each session. It produced
-173 active memories, uses search limit 30 and a 9,000-byte plugin context cap.
-Both source-only ingestion audits matched original dialogue exactly.
+LangRAG 摄入 19 个带时间戳会话文件，分块大小 512、重叠 50、top-k 10。
+LongTermMemory 导入 419 个原始轮次，回忆 top-k 3。
+PowerContext 将相同 19 个会话作为独立 Source 摄入，使用会话提取配置，并在每个会话后刷新。
+它产生 173 条活跃记忆，使用搜索限制 30 及 9,000 字节的插件上下文上限。
+两个仅来源摄入审计均与原始对话完全匹配。
 
-LongTermMemory's raw-episode import exercises its recall/read behavior.
-Automatic extraction, candidate review and updates remain a separate write-path
-experiment. The source representations and ingestion costs are recorded product
-policies. A complete end-to-end memory comparison also needs that write path.
+LongTermMemory 的原始 episode 导入覆盖其回忆/读取行为。
+自动提取、候选审查及更新仍为独立写入路径实验。
+来源表示方法及摄入成本是记录的产品策略。
+完整端到端记忆比较也需要该写入路径。
 
-## Observed calibration results
+## 观测到的校准结果
 
-All 32 Pipeline calls completed successfully. Exact real-provider request and
-response traces are present for all 32 answers. Each trace satisfies the shared
-model, generation settings and input budget. Both memory context and document
-RAG context reach the combined arm's actual model input.
+全部 32 次 Pipeline 调用成功完成。
+32 个答案均有准确的真实 Provider 请求及响应跟踪。
+每条跟踪都符合共享模型、生成设置及输入预算。
+记忆上下文及文档 RAG 上下文均到达组合分组的实际模型输入。
 
-| Arm | Strict judge correct | Maximum input bytes | Core LLM input tokens | Core LLM output tokens | Judge input tokens | Judge output tokens |
+| 分组 | 严格评判正确 | 最大输入字节数 | Core LLM 输入 token | Core LLM 输出 token | 评判器输入 token | 评判器输出 token |
 | --- | --- | --- | --- | --- | --- | --- |
-| Baseline | 0/8 | 1,880 | 4,117 | 11 | 989 | 248 |
+| 基线 | 0/8 | 1,880 | 4,117 | 11 | 989 | 248 |
 | LangRAG | 4/8 | 6,780 | 14,274 | 231 | 1,210 | 283 |
 | LangRAG + LongTermMemory | 4/8 | 8,654 | 18,346 | 249 | 1,228 | 294 |
 | PowerContext | 5/8 | 6,654 | 13,604 | 176 | 1,154 | 263 |
 
-Core usage aggregates the message's Core-side LLM calls. Each question in this
-configuration made one answer call. Rewrite, rerank or additional agent calls
-would also contribute to that Core total when enabled. Judge usage comes from
-the separate judge responses. PowerContext ingestion additionally used 19
-generation calls with 154,864 input and 134,157 output tokens. Sequential flush
-duration totaled 697.45 seconds. Local embedding usage accounting is incomplete.
-Earlier diagnostic calls and failed setup attempts are outside this calibration
-cost table. These figures describe measured stages and their coverage.
+Core 用量汇总消息的 Core 侧 LLM 调用。此配置中每个问题进行一次回答调用。
+启用改写、重排序或额外 Agent 调用时，这些也计入 Core 总量。
+评判器用量来自独立评判响应。
+PowerContext 摄入另使用 19 次生成调用，输入 154,864 token、输出 134,157 token。
+顺序刷新耗时共 697.45 秒。本地嵌入用量核算不完整。
+此前诊断调用及失败设置尝试不在此校准成本表内。
+这些数据描述实测阶段及其覆盖范围。
 
-The combined/PowerContext pairs contain three jointly correct answers, one
-combined-only answer, two PowerContext-only answers and two jointly wrong
-answers. The conversation-cluster confidence interval is unavailable with one
-conversation. `paired-report.json` retains the original judge labels.
+组合分组/PowerContext 的配对含三道双方均正确、一道仅组合正确、两道仅 PowerContext 正确、
+两道双方均错误。仅一个会话时，无法获得会话聚类置信区间。
+`paired-report.json` 保留原始评判器标签。
 
-Ordered retrieval candidate traces are unavailable for this run. The artifacts
-record that absence explicitly. Model-delivery traces establish actual input
-delivery. Evidence Hit@k, Recall@k and MRR require original ranked retrieval IDs
-and post-budget evidence mappings.
+此次运行没有有序检索候选跟踪。制品明确记录其缺失。
+模型投递跟踪证明实际输入投递。
+证据 Hit@k、Recall@k 和 MRR 需要原始排名检索 ID 及预算后的证据映射。
 
-## Measurement defect exposed by q6
+## q6 暴露的测量缺陷
 
-`conv-26/q6` asks when Melanie ran a charity race. Gold says
-"The sunday before 25 May 2023". Source turn D2:1, dated 25 May, says
-"last Saturday". The calendar date is 20 May 2023, a Saturday.
+`conv-26/q6` 询问 Melanie 何时参加慈善赛跑。
+标准答案为 "The sunday before 25 May 2023"（2023 年 5 月 25 日前的星期日）。
+来源轮次 D2:1 日期为 5 月 25 日，内容为 "last Saturday"（上周六）。
+日历日期为 2023 年 5 月 20 日，星期六。
 
-LangRAG and the combined arm answer 20 May and explicitly mention Saturday.
-The judge marks both wrong for disagreeing with Sunday. PowerContext answers
-"20 May 2023." and receives a true label, with a reason incorrectly calling
-that date Sunday. The original labels and all answers remain in the artifacts.
-`review-findings.json` records the source/gold conflict and judge inconsistency.
-Blinded manual adjudication and a second judge policy are required before
-interpreting score differences from this calibration.
+LangRAG 及组合分组回答 5 月 20 日并明确提及星期六。
+评判器因不赞同星期日而将两者均标为错误。
+PowerContext 回答 "20 May 2023." 并获 true 标签，理由却错误地称该日为星期日。
+原始标签及全部答案仍保留在制品中。
+`review-findings.json` 记录来源/标准答案冲突及评判器不一致。
+解释此校准的分数差异之前，需要盲法人工裁决及第二种评判策略。
 
-## Implementation changes verified
+## 已验证实现变更
 
-- Core now delivers transient system messages added by PromptPreProcessing
-  plugins to LocalAgent through GET_PROMPT. Cached conversation prompts are
-  copied before per-turn additions to prevent cross-turn accumulation.
-- LongTermMemory performs its authorized recall before suppressing automatic
-  retrieval of its memory KB. Frozen explicit retrieval authorization remains
-  intact. LocalAgent's automatic document retrieval uses the projected KB list,
-  which avoids a second naive memory-KB retrieval.
-- LangRAG's fallback text decoder now handles Unicode BOMs and valid UTF-8
-  before legacy detection. The original KB contained six encoding-damaged
-  chunks out of 185. Public-source replay reproduced all six defects with
-  chardet 5.2.0 and preserved all six source texts after the fix. GeneralParsers
-  preserved all six in the same replay. The frozen original KB is retained.
+- Core 现通过 GET_PROMPT 将 PromptPreProcessing 插件添加的临时系统消息投递至 LocalAgent。
+  在添加逐轮内容之前复制缓存会话提示词，以防跨轮累积。
+- LongTermMemory 在抑制其记忆知识库自动检索之前执行获授权回忆。
+  冻结的显式检索授权保持完整。
+  LocalAgent 自动文档检索使用投影后的知识库列表，避免第二次朴素记忆知识库检索。
+- LangRAG 的回退文本解码器现先处理 Unicode BOM 和有效 UTF-8，随后才做旧编码检测。
+  原始知识库 185 个分块中有六个编码受损分块。
+  公开来源重放使用 chardet 5.2.0 复现全部六处缺陷，修复后保留全部六份来源文本。
+  GeneralParsers 在相同重放中保留全部六份文本。冻结的原始知识库保留。
 
-`langrag-encoding-audit.json` and `langrag-decoder-replay.json` contain the
-source hashes and assertions. Parser re-ingestion uses a separate KB and run
-directory, preserving this calibration unchanged.
+`langrag-encoding-audit.json` 和 `langrag-decoder-replay.json` 含来源哈希及断言。
+解析器重新摄入使用独立知识库及运行目录，保留本次校准不变。
 
-The re-ingestion environment resolved chardet 7.7.0. Under that version, both
-old and fixed decoders preserve all 19 source sessions. Fixed-version replay
-with chardet 5.2.0 establishes the parser patch's effect. Re-ingestion verifies
-the new index's text integrity. Its QA score also reflects the dependency and
-index rebuild, so causal attribution requires the fixed-dependency replay.
+重新摄入环境解析得到 chardet 7.7.0。
+该版本下旧解码器及修复后解码器均保留全部 19 个来源会话。
+使用 chardet 5.2.0 的固定版本重放证明解析器补丁的作用。
+重新摄入验证新索引的文本完整性。
+其 QA 分数也反映依赖及索引重建，故因果归因需要固定依赖重放。
 
-The separate re-ingestion run completed eight additional real Pipeline calls.
-Its 185 chunks have zero encoding defects and complete source coverage. Their
-text multiset matches the original 185 chunks after correcting the six
-encoding defects and trimming leading/trailing whitespace. The raw text
-multisets differ in 19 chunks, including trailing newlines. Strict QA changed
-from 4/8 to 3/8. Question q72 changed from
-a correct book title to Unknown, with nine of ten delivered chunks shared by
-both runs. Both actual model inputs still contain the book title and the later
-reading passage. The observed answer change requires further reader/context
-analysis. This follow-up observed improved text integrity and a lower QA score.
+独立重新摄入运行完成额外八次真实 Pipeline 调用。
+其 185 个分块无编码缺陷且具有完整来源覆盖。
+修正六处编码缺陷并裁剪首尾空白之后，其文本多重集与原始 185 个分块匹配。
+原始文本多重集存在 19 个分块差异，包括尾部换行符。
+严格 QA 从 4/8 变为 3/8。问题 q72 从正确书名变为 Unknown，
+两次运行投递的十个分块中有九个相同。
+两个实际模型输入仍包含书名及后续阅读段落。
+观测到的答案变化需进一步分析读取器/上下文。
+此次后续观察到文本完整性改善及较低 QA 分数。
 
-The isolated test archive retains version 0.2.2 and has SHA-256
-`453a6f60095fc58e9300cd05e390660ca27801eed6d59af2bca15c328ff114c6`.
-Its only archive-member change is `parser.py`. The recreated plugin environment
-also changed soupsieve 4.1 to 4.1.1. Both test environments resolved chardet
-7.7.0 during the follow-up. These identities, ranked delivered-text overlaps,
-complete model traces and unchanged judge configuration are retained under
-`parser-reingestion/`. All 40 calls across the two runs have verified delivery
-traces. Original results and original KBs are retained.
+隔离测试归档保持版本 0.2.2，SHA-256 为
+`453a6f60095fc58e9300cd05e390660ca27801eed6d59af2bca15c328ff114c6`。
+其唯一归档成员变更为 `parser.py`。
+重新创建的插件环境还将 soupsieve 4.1 变为 4.1.1。
+两个测试环境在后续运行期间均解析得到 chardet 7.7.0。
+这些标识、按排名投递文本重叠、完整模型跟踪及不变的评判器配置保留于 `parser-reingestion/`。
+两次运行的全部 40 次调用均有已验证投递跟踪。保留原始结果及原始知识库。
 
-## Linux verification
+## Linux 验证
 
-Run from the repository root on the development host with Core's in-tree SDK.
+在开发主机上，从仓库根目录使用 Core 的源码树内 SDK 运行。
 
 ```sh
 .venv/bin/python -m pytest \
@@ -162,20 +149,19 @@ PATH="$PWD/.venv/bin:$PATH" .venv/bin/python -m unittest \
   discover -s tools/tests -p 'test_*.py' -q
 ```
 
-The focused Core run passed 186 tests. The required SDK/Core suite passed all
-40 selected tests, with 13 unrelated tests deselected by its suite mechanism.
-LangRAG's isolated suite passed 23 tests, including four new decoder regressions.
-LocalAgent's 12 affected consumer tests passed against released SDK 0.7.23 and
-in-tree SDK 0.7.25. LongTermMemory's eight injection tests passed.
-The public evaluation suite passed 50 tests. The complete tools suite passed
-251 tests with Core's virtualenv on PATH for subprocesses. Ruff 0.14.14 passed
-the full Core/tests/tools lint check and the 826-file source/tools format check. The
-plugin catalog check validated all 44 plugins.
+针对性 Core 运行通过 186 项测试。必需 SDK/Core 套件通过全部 40 项选定测试，
+13 项无关测试由其套件机制取消选择。
+LangRAG 隔离套件通过 23 项测试，包括四个新增解码器回归。
+LocalAgent 的 12 项受影响使用方测试在已发布 SDK 0.7.23 及源码树内 SDK 0.7.25 上通过。
+LongTermMemory 的八项注入测试通过。
+公开评估套件通过 50 项测试。完整工具套件在子进程 PATH 采用 Core virtualenv 时通过 251 项测试。
+Ruff 0.14.14 通过完整 Core/tests/tools lint 检查及 826 个源码/工具文件的格式检查。
+插件目录检查验证全部 44 个插件。
 
-## Reproduce artifact analysis
+## 复现制品分析
 
-These commands use the committed observations and perform no provider calls.
-The acquisition and live-execution commands are in the evaluator README.
+这些命令使用已提交的观察结果，不执行 Provider 调用。
+获取及实时执行命令见评估器 README。
 
 ```sh
 python3 -m tools.evaluation.compare \
@@ -184,34 +170,27 @@ python3 -m tools.evaluation.compare \
   --output /tmp/calibration-paired.json --seed 42 --bootstrap-samples 2000
 ```
 
-`artifact-manifest.json` records UTF-8/LF-normalized file hashes and code
-identities. The judged files retain complete
-model requests, responses, answers and judge decisions. Authentication headers
-are absent. The publication review found zero Core API-key and DeepSeek
-credential matches.
+`artifact-manifest.json` 记录 UTF-8/LF 规范化文件哈希及代码标识。
+已评判文件保留完整模型请求、响应、答案及评判器决策。
+无认证请求头。发布审查发现零 Core API 密钥及 DeepSeek 凭据匹配项。
 
-## Expand the evaluation
+## 扩展评估
 
-1. Freeze a new calibration selection covering all ten LoCoMo conversations.
-   Reserve the final question selection before tuning. Record answer policy,
-   complete model inputs, failures and separate stage costs for every arm.
-2. Add native write-path ingestion for LongTermMemory and measure extraction,
-   temporal updates, contradictions and per-user isolation. Continue using the
-   combined Pipeline as the primary official-plugin arm.
-3. Add ranked retrieval adapters with original source IDs and delivered evidence.
-   Run supplied-gold-evidence controls to diagnose retrieval and reader errors.
-4. Apply both frozen judge policies and blind-review disagreements. Retain gold
-   conflicts in a versioned review file and report original and adjudicated
-   metrics with denominators and review coverage.
-5. Run the predeclared larger selection, then compare targeted changes such as
-   parent-child expansion, hybrid retrieval or reranking on held-out questions.
-6. Extend the shared result contract to pinned document QA and Parser datasets.
-   HotpotQA or MuSiQue can cover document retrieval. Original OmniDocBench
-   documents and official annotations can cover OCR, tables and reading order,
-   followed by downstream QA using the same LangRAG pipeline.
+1. 冻结覆盖全部十个 LoCoMo 会话的新校准选择。
+   调优前预留最终问题选择。为每个分组记录回答策略、完整模型输入、失败及独立阶段成本。
+2. 为 LongTermMemory 添加原生写入路径摄入，并测量提取、时间更新、矛盾及用户间隔离。
+   继续以组合 Pipeline 作为主要官方插件分组。
+3. 添加具有原始来源 ID 及已投递证据的排名检索适配器。
+   运行提供标准证据的对照以诊断检索及读取器错误。
+4. 应用两种冻结评判策略，并对分歧盲法审查。
+   将标准答案冲突保留在版本化审查文件中，报告原始及裁决后的指标、分母和审查覆盖。
+5. 运行预先声明的较大选择，随后在留出问题上比较针对性变更，例如父子扩展、混合检索或重排序。
+6. 将共享结果契约扩展至固定的文档 QA 和 Parser 数据集。
+   HotpotQA 或 MuSiQue 可以覆盖文档检索。
+   原始 OmniDocBench 文档及官方标注可覆盖 OCR、表格及阅读顺序，
+   随后使用相同 LangRAG 流水线进行下游 QA。
 
-The PDF/OCR dataset experiment and the larger multi-conversation integration
-run remain pending. The separate PowerContext 90.78% claim still requires its
-exact run configuration and artifacts for reproduction. Its LoCoMo Plus
-embedding declaration belongs to that dataset profile. The embedding used for
-the 90.78% claim remains unverified.
+PDF/OCR 数据集实验及较大多会话集成运行仍待完成。
+单独的 PowerContext 90.78% 声称仍需准确运行配置和制品以复现。
+其 LoCoMo Plus 嵌入声明属于该数据集配置。
+90.78% 声称所用嵌入仍未验证。

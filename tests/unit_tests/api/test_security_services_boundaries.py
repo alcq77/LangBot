@@ -30,13 +30,19 @@ from langbot.pkg.api.http.service.secrets import (
 )
 from langbot.pkg.api.http.service.workflow import WorkflowService
 from langbot.pkg.api.http.service.workspace_limits import (
-    ensure_processor_capacity,
+    precheck_resource,
     entitlement_limitation,
     workspace_limits,
 )
 from langbot.pkg.cloud.entitlements import EntitlementSnapshot, EntitlementUnavailableError
 from langbot.pkg.entity.persistence.apikey import ApiKey
 from langbot.pkg.entity.persistence.totp import TotpCredential, TotpRecoveryCode
+
+from tests.unit_tests.persistence.test_resource_admission import (
+    manager as quota_manager,  # noqa: F401
+    seed_resource, create_processor, count_resources, ResourceQuota,
+)
+from langbot.pkg.entity.persistence.workflow import Workflow
 
 NOW = datetime.datetime(2026, 1, 1)
 # RFC 4226 Appendix D secret, Base32-encoded and independently wrapped for test key version 2.
@@ -332,14 +338,15 @@ def test_cloud_resource_limits_must_be_explicit(missing):
     ('limit', 'count', 'admitted'),
     [(2, 1, True), (2, 2, False), (2, 3, False), (0, 0, False), (-1, 3, True)],
 )
-async def test_self_hosted_knowledge_creation_limit(limit, count, admitted):
+async def test_self_hosted_knowledge_creation_limit(limit, count, admitted, quota_manager):  # noqa: F811
     context = ExecutionContext('instance-a', 'workspace-a', 1)
     rag = SimpleNamespace(
         get_all_knowledge_base_details=AsyncMock(return_value=[{} for _ in range(count)]),
         create_knowledge_base=AsyncMock(return_value=SimpleNamespace(uuid='created')),
     )
     config = SimpleNamespace(data={'system': {'limitation': {'max_knowledge_bases': limit}}})
-    app = SimpleNamespace(instance_config=config, rag_mgr=rag)
+    await seed_resource(quota_manager, context.workspace_uuid, "knowledge_bases", count)
+    app = SimpleNamespace(instance_config=config, rag_mgr=rag, persistence_mgr=quota_manager)
     create = KnowledgeService(app).create_knowledge_base
     data = {'knowledge_engine_plugin_id': 'fixture/engine', 'defer_initialization': True}
     if admitted:
@@ -348,10 +355,9 @@ async def test_self_hosted_knowledge_creation_limit(limit, count, admitted):
         with pytest.raises(ValueError, match='Maximum number'):
             await create(context, data)
         rag.create_knowledge_base.assert_not_awaited()
-    if limit < 0:
-        rag.get_all_knowledge_base_details.assert_not_awaited()
-    else:
-        rag.get_all_knowledge_base_details.assert_awaited_once_with(context)
+    rag.get_all_knowledge_base_details.assert_not_awaited()
+    async with quota_manager.tenant_uow(context.workspace_uuid) as uow:
+        assert await count_resources(uow, context.workspace_uuid, 'knowledge_bases') == count
 
 
 @pytest.mark.parametrize('key', ['bots.max', 'members.max'])
@@ -373,58 +379,65 @@ async def test_cloud_resolver_failure_preserves_admission_denial():
     assert error.value.entitlement_revision == 8
 
 
-async def test_bot_pipeline_and_combined_extension_caps_at_capacity(monkeypatch):
+async def test_bot_pipeline_and_combined_extension_caps_at_capacity(quota_manager):  # noqa: F811
     context = ExecutionContext('instance-a', 'workspace-a', 2)
     limits = {'max_bots': 1, 'max_pipelines': 2, 'max_extensions': 3}
-    counts = AsyncMock(side_effect=[Mock(scalar=lambda: 1), Mock(scalar=lambda: 2)])
     app = SimpleNamespace(
         instance_config=SimpleNamespace(data={'system': {'limitation': limits}}),
         workspace_service=SimpleNamespace(get_execution_binding=AsyncMock(return_value=context)),
-        persistence_mgr=SimpleNamespace(execute_async=counts),
+        persistence_mgr=quota_manager,
+        pipeline_service=SimpleNamespace(get_pipelines=AsyncMock(return_value=[])),
+        ver_mgr=SimpleNamespace(get_current_version=lambda: 'test'),
+        tool_mgr=SimpleNamespace(mcp_tool_loader=None),
     )
-    bots = BotService(app)
-    monkeypatch.setattr(bots, 'get_bots', AsyncMock(return_value=[{}]))
-    with pytest.raises(ValueError, match=r'Maximum number of bots \(1\) reached'):
-        await bots.create_bot(context, {'name': 'test', 'adapter': 'test', 'adapter_config': {}})
-    pipelines = PipelineService(app)
-    monkeypatch.setattr(pipelines, 'get_pipelines', AsyncMock(return_value=[{}, {}]))
-    with pytest.raises(ValueError, match=r'Maximum number of pipelines \(2\) reached'):
-        await pipelines.create_pipeline(context, {'name': 'test'})
-    with pytest.raises(ValueError, match=r'Maximum number of extensions \(3\) reached'):
-        await MCPService(app).create_mcp_server(context, {'name': 'test', 'mode': 'http'})
-    assert counts.await_count == 2
+    await seed_resource(quota_manager, context.workspace_uuid, 'bots', 1)
+    await seed_resource(quota_manager, context.workspace_uuid, 'extensions', 3)
+    for _ in range(2):
+        await create_processor(quota_manager, context.workspace_uuid, 'pipeline', ResourceQuota('pipelines', 100))
+    async with quota_manager.tenant_scope(context.workspace_uuid):
+        with pytest.raises(ValueError, match=r'Maximum number of bots \(1\) reached'):
+            await BotService(app).create_bot(context, {'name': 'test', 'adapter': 'aiocqhttp', 'adapter_config': {}})
+        with pytest.raises(ValueError, match=r'Maximum number of pipelines \(2\) reached'):
+            await PipelineService(app).create_pipeline(context, {'name': 'test'})
+        with pytest.raises(ValueError, match=r'Maximum number of extensions \(3\) reached'):
+            await MCPService(app).create_mcp_server(context, {'name': 'test', 'mode': 'http'})
+    async with quota_manager.tenant_uow(context.workspace_uuid) as uow:
+        for bucket, count in [('bots', 1), ('pipelines', 2), ('extensions', 3)]:
+            assert await count_resources(uow, context.workspace_uuid, bucket) == count
 
 
-async def test_cloud_processor_quota_counts_pipelines_and_workflows_together():
-    context = ExecutionContext('instance-a', 'workspace-a', 2)
+async def test_cloud_processor_quota_counts_pipelines_and_workflows_together(quota_manager):  # noqa: F811
+    workspace = 'workspace-a'
     snapshot = SimpleNamespace(limit=lambda key: {'pipelines.max': 3}.get(key, -1), limits={})
-    pipelines = SimpleNamespace(get_pipelines=AsyncMock(return_value=[{}, {}]))
-    workflows = SimpleNamespace(get_workflows=AsyncMock(return_value=[{}]))
     app = SimpleNamespace(
         deployment=SimpleNamespace(mode='cloud'),
         entitlement_resolver=SimpleNamespace(resolve=AsyncMock(return_value=snapshot)),
-        pipeline_service=pipelines,
-        workflow_service=workflows,
+        persistence_mgr=quota_manager,
     )
-    # Two pipelines plus one workflow fill a three-processor plan for both kinds.
-    for kind, service in (('pipeline', pipelines), ('workflow', workflows)):
+    for _ in range(2):
+        await create_processor(quota_manager, workspace, 'pipeline', ResourceQuota('processors', 100))
+    workflow = await create_processor(quota_manager, workspace, 'workflow', ResourceQuota('processors', 100))
+    for kind in ('pipeline', 'workflow'):
         with pytest.raises(ValueError, match=r'Maximum number of processors \(3\) reached'):
-            await ensure_processor_capacity(app, context, 'workspace-a', kind, service)
-    workflows.get_workflows.return_value = []
-    await ensure_processor_capacity(app, context, 'workspace-a', 'workflow', workflows)
+            await precheck_resource(app, workspace, kind)
+    async with quota_manager.tenant_uow(workspace) as uow:
+        await uow.execute(sqlalchemy.delete(Workflow).where(Workflow.workspace_uuid == workspace, Workflow.uuid == workflow))
+    await precheck_resource(app, workspace, 'workflow')
 
 
-async def test_self_hosted_workflow_limit_stays_separate(monkeypatch):
+async def test_self_hosted_workflow_limit_stays_separate(quota_manager):  # noqa: F811
     context = ExecutionContext('instance-a', 'workspace-a', 2)
     app = SimpleNamespace(
         instance_config=SimpleNamespace(data={'system': {'limitation': {'max_pipelines': 1, 'max_workflows': 2}}}),
+        persistence_mgr=quota_manager,
     )
-    workflows = WorkflowService(app)
-    monkeypatch.setattr(workflows, 'get_workflows', AsyncMock(return_value=[{}]))
-    await ensure_processor_capacity(app, context, 'workspace-a', 'workflow', workflows)
-    monkeypatch.setattr(workflows, 'get_workflows', AsyncMock(return_value=[{}, {}]))
-    with pytest.raises(ValueError, match=r'Maximum number of workflows \(2\) reached'):
-        await workflows.create_workflow(context, {'name': 'test'})
+    for kind in ('pipeline', 'pipeline', 'workflow'):
+        await create_processor(quota_manager, context.workspace_uuid, kind, ResourceQuota('processors', 100))
+    await precheck_resource(app, context.workspace_uuid, 'workflow')
+    await create_processor(quota_manager, context.workspace_uuid, 'workflow', ResourceQuota('processors', 100))
+    async with quota_manager.tenant_scope(context.workspace_uuid):
+        with pytest.raises(ValueError, match=r'Maximum number of workflows \(2\) reached'):
+            await WorkflowService(app).create_workflow(context, {'name': 'test'})
 
 
 def _key_context():

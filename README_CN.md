@@ -212,5 +212,5 @@ LangBot 可以接入 OpenAI、Anthropic Claude、Google Gemini、DeepSeek、通�
 <!--
 ## For Code Agents
 
-If you're a code agent based on LLM, you should read [AGENTS.md](AGENTS.md) to understand the project structure and development process before you start any development.
+如果你是基于 LLM 的编码智能体，应在开始任何开发前阅读 [AGENTS.md](AGENTS.md)，了解项目结构与开发流程。
 -->

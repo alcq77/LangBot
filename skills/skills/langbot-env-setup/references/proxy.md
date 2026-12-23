@@ -1,10 +1,12 @@
-# Proxy Setup
+# 代理设置
 
-Use this reference when GitHub OAuth, package installation, model provider tests, or external API calls time out.
+GitHub OAuth、软件包安装、模型提供方测试或外部 API 调用超时时，使用本参考文档。
 
-Read defaults from `skills/.env` first.
+先读取 `skills/.env` 中的默认设置。
 
-## Standard Local Proxy
+<a id="standard-local-proxy"></a>
+
+## 标准本地代理
 
 ```bash
 export HTTP_PROXY="$LANGBOT_PROXY_HTTP"
@@ -17,11 +19,15 @@ export NO_PROXY="$LANGBOT_NO_PROXY"
 export no_proxy="$LANGBOT_NO_PROXY"
 ```
 
-## Rule
+<a id="rule"></a>
 
-Keep uppercase and lowercase proxy variables consistent. Different libraries read different names.
+## 规则
 
-## Checks
+保持大写和小写代理变量一致。不同库读取的变量名称可能不同。
+
+<a id="checks"></a>
+
+## 检查
 
 ```bash
 env | rg -i '^(http|https|all|no)_?proxy='

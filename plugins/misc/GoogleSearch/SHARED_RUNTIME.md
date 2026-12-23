@@ -1,23 +1,16 @@
-# Shared runtime source candidate (SDK >=0.7.4)
+# 共享运行时源码候选（SDK >=0.7.4）
 
-This source declares `shared-runtime-v1` and `stateless-v1`. It is not certified
-and makes no claim of live vendor acceptance. Certification additionally requires
-independent review, signer approval, and two-Workspace invocation acceptance.
+本源码声明 `shared-runtime-v1` 和 `stateless-v1`。尚未获得认证，也不宣称已通过真实供应商服务的验收。认证还需要独立审查、签名人批准以及两个 Workspace 的调用验收。
 
-- `initialize()` is process-scoped and touches no configuration.
-- The SERP API key is read from the **current invocation** with
-  `self.get_plugin_config()` (the task-local installation snapshot). It is never
-  copied into an instance field or module global.
-- An `httpx.AsyncClient` is created per invocation and the request is awaited, so
-  the component never runs blocking socket IO on the shared event loop.
-- No binding-keyed caches, stateful client objects, or detached tasks exist, so
-  `on_installation_revoked()` has nothing to release.
+- `initialize()` 为进程级操作，不接触任何配置。
+- SERP API 密钥通过**当前调用**中的 `self.get_plugin_config()`（任务本地的安装实例快照）读取。任何时候都不会复制到实例字段或模块全局变量。
+- 每次调用都创建一个 `httpx.AsyncClient` 并等待请求完成，因此组件不会在共享事件循环中执行阻塞式套接字 IO。
+- 不存在以绑定为键的缓存、有状态客户端对象或脱离调用的任务，因此 `on_installation_revoked()` 无需释放任何资源。
 
-## Limits
+<a id="limits"></a>
 
-- One outbound request per call, 5 s timeout, no retries. Redirects are not
-  followed (unchanged from the previous synchronous implementation).
-- The plugin stores no tenant state anywhere; a revocation-safe cache is
-  therefore unnecessary rather than omitted.
-- Tests use the installed SDK types with a stubbed HTTP transport; they are not
-  paid/live SERP API tests.
+## 限制
+
+- 每次调用执行一次出站请求，5 秒超时，不重试。不跟随重定向（与此前同步式实现保持一致）。
+- 插件不在任何位置存储租户状态，因此不需要支持安全撤销的缓存，而非遗漏了此机制。
+- 测试使用已安装 SDK 的类型及模拟 HTTP 传输层；并非付费或真实的 SERP API 测试。

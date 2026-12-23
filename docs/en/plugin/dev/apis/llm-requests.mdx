@@ -1,13 +1,13 @@
 ---
-title: "LLM request configuration"
-description: "Retries, deadlines, reasoning budgets, caching and stream cancellation for plugins and Runners"
+title: "LLM 请求配置"
+description: "插件与 Runner 的重试、超时、思考预算、缓存和流式取消"
 ---
 
-These options require a Core build containing [Core #2661](https://github.com/langbot-app/LangBot/pull/2661). A merged PR does not imply a published release. Pass them through the existing `extra_args`; plugin and Runner signatures, message types and authorization remain unchanged. See [LangBot API](/en/plugin/dev/apis/common) and [Context APIs](/en/plugin/dev/apis/agent-run).
+本页对应 [Core #2661](https://github.com/langbot-app/LangBot/pull/2661) 的请求层能力。部署的 Core 必须包含该改动；合并不代表已发布。新配置通过已有的 `extra_args` 传入，不改变插件或 Runner 的方法签名、消息返回类型和权限检查。方法列表见 [LangBot API](/en/plugin/dev/apis/common)，运行上下文见[上下文 API](/en/plugin/dev/apis/agent-run)。
 
-## Retries and timeouts
+## 重试与超时 [#retries-and-timeouts]
 
-The following non-streaming example configures the request and reads complete usage:
+以下示例在一次非流式调用中设置请求策略，并读取完整用量：
 
 ```python
 from langbot_plugin.api.entities.builtin.provider.message import Message
@@ -32,33 +32,33 @@ if result.usage is not None:
     print(result.usage.model_dump())
 ```
 
-Runner `ctx.api.invoke_llm*` accepts the same `extra_args`, subject to run authorization and remaining time. Calls through `self.plugin` also inherit these restrictions inside a run context.
+Runner 的 `ctx.api.invoke_llm*` 同样接受 `extra_args`，并受当前运行的授权与剩余时间限制。`self.plugin` 在运行上下文内调用也会绑定这些限制。
 
-`timeout=` is the SDK/RPC waiting limit (120 seconds by default for non-streaming calls). Core's `request_policy` controls the inner request. Keep its total budget within the enclosing RPC/Runner deadline; raising it cannot extend that deadline. Streaming methods have no `timeout=` argument and remain bounded by SDK/Runner waiting limits.
+`timeout=` 是 SDK/RPC 的等待期限，非流式默认 120 秒；`request_policy` 控制 Core 内部请求。总预算应小于外层 RPC 和 Runner 的剩余期限，增加 Core 预算不会延长外层期限。流式方法没有 `timeout=` 参数，仍受 SDK/Runner 的等待期限约束。
 
-| `request_policy` field | Default | Meaning |
+| `request_policy` 字段 | 默认值 | 含义 |
 | --- | --- | --- |
-| `retries` | `0` | Additional attempts after the first, integer 0–5 |
-| `total_timeout` | `300` | Whole invocation budget, including backoff |
-| `first_event_timeout` | `120` | Wait for the first upstream event, not the first visible text |
-| `stream_idle_timeout` | `120` | Idle time between stream events |
-| `connect_timeout` | `10` | Connection timeout |
-| `read_timeout` | `120` | Transport read timeout |
-| `write_timeout` | `30` | Transport write timeout |
-| `pool_timeout` | `10` | Connection pool acquisition timeout |
-| `backoff_base` / `backoff_max` | `0.5` / `8` | Exponential backoff base and cap, with full jitter |
-| `attribution` | `True` | Automatic application attribution headers |
-| `conversation_header` | `None` | Generated session header name, described below |
+| `retries` | `0` | 首次尝试之外的重试次数，整数 0–5 |
+| `total_timeout` | `300` | 整次调用预算，包含重试等待 |
+| `first_event_timeout` | `120` | 等待首个上游事件，而非首个可见文字 |
+| `stream_idle_timeout` | `120` | 流式事件之间允许的空闲时间 |
+| `connect_timeout` | `10` | 建立连接的超时 |
+| `read_timeout` | `120` | 传输层读取超时 |
+| `write_timeout` | `30` | 传输层写入超时 |
+| `pool_timeout` | `10` | 等待连接池的超时 |
+| `backoff_base` / `backoff_max` | `0.5` / `8` | 指数退避基数与上限，使用 full jitter |
+| `attribution` | `True` | 自动添加应用身份头 |
+| `conversation_header` | `None` | 指定生成的会话头名称，见下文 |
 
-Times are seconds; timeouts must be finite and positive. Unknown policy fields are rejected. Precedence: instance `llm_request_policy`, model `extra_args`, then call `extra_args`. Within one layer, `request_policy.retries` wins over legacy `num_retries` / `max_retries`. A call-level legacy value still overrides model policy; `0` disables retries. Legacy numeric `extra_args["timeout"]` sets read, first-event and stream-idle limits without extending the total budget.
+时间单位为秒，超时必须是有限正数，未知策略字段会被拒绝。优先级为实例 `llm_request_policy`、模型 `extra_args`、调用 `extra_args`。同层 `request_policy.retries` 优先于旧的 `num_retries` / `max_retries`；调用层旧参数仍可覆盖模型层策略，`0` 禁用重试。旧的数值 `extra_args["timeout"]` 同时设置读取、首事件和流式空闲超时，不延长总预算。
 
-Authentication, invalid-request and exhausted-quota failures are not retried. Retries stop after any upstream event, including reasoning or usage. `Retry-After` is bounded by the remaining budget. Core disables LiteLLM and provider SDK retries for managed calls; gateways may independently retry. This adds no tool replay, model fallback or embedding/rerank retries. Legacy third-party requesters still own their transport configuration.
+鉴权、非法请求和额度耗尽不重试；收到任何上游事件后（包括思考或 usage）不再重试。`Retry-After` 受剩余总预算约束。Core 关闭托管调用的 LiteLLM 和供应商 SDK 内置重试，中转站仍可能自行重试。这里不增加工具重放、模型回退或 embedding/rerank 重试。旧第三方 requester 仍负责自己的传输配置。
 
-## Reasoning budgets
+## 思考预算 [#reasoning-budgets]
 
-For LiteLLM-backed models, `count_tokens` counts input messages and tools independently of generation reasoning capability checks. A supported reasoning level and the reasoning ability are still required when generating a response. A successful count does not validate generation settings.
+使用 LiteLLM 的模型调用 `count_tokens` 时，输入消息和工具的计数独立于生成阶段的思考能力校验。生成回复时仍会检查模型的 reasoning 能力和支持的档位；计数成功不代表生成参数有效。
 
-The Runner-only method `ctx.api.count_tokens_with_suffix` checks whether new messages fit a token budget. It requires the model’s existing `count_tokens` permission.
+Runner 专用的 `ctx.api.count_tokens_with_suffix` 可检查新增消息是否在预算内，沿用模型的 `count_tokens` 权限。
 
 ```python
 suffix_tokens, full_tokens = await ctx.api.count_tokens_with_suffix(
@@ -66,13 +66,13 @@ suffix_tokens, full_tokens = await ctx.api.count_tokens_with_suffix(
 )
 ```
 
-`suffix_start` is zero-based. This example counts tokens in `messages[2:]` without passing the tools from `funcs`. If `suffix_tokens` exceeds 512, `full_tokens` is `None`. Otherwise `full_tokens` includes all messages and tool definitions. On older Hosts, the new SDK automatically makes separate calls in sequence as needed. Older SDKs can still use `count_tokens`.
+`suffix_start` 从 0 开始。上例先统计 `messages[2:]` 的 token 数，不传入 `funcs` 中的工具定义。若 `suffix_tokens` 超过 512，`full_tokens` 为 `None`，否则 `full_tokens` 是全部消息和工具定义的 token 总数。新 SDK 连接旧 Host 时会自动改为按需串行计数。旧 SDK 仍可使用 `count_tokens`。
 
-Runners can call `await ctx.api.find_history_suffix(model_uuid, messages, max_tokens=4096)` with the model’s `count_tokens` permission. It returns `(start, tokens)` for the longest `messages[start:]` that fits, keeping tool calls with their results. A zero budget or no fitting suffix yields `(len(messages), None)`. The method returns `None` for older Hosts, non-text content or more than 1,024 messages. Fall back to your own search in these cases or if an older SDK lacks the method.
+Runner 可用 `await ctx.api.find_history_suffix(model_uuid, messages, max_tokens=4096)` 查找预算内最长的 `messages[start:]`，工具调用和结果一起保留。它沿用 `count_tokens` 权限，返回起始下标和 token 数 `(start, tokens)`。预算为零或任何一组消息都放不下时返回 `(len(messages), None)`。旧 Host、含非文本内容或超过 1024 条消息时返回 `None`。此时或旧 SDK 缺少此方法时，调用方需自行查找。
 
-LiteLLM tokenizer work has a four-second deadline. LocalAgent allows five seconds for a single Host count and ten seconds for a pair. For `n` history messages, the total timeout for the Host’s binary search is `5 * n.bit_length()` seconds, covering at most 11 steps. The run deadline caps all waits. LocalAgent still checks the final model input. On a counting error, timeout, or invalid result it logs a warning and uses conservative local text estimates for the rest of that run. Estimates include serialized messages, tool schemas and framing overhead, so context may be compacted earlier. Cancellation and denied permissions still propagate. Media cannot be safely estimated from a URL or base64 length; if counting is unavailable for media, or fixed input cannot fit the budget, the run stops rather than sending an underestimated request.
+LiteLLM tokenizer 计数最多等待 4 秒。LocalAgent 等待 Host 单次计数最多 5 秒，合并两次计数最多 10 秒。对 `n` 条历史消息，Host 二分查找的总等待上限为 `5 * n.bit_length()` 秒，最多 11 步。所有等待均受运行截止时间限制。LocalAgent 仍会校验最终模型输入。计数异常、超时或结果无效时会记录告警，并在本轮剩余调用中使用保守的本地文本估算。估算包含序列化消息、工具定义和格式开销，因此可能更早压缩上下文。取消和权限拒绝仍会向上传递。媒体 token 无法由 URL 或 base64 长度安全估算；媒体计数不可用，或固定输入无法放入预算时，会停止本轮，避免发送低估的请求。
 
-Existing `reasoning_level` behavior is unchanged. For a numeric budget, pass this object as `extra_args` or save it in model advanced parameters. Omitting `level` means `enabled`:
+已有的 `reasoning_level` 保持不变。需要数字预算时，传入下方配置对象，省略 `level` 表示 `enabled`：
 
 ```json
 {
@@ -81,30 +81,30 @@ Existing `reasoning_level` behavior is unchanged. For a numeric budget, pass thi
 }
 ```
 
-Do not combine a budget with an effort level such as `medium`, `disabled`, or native reasoning parameters. Direct Anthropic calls require explicit `max_tokens` greater than the budget; Core never raises that limit automatically.
+将此对象作为调用的 `extra_args`，或保存到模型高级参数。数字预算不能与 effort 等级（如 `medium`）、`disabled` 或供应商原生思考参数混用。直接调用 Anthropic 时必须显式设置大于预算的 `max_tokens`，Core 不会自动提高输出上限。
 
-Precedence: persisted model `reasoning_config`, model `extra_args.reasoning_config`, call `extra_args.reasoning_config`, then an explicit Runner level override. Each object replaces the previous one; an effort override clears a lower-priority budget.
+配置依次来自模型 `reasoning_config`、模型 `extra_args.reasoning_config`、调用 `extra_args.reasoning_config`、显式 Runner 等级覆盖。每个对象整体替换前一个，后设置的 effort 等级会清除低优先级的预算。
 
-Numeric budgets map to native Anthropic, Gemini 2.5, supported Qwen models and OpenRouter routes. Direct OpenAI/Codex and adaptive-only Claude models retain effort control. Check the model's `reasoning_capabilities.budget_tokens` for support and bounds. Unsupported budgets fail before HTTP. Providers/gateways may impose stricter limits; OpenRouter may translate a numeric budget into effort.
+数字预算适用于原生 Anthropic、Gemini 2.5、支持该能力的 Qwen 和 OpenRouter 路由；直接 OpenAI/Codex 及仅支持 adaptive 的 Claude 仍使用 effort。根据模型的 `reasoning_capabilities.budget_tokens` 判断支持情况与上下限，不支持时在发请求前报错。供应商或中转站可能有更严格的限制，OpenRouter 也可能将预算转换为 effort。
 
-## Prompt caching
+## Prompt caching [#prompt-caching]
 
-`extra_args.prompt_caching` is consumed by Core, not forwarded unchanged. Call configuration replaces model configuration. The default `{"mode": "provider_default"}` adds no fields. This is not a local response cache.
+`extra_args.prompt_caching` 是 Core 配置，不会原样发给供应商。调用配置整体替换模型配置，默认 `{"mode": "provider_default"}` 不添加字段。这不是本地回答缓存。
 
-| Configuration | Behavior |
+| 配置 | 行为 |
 | --- | --- |
-| `{"mode": "openai", "retention": "in_memory"}` | Generates a model-and-conversation-scoped `prompt_cache_key` when conversation context exists; optional `retention` also accepts `24h` if supported by the target |
-| `{"mode": "anthropic", "ttl": "5m"}` | Adds an ephemeral breakpoint to the last text block of the leading system/developer prefix; `ttl` accepts `5m` or `1h` |
+| `{"mode": "openai", "retention": "in_memory"}` | 有会话上下文时生成按模型和会话隔离的 `prompt_cache_key`；`retention` 可省略，也可为 `24h`，需要目标模型支持 |
+| `{"mode": "anthropic", "ttl": "5m"}` | 在开头 system/developer 前缀最后一个文本块添加临时缓存标记；`ttl` 可为 `5m` 或 `1h` |
 
-OpenAI mode applies to compatible routes and OpenRouter OpenAI models supporting these options. Explicit native `prompt_cache_key`, `prompt_cache_retention` and `prompt_cache_options` win. Anthropic mode supports native Claude and OpenRouter Claude. Existing native cache markers are preserved without adding duplicates. Core does not reorder tools/history or mark user messages, and inserts nothing without an eligible prefix.
+OpenAI 模式用于支持相关参数的 OpenAI 兼容路由和 OpenRouter OpenAI 模型。显式原生 `prompt_cache_key`、`prompt_cache_retention`、`prompt_cache_options` 优先。Anthropic 模式支持原生 Claude 和 OpenRouter Claude；已有原生缓存标记时不重复添加，不重排工具/历史、不标记用户消息，没有合适的前缀则不添加。
 
-Hints do not guarantee hits. Inspect `usage.model_dump()` for provider fields such as `prompt_tokens_details.cached_tokens` or `cache_read_input_tokens`; missing counts are not zero. Minimum prefix lengths, retention eligibility and pricing are provider-controlled. Codex's restricted Responses body does not accept this configuration object; existing server caching remains. General Responses migration and Gemini explicit cache-resource management are outside this change.
+缓存提示不保证命中。使用 `usage.model_dump()` 检查供应商返回的 `prompt_tokens_details.cached_tokens`、`cache_read_input_tokens` 等字段；缺失不等于零。前缀最小长度、保留时间支持与计费由供应商决定。Codex 的受限 Responses 请求不接受此配置对象，保留现有服务端缓存。此改动不包含通用 Responses 迁移或 Gemini 显式缓存资源管理。
 
-## Application and session headers
+## 应用与会话请求头 [#application-and-session-headers]
 
-Direct OpenRouter calls receive `HTTP-Referer: https://langbot.app`, `X-OpenRouter-Title: LangBot`, and, with conversation context, `x-session-id: lb-<opaque scoped hash>`. Custom gateway addresses do not automatically inherit these headers. `request_policy.attribution=False` disables only automatic application attribution. Explicit `extra_headers` remain and take precedence case-insensitively.
+直连 OpenRouter 时自动添加 `HTTP-Referer: https://langbot.app`、`X-OpenRouter-Title: LangBot`，有会话上下文时还会添加 `x-session-id: lb-<opaque scoped hash>`。自定义中转地址不会自动继承 OpenRouter 身份头。`request_policy.attribution=False` 仅关闭自动应用身份头；显式 `extra_headers` 仍保留，并以不区分大小写的方式优先。
 
-A gateway can use an explicitly configured session header:
+中转站可按其配置显式选择会话头：
 
 ```json
 {
@@ -116,11 +116,11 @@ A gateway can use an explicitly configured session header:
 }
 ```
 
-Supported names: `x-session-id`, `x-litellm-session-id`, `x-langbot-conversation-id`. The last is a custom convention, not a universal provider standard, and provides no automatic routing or caching benefit. Generated identifiers are scoped by workspace/bot/pipeline/session and contain no raw session ID or prompt. They are pseudonymous, not a guarantee of anonymization, and are omitted without context. New API and other gateways may filter or rewrite headers; verify forwarding rules and actual outbound requests.
+支持 `x-session-id`、`x-litellm-session-id`、`x-langbot-conversation-id`。最后一个是自定义约定，不是通用供应商标准，不会自动带来路由或缓存收益。生成的值按 workspace/bot/pipeline/session 隔离，不发送原始会话标识或提示词；它是化名标识，不是强匿名保证。没有上下文时不生成。New API 等中转站可能过滤或改写头，需核对其转发配置与实际出站请求。
 
-## Stream cancellation and compatibility
+## 流式取消与兼容性 [#stream-cancellation-and-compatibility]
 
-Use `aclosing` when leaving a stream early. Allow task cancellation exceptions to propagate:
+提前退出异步流时，使用 `aclosing` 确定性关闭生成器，任务取消时也应让取消异常继续传播：
 
 ```python
 from contextlib import aclosing
@@ -139,12 +139,12 @@ async with aclosing(self.plugin.invoke_llm_stream_events(
             break
 ```
 
-This example intentionally stops after the first nonempty content chunk and may miss final usage. For a complete response, remove `break`; a final event can have usage without a chunk. `invoke_llm` still returns `Message`, and `invoke_llm_stream` still yields `MessageChunk`. Choose `invoke_llm_with_usage` or `invoke_llm_stream_events` for accounting. Usage may be `None`; nested cache/reasoning counts and provider-specific fields are preserved.
+此例刻意只消费第一个非空内容块，提前结束可能收不到最终 usage。完整读取时不要 `break`，末尾可能只有用量而没有 chunk。`invoke_llm` 仍返回 `Message`，`invoke_llm_stream` 仍返回 `MessageChunk`；需要用量时选择 `invoke_llm_with_usage` 或 `invoke_llm_stream_events`，用量可为 `None`，嵌套缓存、思考和供应商附加字段会保留。
 
-SDK ≤0.7.11 has a proxy-layer defect that delays upstream cancellation on early close. Deterministic close requires **langbot-plugin ≥0.7.12**, which publishes the fix from [SDK #177](https://github.com/langbot-app/langbot-plugin-sdk/pull/177). A Core dependency pin does not automatically upgrade a separately deployed Runtime or plugin development environment; upgrade those executing environments too. Ordinary signatures, payloads and return types remain compatible. Total deadlines include consumer time, but cannot interrupt a consumer while the generator is suspended at `yield`; expiration is enforced on the next pull.
+SDK ≤0.7.11 存在代理层提前关闭不及时向上游传播的问题。确定性取消需要实际运行环境使用 **langbot-plugin ≥0.7.12**，该版本已发布 [SDK #177](https://github.com/langbot-app/langbot-plugin-sdk/pull/177) 的修复。Core 固定 SDK 依赖不会自动升级独立部署的 Runtime 或插件自己的开发环境；这些环境也需升级到包含修复的版本。普通调用的签名、参数载荷和返回结构保持兼容。总超时包含消费时间，但生成器停在 `yield` 时不会主动中断消费者，下一次拉取时才检查过期。
 
-## Diagnostics
+## 诊断 [#diagnostics]
 
-Core monitoring records expose `details.timing`, complete `usage` and structured `error`; legacy SDK exception transport is unchanged. Structured errors include `code`, `status_code`, `retryable`, `retry_after`, `request_id` and `phase`. Do not assume these fields exist on legacy exceptions received by plugins.
+Core 监控记录提供 `details.timing`、完整 `usage` 与结构化 `error`，旧 SDK 的异常传输格式保持不变。结构化错误包含 `code`、`status_code`、`retryable`、`retry_after`、`request_id`、`phase`，不要假定插件收到的旧异常对象具有这些字段。
 
-Millisecond timings include `preparation_ms`, `transport_setup_ms`, `first_event_ms`, `first_reasoning_ms`, `first_content_ms`, `first_visible_chunk_ms`, `total_ms`, plus `attempts` and `retry_wait_ms`. The first event may be reasoning/control, and the first visible chunk may include reasoning. `request_started_ms` marks the SDK call, not a packet leaving the socket. Missing fields mean unobserved, not zero. Monitoring retains partial usage received before cancellation but cannot reconstruct missing upstream accounting.
+计时单位为毫秒，包括 `preparation_ms`、`transport_setup_ms`、`first_event_ms`、`first_reasoning_ms`、`first_content_ms`、`first_visible_chunk_ms`、`total_ms`、`attempts` 和 `retry_wait_ms`。首事件可能是思考或控制事件，首个可见块也可能包含思考；`request_started_ms` 是 SDK 调用时间，不是发出网络包的时间。缺失字段代表未观测到，不是零。取消前已收到的部分用量会留在监控中，但无法补出供应商未返回的用量。

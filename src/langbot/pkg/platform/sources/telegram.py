@@ -341,6 +341,25 @@ class TelegramAdapter(abstract_platform_adapter.AbstractMessagePlatformAdapter):
     # callback_data -> (display title, pipeline UUID, expiration time, form group id)
     _form_action_titles: typing.Dict[str, tuple[str, str, float, str]] = {}
 
+    def encode_queue_source(self, raw):
+        """Persist Telegram's own JSON representation, never a Bot/client object."""
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+
+        if raw is None or isinstance(raw, dict):
+            return 'json-v1', raw
+        if not isinstance(raw, Update):
+            raise UnsupportedQueueSource('Unsupported Telegram queue source')
+        return 'telegram-update-v1', json.loads(raw.to_json())
+
+    def decode_queue_source(self, codec, raw):
+        from ...pipeline.queue.envelope import UnsupportedQueueSource
+
+        if codec == 'json-v1':
+            return raw
+        if codec != 'telegram-update-v1' or not isinstance(raw, dict):
+            raise UnsupportedQueueSource('Unsupported Telegram queue source codec')
+        return Update.de_json(raw, self.bot)
+
     def _prune_form_action_titles(self, now: float | None = None) -> None:
         now = time.monotonic() if now is None else now
         expired = [key for key, (_, _, expires_at, _) in self._form_action_titles.items() if expires_at <= now]

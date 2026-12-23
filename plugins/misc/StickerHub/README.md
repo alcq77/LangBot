@@ -2,110 +2,89 @@
 
 [简体中文](readme/README_zh_Hans.md)
 
-A serverless sticker / image host for LangBot. Images are persisted in the
-plugin's own **plugin storage** (content-addressed, so identical uploads share
-one blob), and the plugin returns a **stable URL** for each stored sticker —
-usable from a human reply (the management page) and from AI replies alike.
+LangBot 的无服务器表情包 / 图片图床。图片存放在插件自己的 **plugin storage**
+中（按内容寻址，相同图片只存一份），插件为每个表情包返回**稳定 URL**，
+人工回复（管理页面）与 AI 回复都可以直接使用。
 
-## Features
+## 功能
 
-- **Serverless image host**: no external service. Bytes live in plugin storage,
-  the catalogue is a set of per-sticker metadata rows, and the served copy is
-  written to the plugin `assets/stickers/` directory (see
-  `materialize_to_assets`).
-- **Stable URLs**: `{public_base_url}/api/v1/plugins/langbot-team/StickerHub/assets/stickers/<slug>-<sha12>.<ext>`.
-  The filename is derived from the sticker name and the content SHA-256, so the
-  same sticker returns the same URL every time it is fetched. The LangBot asset
-  route is public on a single-Workspace deployment, so IM platforms and the AI
-  can pull the bytes directly.
-- **Human replies**: the management page (`components/pages/hub/`) uploads from
-  a file picker or an image URL, shows a gallery, and copies the URL.
-- **No base64 on the hot path**: the gallery renders `item.url` directly
-  (`loading="lazy"`, `decoding="async"`), so a page of stickers costs zero
-  preview round trips. `/image` remained the fallback when a served file is
-  missing (for example because `materialize_to_assets` is off).
-- **Chunked upload**: the page posts the file in 256 KiB base64 slices to
-  `/upload/*`, so one page-api request body never grows with the image.
-- **Sandbox-safe UI**: the page runs in a `blob:` iframe with
-  `sandbox="allow-scripts allow-forms"` — an opaque origin with no modals. Copy
-  therefore falls back clipboard → `execCommand` → an in-page sheet and clears
-  through an in-page dialog, and asset URLs are made absolute against
-  `location.ancestorOrigins[0]` so both the clipboard and `<img>` work. Copying
-  reads the URL already held from `/list`, so it stays synchronous.
-- **Cheap listing**: one key scan plus one metadata read per sticker serves both
-  `/list` and the following `/stats`, instead of two full scans and an extra
-  read per row.
-- **AI replies**: four Tools let a model store and fetch stickers, and return the
-  stable URL as a string.
-- **Stable cross-plugin interface**: `stickerhub_get_sticker_url` is the
-  contract other plugins call; see [Integration](#integration-with-humantakeover).
-- **Per-installation isolation**: stores are scoped by
-  `instance:workspace:installation`, so several Workspaces can share one
-  shared-runtime object graph safely.
-- **Bounded storage**: `max_stickers` evicts the oldest entries when the cap is
-  exceeded; every write is bounded by `max_sticker_mb`.
-- **No event-loop stalls**: remote downloads and asset writes run on worker
-  threads, and remote responses are streamed and size-checked incrementally.
+- **无服务器图床**：不依赖外部服务，图片字节存放在插件存储中，目录是一组
+  按条记录的元数据，并提供副本写入插件 `assets/stickers/` 目录（见
+  `materialize_to_assets`）。
+- **稳定 URL**：
+  `{public_base_url}/api/v1/plugins/langbot-team/StickerHub/assets/stickers/<slug>-<sha12>.<ext>`。
+  文件名由昵称与内容 SHA-256 派生，同一张图每次返回同一地址。LangBot 的 asset
+  路由在单 Workspace 部署下公开可访问，因此 IM 平台与 AI 都可以直接拉取。
+- **人工回复**：管理 Page（`components/pages/hub/`）支持文件选择或图片 URL 上传，提供画廊及复制地址。
+- **热路径不使用 base64**：画廊直接渲染 `item.url`（`loading="lazy"`、`decoding="async"`），因此一页表情包无须额外预览往返。已提供的文件缺失时（例如关闭 `materialize_to_assets`），`/image` 仍为兜底。
+- **分块上传**：页面以 256 KiB 的 base64 分片向 `/upload/*` POST 文件，使单次 Page API 请求体不会随图片增大。
+- **沙箱安全 UI**：页面在 `blob:` iframe 中运行，设置 `sandbox="allow-scripts allow-forms"`，属于没有模态框的不透明来源。复制因此采用剪贴板 → `execCommand` → 页面内面板的兜底，清理通过页面内对话框完成；资源 URL 基于 `location.ancestorOrigins[0]` 转为绝对地址，使剪贴板与 `<img>` 均可正常工作。复制读取已从 `/list` 保存的 URL，因此保持同步。
+- **低开销列表**：一次键扫描加每表情包一次元数据读取，同时服务 `/list` 与后续 `/stats`，而非两次完整扫描以及每行额外一次读取。
+- **AI 回复**：四个 Tool 让模型存取表情包，并以字符串形式返回稳定地址。
+- **稳定联动接口**：`stickerhub_get_sticker_url` 是供其它插件调用的稳定契约，
+  见[集成](#integration-with-humantakeover)。
+- **按安装隔离**：存储键以 `instance:workspace:installation` 为作用域，多个
+  Workspace 共用一个 shared-runtime 对象图时互不可见。
+- **存储有界**：超过 `max_stickers` 后淘汰最早的条目；每次写入受
+  `max_sticker_mb` 限制。
+- **不阻塞 event loop**：远端下载与文件写入放到工作线程，远端响应边流式读取
+  边校验大小。
 
-## Configuration
+## 配置
 
-| Field | Type | Default | Description |
-|-------|------|---------|-------------|
-| `public_base_url` | string | `""` | Optional public base URL of this LangBot instance. When set, returned URLs are absolute; when empty, a relative `/api/v1/plugins/...` path is returned. |
-| `max_sticker_mb` | integer | `8` | Reject images larger than this. Matches the HumanTakeover 8 MiB message budget. |
-| `max_stickers` | integer | `2000` | Oldest stickers are evicted once storage exceeds this count. |
-| `materialize_to_assets` | boolean | `true` | Also write new stickers to `assets/stickers/` so the public asset route can serve them. |
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `public_base_url` | string | `""` | 可选的 LangBot 实例对外基础地址。填写后返回绝对 URL；留空则返回相对的 `/api/v1/plugins/...` 路径。 |
+| `max_sticker_mb` | integer | `8` | 超过该大小的图片将被拒绝，与 HumanTakeover 的 8 MiB 预算一致。 |
+| `max_stickers` | integer | `2000` | 超过该数量后淘汰最早的表情包，限制存储增长。 |
+| `materialize_to_assets` | boolean | `true` | 是否把新表情包同时写入 `assets/stickers/`，以便 asset 路由对外提供访问。 |
 
-## Storage layout
+## 存储结构
 
-ALL plugin storage keys are scoped by the installation, e.g.
-`sh:<instance>:<workspace>:<installation>:...`.
+插件存储键统一以安装作用域开头，例如 `sh:<instance>:<workspace>:<installation>:...`。
 
-| Key | Value |
-|-----|-------|
-| `sh:<scope>:meta:<slug>` | JSON metadata: slug, name, mime, ext, size, SHA-256, filename, timestamps, source |
-| `sh:<scope>:blob:<sha256>` | Raw image bytes, shared by every sticker with that hash |
-| `sh:<scope>:upload:<session>:000000` | Upload session marker (`created_at`) |
-| `sh:<scope>:upload:<session>:<n>` | One raw upload chunk, `n` counting from 1 |
+| 键 | 值 |
+|----|----|
+| `sh:<scope>:meta:<slug>` | JSON 元数据：slug、名称、mime、ext、大小、SHA-256、文件名、时间戳、来源 |
+| `sh:<scope>:blob:<sha256>` | 原始图片字节，所有哈希相同的图片共享 |
+| `sh:<scope>:upload:<session>:000000` | 上传会话标记（`created_at`） |
+| `sh:<scope>:upload:<session>:<n>` | 单个原始上传数据块，`n` 从 1 开始 |
 
-Adding a sticker writes one new metadata key and, on the first upload of a
-hash, one blob key. Updating a sticker rewrites only its metadata row. Deleting
-a sticker removes its metadata and, when nothing else references the hash, its
-blob. This keeps hot-path work proportional to the change instead of rewriting a
-global index.
+新增表情包只写一条新元数据键，首次上传该哈希时再写一个 blob 键；更新仅重写
+该条元数据；删除会移除元数据，并在没有其它引用时删除 blob。热路径工作量与
+改动量成正比，不会每次重写整份索引。
 
-## Public Page endpoints
+## 管理 Page 接口
 
-| Endpoint | Method | Purpose |
-|----------|--------|---------|
-| `/stats` | GET | Count, bytes and per-mime breakdown |
-| `/list` | GET | Paginated gallery (`limit`, `offset`) |
-| `/item` | GET | One sticker metadata + stable URL (`name`) |
-| `/image` | GET | Preview fallback (`name`); add `with_data` for the base64 bytes |
-| `/add` | POST | Store from `url` or `data_url` (`name` required) |
-| `/upload/begin` | POST | Open a chunked upload session |
-| `/upload/chunk` | POST | Append one base64 slice (`session`, `index`, `data`) |
-| `/upload/finish` | POST | Assemble the session and store it (`session`, `name`, optional `mime`) |
-| `/upload/abort` | POST | Drop an abandoned session (`session`) |
-| `/delete` | POST | Remove one sticker (`name`) |
-| `/clear` | DELETE | Remove every sticker in this installation |
+| 接口 | 方法 | 说明 |
+|------|------|------|
+| `/stats` | GET | 数量、字节数与各 mime 统计 |
+| `/list` | GET | 分页画廊（`limit`、`offset`） |
+| `/item` | GET | 单个表情包元数据与稳定地址（`name`） |
+| `/image` | GET | 预览兜底（`name`）；添加 `with_data` 以取得 base64 字节 |
+| `/add` | POST | 从 `url` 或 `data_url` 存储（必填 `name`） |
+| `/upload/begin` | POST | 打开分块上传会话 |
+| `/upload/chunk` | POST | 追加一个 base64 分片（`session`、`index`、`data`） |
+| `/upload/finish` | POST | 组装会话并存储（`session`、`name`、可选 `mime`） |
+| `/upload/abort` | POST | 丢弃遗弃会话（`session`） |
+| `/delete` | POST | 删除单个表情包（`name`） |
+| `/clear` | DELETE | 清空当前安装下的全部表情包 |
 
-## Tools
+## Tool
 
-| Tool | Parameters | Returns |
-|------|-----------|---------|
-| `stickerhub_add_sticker` | `name`, optional `url` or `data_url` | JSON `{"ok": true, "sticker": {…}}` |
-| `stickerhub_get_sticker_url` | `name` | The stable URL string |
-| `stickerhub_list_stickers` | optional `limit` | JSON `{"ok": true, "total", "items": [{name, uri, mime, size}]}` |
+| Tool | 参数 | 返回 |
+|------|------|------|
+| `stickerhub_add_sticker` | `name`，可选 `url` 或 `data_url` | JSON `{"ok": true, "sticker": {…}}` |
+| `stickerhub_get_sticker_url` | `name` | 稳定地址字符串 |
+| `stickerhub_list_stickers` | 可选 `limit` | JSON `{"ok": true, "total", "items": [{name, uri, mime, size}]}` |
 | `stickerhub_delete_sticker` | `name` | JSON `{"ok": bool}` |
 
-`stickerhub_get_sticker_url` returns a bare URL string on success and a string
-starting with `error:` when the sticker is missing or the call is malformed.
+`stickerhub_get_sticker_url` 成功时返回裸 URL 字符串；表情包不存在或调用非法时
+返回以 `error:` 开头的字符串。
 
-## Integration with HumanTakeover
+## 与 HumanTakeover 联动 <a id="integration-with-humantakeover"></a>
 
-The plugin exposes the stable interface as a Tool. From HumanTakeover's
-execution context:
+插件的稳定接口以 Tool 形式暴露。在 HumanTakeover 的执行上下文中：
 
 ```python
 url = await self.plugin.call_tool(
@@ -118,31 +97,29 @@ if url and not url.startswith("error:"):
     components.append(platform_message.Image(url=url))
 ```
 
-`call_tool` requires the `plugin_tools` capability for HumanTakeover's
-installation grants. HumanTakeover can also call
-`self.plugin.call_tool("stickerhub_add_sticker", {"name", "data_url"})` to
-register a sticker before replying.
+`call_tool` 需要 HumanTakeover 的安装授予 `plugin_tools` 能力。HumanTakeover
+也可以在回复前调用
+`self.plugin.call_tool("stickerhub_add_sticker", {"name", "data_url"})`
+先登记表情包。
 
-When both plugins run in the same worker, the Python API is available directly:
+当两个插件在同一个 worker 中运行时，可直接使用 Python API：
 
-| Method | Purpose |
-|--------|---------|
-| `await add_sticker(name, data, mime, source=...)` | Store bytes, return metadata + URL |
-| `await add_sticker_from_url(name, url)` | Bounded remote download + store |
-| `await add_sticker_from_base64(name, data_url)` | Store a `data:` URL / base64 |
-| `await get_sticker(name)` / `await media_url(name)` | Metadata / stable URL |
-| `await list_stickers(limit, offset)` | Paginated page |
-| `await delete_sticker(name)` / `await clear_stickers()` | Removal |
-| `await sticker_image(name)` | base64 preview (Page / adapters without a public host) |
+| 方法 | 用途 |
+|------|------|
+| `await add_sticker(name, data, mime, source=...)` | 存储字节并返回元数据 / 地址 |
+| `await add_sticker_from_url(name, url)` | 有界远端下载并存储 |
+| `await add_sticker_from_base64(name, data_url)` | 存储 `data:` URL / base64 |
+| `await get_sticker(name)` / `await media_url(name)` | 元数据 / 稳定地址 |
+| `await list_stickers(limit, offset)` | 分页 |
+| `await delete_sticker(name)` / `await clear_stickers()` | 删除 / 清空 |
+| `await sticker_image(name)` | base64 预览（Page / 无公开主机的适配器使用） |
 
-## Testing
+## 测试
 
 ```bash
 cd plugins/misc/StickerHub
 python -m pytest tests -q
 ```
 
-The suite drives the real plugin object against a stub Host that records plugin
-storage actions, and covers content addressing, deduplication, size limits,
-eviction, pagination, installation isolation, URL stability, the Page endpoints
-and the tool contract.
+测试套件驱动真实的插件对象，配合记录 plugin storage 动作的桩 Host，覆盖内容
+寻址、去重、大小上限、淘汰、分页、安装隔离、URL 稳定性、Page 接口与 Tool 契约。

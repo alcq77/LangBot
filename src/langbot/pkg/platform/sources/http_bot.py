@@ -97,11 +97,15 @@ class _SyncCollector:
     appended; every distinct reply is kept once, in delivery order.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, message_id: str | None = None) -> None:
+        self.message_id = message_id
         self.replies: list[list] = []
         # stream key -> index in ``replies`` while that streamed reply is open
         self.open_streams: dict[str, int] = {}
         self.done: asyncio.Event = asyncio.Event()
+
+    def matches(self, reply_to: str) -> bool:
+        return self.message_id is None or self.message_id == reply_to
 
     @property
     def parts(self) -> list:
@@ -580,7 +584,7 @@ class HttpBotAdapter(abstract_platform_adapter.AbstractMessagePlatformAdapter):
 
         # If a /sync request is awaiting this session, collect instead of POSTing.
         collector = self.sync_waiters.get(session_id)
-        if collector is not None:
+        if collector is not None and collector.matches(reply_to):
             collector.add(parts, stream_key=stream_key if stream else None, closes_stream=closes_stream)
             if is_final:
                 collector.done.set()
@@ -653,7 +657,7 @@ class HttpBotAdapter(abstract_platform_adapter.AbstractMessagePlatformAdapter):
         if session_id in self.sync_waiters:
             return self._err('duplicate', 'a sync request is already in flight for this session')
 
-        collector = _SyncCollector()
+        collector = _SyncCollector(message_id)
         self.sync_waiters[session_id] = collector
         listener_task = self._start_inbound_task(listener(event, self))
         if listener_task is None:

@@ -1,39 +1,36 @@
-# Shared runtime source candidate (SDK >=0.7.4)
+# 共享运行时源码候选版本（SDK >=0.7.4）
 
-This source declares `sharedRuntime: shared-runtime-v1` and `componentModel: stateless-v1`.
-It is source-reviewed for the multi-tenant contract; it is **not certified** and makes no
-claim of live tenant acceptance.
+本源码声明 `sharedRuntime: shared-runtime-v1` 和 `componentModel: stateless-v1`。
+已依据多租户约定进行源码审查，但**并未认证**，也不声称已通过真实租户验收。
 
-## Worker-scoped readings (not per-tenant)
+## 工作进程范围的读数（非租户范围）
 
-Every value this command reports describes the **shared plugin worker** — its process and its
-host — and is identical for all installations served by that worker:
+该命令报告的每个值都描述**共享插件工作进程**及其所在主机。
+对于同一工作进程服务的所有安装，这些读数均相同：
 
-- process RSS (`psutil.Process(os.getpid())`),
-- host memory (`virtual_memory`) and host disk (`disk_usage('/')`),
-- host CPU times, usage, logical/physical core count and current frequency.
+- 进程 RSS（`psutil.Process(os.getpid())`），
+- 主机内存（`virtual_memory`）和主机磁盘（`disk_usage('/')`），
+- 主机 CPU 时间、使用率、逻辑/物理核心数及当前频率。
 
-None of it is tenant data and none of it is read from the calling installation's
-configuration. It is intentionally exposed as worker/host status; treat it as operational
-metadata for whoever can invoke the command, not as isolation between tenants.
+这些均不属于租户数据，也不从调用方安装的配置中读取。
+此命令有意公开工作进程/主机状态；应将其视为调用者可访问的运维元数据，
+而不是租户间隔离的指标。
 
-## Non-blocking collection
+## 非阻塞采集
 
-- `psutil.cpu_percent(interval=None)` is used: it returns immediately with the delta since
-  the previous call instead of sleeping for a one-second sample window.
-- The whole collection is offloaded with `await asyncio.to_thread(_collect_status)`, so disk
-  or procfs syscalls cannot stall overlapping invocations from other tenants.
+- 使用 `psutil.cpu_percent(interval=None)`：它立即返回上一次调用以来的变化量，
+  不会为取得一秒采样窗口而休眠。
+- 整个采集操作通过 `await asyncio.to_thread(_collect_status)` 转移到线程执行，因此
+  磁盘或 procfs 系统调用不会阻塞其他租户的并发调用。
 
-## Per-invocation vs process state
+## 单次调用与进程状态
 
-- The command component is stateless: it reads no config and stores nothing on `self`.
-- There is no binding-keyed cache, so `on_installation_revoked` needs no work here.
+- 命令组件无状态：不读取配置，也不在 `self` 上存储任何内容。
+- 无按绑定标识维护的缓存，因此 `on_installation_revoked` 无须执行任何额外工作。
 
-## Known limits
+## 已知限制
 
-- Values are host-wide and shared across installations on the same worker; a tenant that is
-  not permitted to see host statistics must not be granted this command.
-- The first `cpu_percent(interval=None)` after a worker restart can report `0.00%` until a
-  second sample establishes the delta.
-- No claim of certification; independent review and two-Workspace invocation acceptance are
-  still required.
+- 数据为整个主机范围，在同一工作进程的安装之间共享；禁止查看主机统计数据的租户不得获得此命令的权限。
+- 工作进程重启后首次调用 `cpu_percent(interval=None)` 可能返回 `0.00%`，
+  直至第二次采样才能计算变化量。
+- 不声称已通过认证，仍需独立审查及两个工作区的调用验收。

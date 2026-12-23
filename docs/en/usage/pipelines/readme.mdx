@@ -1,118 +1,119 @@
 ---
-title: "Chat"
-description: "LangBot Chats connect AI orchestration platforms (Dify, Coze, n8n, Langflow) to your messaging bots. Learn how they work."
+title: "聊天 (Chat)"
+description: "LangBot 的聊天将 AI 编排平台（Dify、Coze、n8n、Langflow）连接到你的消息机器人，了解其工作原理。"
 ---
 
-A Chat (formerly Pipeline) defines how AI handles and answers messages: which runner, model and prompt to use, and which plugin tools, MCP servers and skills the AI may call. In a bot's event routing, hand "message received" to a Chat; one Chat can be used by several bots.
+聊天（原「流水线」）定义 AI 如何处理和回复消息：使用哪个运行器、模型、提示词，以及 AI 可以调用的插件工具、MCP 服务和技能。在机器人的「事件路由」中把「收到消息」交给某个聊天，同一个聊天可以被多个机器人使用。
 
-LangBot automatically creates a default Chat when first started. A new bot routes its messages to the default Chat. When you create the first model, it becomes the default Chat's model.
+LangBot 首次启动时会自动创建一个默认聊天。创建机器人时，会自动把它的消息路由到默认聊天。创建第一个模型时，会自动将其设置为默认聊天的模型。
 
 <Info>
-Trigger settings (group response rules, access control, ignore rules, message aggregation), safety (content filter, rate limit) and general output (message conversion, forced delay, @sender, quote, exception notices) have moved to the bot's "Message policy", and plugin commands and event listeners are now enabled on the bot. See [Bots](/en/usage/platforms/readme#event-routing-plugins-and-message-policy). The plugin list in a Chat only controls which plugin tools the AI may call.
+触发条件（群响应规则、访问控制、忽略规则、消息聚合）、安全（内容过滤、限速）和通用输出（消息转换、强制延迟、@发送者、引用、异常提示）已移到机器人的「消息策略」，插件的命令和事件监听器也改为在机器人上启用，见[机器人](/en/usage/platforms/readme#event-routing-plugins-and-message-policy)。聊天里的插件列表只决定 AI 可以调用哪些插件工具。
 </Info>
 
 ![arch](/images/zh/deploy/pipelines/arch.png)
 
-You can create multiple Chats for different bots to adapt to different scenarios.
+您可以创建多个聊天，用于不同的机器人，适应不同的场景。
 
-A Chat can be configured with the following features:
+当前聊天可以配置以下功能
 
-## AI Capabilities
+## AI 能力 [#ai-capabilities]
 
-You can choose to use: `Built-in Agent`, [`Dify`](https://dify.ai/), [`n8n`](https://n8n.io/)
+可以选择使用：`Built-in Agent`（内置 Agent）、[`Dify`](https://dify.ai/)、[`n8n`](https://n8n.io/)
 
-AI capabilities are mainly divided into two parts: selecting the runner and configuring runner parameters.
+AI 能力主要分为两个部分，选择运行器和配置运行器参数。\
 
-The runner defines how to schedule the large model to process messages. The default is `Built-in Agent`, which is a multi-round Agent strategy implemented by LangBot. Only when this runner is selected will the models and tools configured internally in LangBot be used.
+运行器定义了如何调度大模型处理消息，默认为`Built-in Agent`（内置 Agent），这是 LangBot 实现的一个多回合 Agent 策略，当且仅当选择此运行器时，才会使用 LangBot 内部配置的模型和工具。
 
 {/* ![edit_pipeline](/images/zh/deploy/pipelines/edit_pipeline_ai.png) */}
 
 <img width="400px" src="/images/zh/deploy/pipelines/edit_pipeline_ai.png" alt="edit_pipeline" />
 
-You can also choose to use external Agent platforms such as `Dify`, [`n8n`](https://n8n.io/). In this case, the models, prompts, tools, and other resources used will be provided by the Agent platform.
+您也可以选择使用 `Dify`、 [`n8n`](https://n8n.io/) 等外部 Agent 平台，这种情况下所使用的模型和提示词、工具等资源将由 Agent 平台提供。
 
 <img width="400px" src="/images/zh/deploy/pipelines/more_runner.png" alt="more_runner" />
 
-- For detailed steps on connecting to Dify, you can [refer to the tutorial](/en/usage/pipelines/dify.html).
-- For detailed steps on connecting to n8n, you can [refer to the tutorial](/en/usage/pipelines/n8n.html).
+- 接入 Dify 的详细步骤可以[参考教程](/en/usage/pipelines/dify.html)。
+- 接入 n8n 的详细步骤可以[参考教程](/en/usage/pipelines/n8n.html)。
 
-On a dedicated machine, the [Codex Agent runner](https://github.com/langbot-app/LangBot/tree/master/plugins/Runner/codex-agent#private-desktop-threads) can let a trusted owner search and resume local threads from a private chat. The optional desktop mode grants access to projects outside the configured workspace. Keep the private-chat allowlist enabled. Use `/sessions`, `/resume 1` and `/codex model` to select a thread and inspect its settings.
+在个人独享的机器上，可按 [Codex Agent 运行器说明](https://github.com/langbot-app/LangBot/tree/master/plugins/Runner/codex-agent#private-desktop-threads) 开启桌面私聊模式。获准用户可以访问工作目录以外的本机项目，请保留私聊白名单。通过 `/sessions` 搜索、`/resume 1` 选择会话，再用 `/codex model` 查看该会话的设置。
 
-### Group chat context
+### 群聊上下文 [#group-chat-context]
 
-**Group chat context** under Runner decides how conversation memory is split in group chats:
+「运行方式」中的**群聊上下文**决定群聊里的对话记忆怎样划分：
 
-- **Separate for each member** (default): every member has their own conversation. The bot remembers what that member said before, without mixing in other members' conversations.
-- **Shared by the group**: the whole group uses one conversation, so the bot sees everyone's earlier messages.
+- **每个成员独立**（默认）：群里每个人有自己的一段对话，机器人记住的是这个人之前说过的话，不会和其他成员的对话混在一起。
+- **整个群共享**：全群共用一段对话，机器人能看到群里所有人之前的对话。
 
-The setting applies to the built-in Agent, the conversation that external Agent platforms (such as Dify) receive, sandbox sessions, and the scope of "Reset context". Private chats are not affected; access control, group response rules and rate limits in the bot message policy still apply to the whole group.
+这项设置会同时影响内置 Agent 和外部 Agent 平台（如 Dify）收到的会话、沙箱会话，以及「重置上下文」的范围。私聊不受影响；机器人消息策略中的访问控制、群响应规则和限速仍然按整个群计算。
 
 <Note>
-Chats that never saved this setting also use "Separate for each member". To keep one conversation per group, switch the Chat to "Shared by the group".
+没有保存过这项设置的聊天也按「每个成员独立」处理。如果希望群里继续共用一段对话，请在聊天中改为「整个群共享」。
 </Note>
 
-In the bot's session monitor, group chats are always listed per member. Click "Same group" to see only the sessions of that group. When you reset a member's session and the Chat is set to "Shared by the group", the whole group's conversation is reset, and the dialog says so.
+在机器人的会话监控里，群聊始终按成员分别显示。点击「同群会话」可以只看同一个群的所有会话。重置某位成员的会话时，如果聊天设为「整个群共享」，会重置整个群的对话，对话框中会提示这一点。
 
-### Conversation Variables
-When using external Agent platforms, LangBot explicitly passes the following parameters, which you can add to the start node of the Agent platform workflow (the image below is an example of Dify):
+### 请求变量 [#conversation-variables]
 
-- `launcher_type`: Launcher object type, `person` for private chat, `group` for group chat
-- `launcher_id`: Launcher object ID, user ID for private chat, group ID for group chat
-- `sender_id`: Sender ID
-- `user_message_text`: The plain text of the user message
-- `session_id`: User session ID. `person_<id>` for private chat; for group chat, `group_<group ID>` when shared by the group, or `groupmember_<group ID length>_<group ID>_<sender ID>` when separate for each member
-- `conversation_id`: String, user session ID, generated by LangBot. It will be regenerated after the user resets the session
-- `msg_create_time`: Numeric type, timestamp (seconds) when this message was received  
-- `group_name`: Group name, only set when receiving group messages
-- `sender_name`: Sender name
+当使用外部 Agent 平台时，LangBot 会显式传入以下参数，您可以自行在 Agent 平台的开始节点中添加（下图以 Dify 为例）：
 
-You can [customize any variable through plugins](/en/plugin/dev/apis/common.html#set-request-variables).
+- `launcher_type`：发起对象类型，私聊为 `person`，群聊为 `group`
+- `launcher_id`：发起对象ID，私聊为用户ID，群聊为群ID
+- `sender_id`：发送者ID
+- `user_message_text`：用户消息的纯文本
+- `session_id`：用户会话id。私聊为 `person_<id>`；群聊在「整个群共享」时为 `group_<group ID>`，在「每个成员独立」时为 `groupmember_<group ID length>_<group ID>_<sender ID>`
+- `conversation_id`：字符串，用户会话id，由 LangBot 生成。用户重置会话后，会重新生成
+- `msg_create_time`：数字类型，收到此消息的时间戳（秒）
+- `group_name`：群聊名称，仅在群消息事件时设置
+- `sender_name`：发送者名称
 
-![Dify Workflow Start Node Configuration](/images/zh/workshop/dify-service-api/dify_workflow_var.png)
+您可以[通过插件自定义任何变量](/en/plugin/dev/apis/common.html#set-request-variables)。
 
-### Choose tools for an independent Agent
+![Dify 工作流开始节点配置](/images/zh/workshop/dify-service-api/dify_workflow_var.png)
 
-Edit the Agent in Processors. With the default tool settings, each run picks up available tools that the Runner has permission to use, including tools from newly enabled plugins. In automatic mode, deselect a tool to exclude it while continuing to pick up new tools.
+### 选择独立 Agent 可用的工具 [#choose-tools-for-an-independent-agent]
 
-To use a fixed list, switch to manual selection and select the tools you need. Leave the manual list empty to disable these tools. Existing manual selections are preserved. Platform actions have separate grants. Schedules and Agent Team assignments require explicit selections even when automatic mode is available for interactive runs.
+在「处理器」中编辑 Agent。使用默认工具设置的 Agent 会在每次运行时获取当前可用的工具。启用新插件后，运行器已获授权的适用工具会自动出现。想排除某个工具，可以在自动模式下取消勾选，其他新工具仍会加入。
 
-### Set instructions for an Agent
+若只想使用固定的几项工具，切换到手动选择并勾选它们。手动列表留空会禁用这类工具。已有的手选列表会保留。平台操作另行授权。定时任务和 Agent Team 派单仍需明确选择工具，自动模式不授予后台调用权限。
 
-Open an Agent under **Processors** and choose a Runner that supports prompts. In **Preset instructions**, describe its role, working style and expected output. Use **Preview** to check Markdown, then save the Agent. A task brief can add requirements for one run.
+### 为 Agent 设置预设指令 [#set-instructions-for-an-agent]
 
-- **LocalAgent** uses the system message in the existing prompt. Example messages stay in the prompt. Choose a primary model, optional fallback models and a reasoning level where the model supports it.
-  If a streaming or non-streaming model call times out before the first usable output and the run still has time, LocalAgent tries the next configured model. After accepting text or a tool call, it keeps the current model to avoid repeating work.
-- **Codex Agent** applies the session prompt when a new session starts. A resumed session keeps its original instructions. Enter a model name or leave it blank for the Codex default. Thinking budget options depend on the model.
+在「处理器」中打开 Agent，选择支持提示词的运行器。在「预设指令」中写明角色、工作方式和输出要求。点击「预览」检查 Markdown 排版，确认后保存 Agent。只针对本次任务的要求可以写在任务说明里。
 
-Available fields depend on the Runner. For a managed external Agent, edit instructions in its own platform if the Runner provides no instruction field.
+- **LocalAgent** 使用已有提示词中的系统消息，保留示例对话。可以选择主模型和备用模型，支持推理等级的模型会显示相应选项。
+  如果流式或非流式模型调用在收到首个有效输出前超时，且本次运行还有剩余时间，LocalAgent 会尝试下一个已配置的备用模型。收到有效文本或工具调用后，为避免重复执行，后续超时不会触发模型切换。
+- **Codex Agent** 在新会话开始时应用会话指令，恢复已有会话时沿用原指令。可以填写模型名，留空时使用 Codex 的默认模型。可用的思考预算取决于模型。
 
-### Prompt library
+设置项由运行器提供。如果外部平台托管的 Agent 没有指令输入框，请到对应平台设置。
 
-With the built-in Agent, the **Prompt** field has two buttons:
+### 提示词库 [#prompt-library]
 
-- **Prompt library** opens a dialog to search reviewed prompts shared on LangBot Space. Chats show Chat prompts by default and Agents show Agent prompts; you can switch to the other kind. Choose **Replace current prompt** or **Append to current prompt**, then save.
-- **Share** submits the current prompt to LangBot Space. Prompts containing credentials such as API keys or tokens are refused; emails, phone numbers and internal URLs need your confirmation. A prompt becomes public once it passes review.
+使用内置 Agent 时，「提示词」字段右上角有两个按钮：
 
-With a LangBot Account bound to the instance you can favorite prompts. Favorites belong to the account, so they also appear on the LangBot Space website when you sign in with it.
+- **提示词库**：在弹窗中搜索 LangBot Space 上社区分享并通过审核的提示词。聊天默认显示「对话提示词」，Agent 默认显示「Agent 提示词」，也可以切换查看另一类。选中后可「替换当前提示词」或「追加到当前提示词」，应用后需要点击保存。
+- **分享**：把当前提示词提交到 LangBot Space。提交前会检查内容：包含 API Key、令牌等凭据时无法提交；包含邮箱、手机号或内网地址时需要确认。审核通过后即公开。
 
-On the LangBot Space templates page, a prompt's **Use** button opens your LangBot instance (your dedicated Cloud instance if you have one, otherwise LangBot Cloud; the settings button next to it sets a self-hosted address). Pick an existing Chat or Agent, or create a new one, and the prompt is written into its prompt setting and takes effect immediately. Only runners with a prompt setting, such as the built-in Agent, can receive it.
+绑定了 LangBot 账号后，可以收藏提示词，收藏与 LangBot 账号关联，在 LangBot Space 网页上登录同一账号也能看到和管理。
 
-## Other Configurations
+在 LangBot Space 的模板页也可以点击提示词的「一键使用」：浏览器会打开你的 LangBot 实例（默认是你的专属云实例，没有则是 LangBot Cloud，可点旁边的设置按钮改成自部署地址），选择一个已有的聊天或 Agent、或者直接新建一个，提示词会写入它的提示词设置并立即生效。只有内置 Agent 这类带提示词设置的运行器可以应用。
 
-With speech recognition enabled, each recording in a message is transcribed in order. The duration limit applies to each recording. **Keep Original Voice** places each recording before its transcript. If a recording is too long or transcription fails, **Notify User** stops processing the message without replacing any recordings. **Ignore** keeps the affected recording and continues with the others.
+## 其他配置 [#other-configurations]
 
-If a Chat's Runner plugin is still starting, LangBot waits up to 30 seconds for that installed, enabled plugin before reporting it unavailable. This does not install plugins or confirm permissions automatically. If the Runner is missing, open **Plugins** in the same Workspace to check installation, enablement and permission confirmation. For failed downloads, dependencies or initialization, inspect the installation task and Plugin Runtime logs, resolve the cause and retry. If the plugin is running but the selected Runner is absent, check the plugin version and select an available Runner in the Chat's AI settings. The monitoring error includes the failure details.
+开启语音识别后，同一条消息中的录音按顺序逐段转写，时长上限按段计算。开启「保留原始语音」后，每段原音保留在对应文字前。某段超时长或转写失败时，「提示用户」会停止处理整条消息，保留所有原音。「忽略」会保留该段原音，继续转写其他段。
 
-Please refer to the descriptions in the configuration form.
+如果聊天引用的运行器插件仍在启动，LangBot 会为已安装且启用的插件等待最多 30 秒，再报告不可用；不会自动安装插件或确认权限。找不到运行器时，请在同一工作区的**插件**页面检查安装、启用和权限确认状态。如果下载、依赖安装或初始化失败，请查看安装任务和插件运行时日志，解决原因后重试。如果插件正在运行但不提供所选运行器，请检查插件版本，并在聊天的 AI 设置中选择可用运行器。监控中的错误记录包含具体失败信息。
 
-## Deleting a Chat
+请参考配置表单中的描述信息。
 
-A Chat that a bot's event binding still points to cannot be deleted; the error lists the bots that use it. Point those bindings at another Chat or Agent first, then delete it. The same applies to Agents.
+## 删除聊天 [#deleting-a-chat]
 
-## Activity visualization
+如果仍有机器人的事件绑定指向某条聊天，则无法删除它，删除时会提示正在使用它的机器人。请先在这些机器人的事件绑定中改用其他聊天或 Agent，再删除。Agent 同理。
 
-Open a Chat, expand **More settings → Reply content**, and enable **Activity visualization**. LangBot sends a short progress notice before each Host tool call or knowledge retrieval. Either notification category can be disabled without affecting execution. Disabling both turns off the master switch; turning it on enables both. **Show invocation source** optionally includes the plugin or service name and retains its selection while the master switch is off.
+## 行为可视化 [#activity-visualization]
 
-Leave custom tool and knowledge hints blank to use the Workspace message language. Tool hints accept `{tools}`; knowledge hints accept `{name}`. Notices follow the bot's @sender and quote settings and do not enter model conversation history. WeCom progress updates keep the response stream open until the final answer. External agent operations are visible only when they call LangBot Host APIs.
+打开 Chat，在**更多设置 → 回复内容**中启用**行为可视化**。LangBot 会在每次 Host 工具调用或知识库检索前发送简短进度提示。可分别关闭两类通知，不影响实际调用和检索；两类都关闭时总开关自动关闭，再次开启总开关会启用两类通知。**展示调用来源**可显示插件或服务名称，关闭总开关后仍保留来源选择。
 
-Activity visualization is available only on **Chats**. Standalone Agents and workflow Agent steps do not send these notices; old Agent activity settings are ignored. Execution traces remain available.
+自定义提示留空时使用工作区消息语言。工具提示支持 `{tools}`，知识库提示支持 `{name}`。通知遵循机器人的 @发送者和引用设置，不写入模型对话历史；企微进度更新不会提前关闭回复流。外部 Agent 内部操作只有调用 LangBot Host API 时才可显示。
+
+行为可视化仅保留在 **Chat（聊天）** 中。独立 Agent 和工作流 Agent 节点不发送此类提示，旧的 Agent 行为设置不再生效；执行记录仍可查看。

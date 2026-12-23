@@ -1,37 +1,47 @@
-# Web UI Testing
+# Web UI 测试
 
-## Baseline
+<a id="baseline"></a>
 
-- Read shared defaults from `skills/.env`.
-- Open `LANGBOT_FRONTEND_URL`.
-- Use `LANGBOT_BACKEND_URL` for backend/API/log checks.
-- Use Playwright MCP or another browser automation tool with a persisted authenticated profile.
+## 基线
 
-## Workflow
+- 从 `skills/.env` 读取共享默认设置。
+- 打开 `LANGBOT_FRONTEND_URL`。
+- 使用 `LANGBOT_BACKEND_URL` 进行后端、API 和日志检查。
+- 使用 Playwright MCP 或其他浏览器自动化工具，并复用持久化的已认证浏览器配置文件。
 
-1. Start or verify the backend.
-2. Start or verify the selected frontend.
-3. Open `LANGBOT_FRONTEND_URL`.
-4. Confirm the sidebar shows the logged-in user instead of the login page.
-5. Navigate through the target flow with role/text selectors where possible.
-6. Check browser console errors, visible UI state, and backend logs.
+<a id="workflow"></a>
 
-## Browser Vs API Boundary
+## 工作流程
 
-Use browser automation as the acceptance path for WebUI cases. API or curl checks are useful for readiness, saved config inspection, and log correlation, but they do not cover login state, form rendering, frontend save behavior, websocket streaming, or console regressions.
+1. 启动或验证后端。
+2. 启动或验证选定的前端。
+3. 打开 `LANGBOT_FRONTEND_URL`。
+4. 确认侧边栏显示已登录用户而非登录页面。
+5. 尽可能通过角色或文本选择器完成目标流程。
+6. 检查浏览器控制台错误、可见界面状态和后端日志。
 
-For a UI case, curl can support the report but cannot make the case pass by itself. A passing report should include the visible browser result and any backend/API diagnostics that explain the same run.
+<a id="browser-vs-api-boundary"></a>
 
-## Authentication Notes
+## 浏览器与 API 的边界
 
-If the user logged in on one origin but `LANGBOT_FRONTEND_URL` still shows `/login`, copy only the auth state needed for the selected origin. Do not print token values.
+对于 WebUI 用例，使用浏览器自动化作为验收路径。API 或 curl 检查有助于判断就绪状态、检查已保存配置以及关联日志，但无法覆盖登录状态、表单渲染、前端保存行为、WebSocket 流式输出或控制台回归问题。
 
-## Completion Signal
+对于 UI 用例，curl 可作为报告的支持证据，但不能单独证明用例通过。通过报告应包含可见的浏览器结果，以及能够解释同一次运行的后端/API 诊断信息。
 
-Report:
+<a id="authentication-notes"></a>
 
-- URL tested.
-- User action performed.
-- Visible result.
-- Backend or network confirmation.
-- Any console/backend errors that remain.
+## 认证注意事项
+
+如果用户在一个源（origin）中登录，而 `LANGBOT_FRONTEND_URL` 仍显示 `/login`，只复制所选源必需的认证状态。不要输出令牌值。
+
+<a id="completion-signal"></a>
+
+## 完成标志
+
+报告以下内容：
+
+- 测试的 URL。
+- 执行的用户操作。
+- 可见结果。
+- 后端或网络确认结果。
+- 尚存的控制台或后端错误。

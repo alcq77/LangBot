@@ -1,129 +1,129 @@
 ---
-title: "Knowledge Base"
-description: "Build RAG knowledge bases in LangBot. Give your AI bot document retrieval and grounded answers across messaging platforms."
+title: "知识库 (Knowledge Base)"
+description: "在 LangBot 中构建 RAG 知识库，为 AI 机器人提供文档检索与基于知识的回答。"
 ---
 
-LangBot natively supports RAG (Retrieval-Augmented Generation). You can create a knowledge base and bind it to a Chat, allowing the Chat to answer questions based on the contents of the knowledge base.
+LangBot 原生支持 RAG（Retrieval-Augmented Generation，即检索增强生成），您可以创建知识库，并将其与聊天绑定，聊天将根据知识库中的内容回答问题。
 
-Knowledge bases are powered by Knowledge Engine plugins, with different Knowledge Engines providing different indexing and retrieval strategies. You can find available Knowledge Engine plugins in the [Plugin Marketplace](https://space.langbot.app/market). Besides the built-in LangRAG, connector plugins let you use existing knowledge bases on RAGFlow, Dify, FastGPT and WeKnora; for WeKnora setup, see [Using WeKnora with LangBot](/en/usage/pipelines/weknora).
+知识库由 RAG 引擎插件驱动，不同的 RAG 引擎提供不同的索引和检索策略。您可以在[插件市场](https://space.langbot.app/market)中查找可用的 RAG 引擎插件。除内置的 LangRAG 外，还可以通过连接器插件接入 RAGFlow、Dify、FastGPT 和 WeKnora 上已有的知识库，WeKnora 的配置方法见[在 LangBot 上使用 WeKnora](/en/usage/pipelines/weknora)。
 
-## Creating a Knowledge Base
+## 创建知识库 [#creating-a-knowledge-base]
 
-On the knowledge base page, click the `Create Knowledge Base` button:
+在知识库页面，点击`Create Knowledge Base`（创建知识库）按钮：
 
-1. Enter a name, select **LangRAG** and leave **Enable vector search** off for full-text search.
-2. Choose a **Chunking Strategy**. Expand **Advanced Settings** to adjust chunk size and overlap. Both full-text and vector searches use these settings. By default, chunks contain up to 512 characters and overlap by up to 50 characters. Click **Save** to open your documents. These indexing settings become read-only. If an older engine asks you to initialize the base, confirm its settings.
-3. Upload a document. Once indexing finishes, you can search for keywords in the document. Chat still needs a language model.
+1. 填写名称，选择 **LangRAG**。使用全文检索时，保持「启用向量检索」关闭。
+2. 选择「分块策略」。在「高级设置」中可以调整分块大小和重叠长度。全文检索和向量检索都会使用这些设置，默认每块最多 512 个字符，相邻两块最多重叠 50 个字符。点击「保存」进入文档区，之后这些参数只读。旧版引擎如果提示初始化，请按提示确认设置。
+3. 上传文档。索引完成后，就可以用文档里的关键词检索。聊天问答仍需要对话模型。
 
-After initialization, open **Knowledge base settings** at the top right of the knowledge base page to adjust **Top K**, query rewriting and reranking under **Retrieval Settings**.
+初始化后，点击知识库页面右上角的「知识库设置」，即可在「检索设置」中调整召回数量、查询重写和重排序。
 
-If the embedding model is still required, check that both Core and the LangRAG plugin support text-only knowledge bases.
+如果嵌入模型仍为必填项，请确认 Core 和 LangRAG 插件都已升级到支持全文建库的版本。
 
-### Enabling or disabling vectors for an existing knowledge base
+### 给已有知识库启用或关闭向量检索 [#enabling-or-disabling-vectors-for-an-existing-knowledge-base]
 
-In **Knowledge base settings**, turn on **Enable vector search**. Choose an embedding model from the list that appears below the switch and click **Save**. The instance needs a vector database. LangRAG builds vectors from existing passages in the background. The settings panel shows progress. Full-text search remains available during the build. When the build succeeds, hybrid search becomes the default. If it fails, check the status and retry.
+在「知识库设置」中打开「启用向量检索」开关，下方会出现嵌入模型选择框。选择模型后保存。实例需要配置向量库。LangRAG 会在后台用已有切块生成向量，设置面板显示进度。处理期间可以继续全文检索，完成后默认使用混合检索。补算失败时可以查看状态并重试。
 
-To switch back to full-text search, turn vector search off and save. The background task removes this knowledge base’s vectors. Retained originals, document text and version history remain available. To switch embedding models, disable vectors and then enable them with the new model. Legacy LangRAG vector knowledge bases continue to use their existing index and retrieval settings.
+关闭开关并保存后，查询使用全文检索，后台清理这个知识库的向量。已保留的原件、正文和版本历史仍可使用。要更换嵌入模型，可以先关闭，再用新模型启用。旧版 LangRAG 向量知识库继续使用原有索引和检索配置。
 
-On single-workspace upgrades, if both the original and workspace-specific collections contain data for a legacy knowledge base, LangRAG continues using the workspace collection and preserves the original collection.
+单工作区版本升级后，如果同一旧库在原集合和工作区集合中都有数据，会继续使用已有数据的工作区集合，原集合保留。
 
-### Keeping original uploads
+### 上传时是否保留原件 [#keeping-original-uploads]
 
-**Knowledge base settings → Keep original uploads** is off by default and works independently of vector search. New LangRAG knowledge bases can parse PDF, Word (`.docx`), Markdown and TXT files with full-text search alone. You can read and search the parsed text and view any images the parser extracted. After import, LangBot schedules the temporary upload for cleanup and hides the original preview.
+「知识库设置 → 保留上传原件」默认关闭，可独立于向量检索设置。新建的 LangRAG 知识库即使只用全文检索，也能解析 PDF、Word（`.docx`）、Markdown 和 TXT。导入成功后，仍可阅读和检索正文，查看提取出的配图。临时原件会进入回收流程，阅读器不显示原件预览入口。
 
-To preview a PDF in its original layout, turn the setting on and save before uploading. Changes apply only to future uploads. Turning it off keeps previously saved originals available. Legacy LangRAG bases keep their existing retrieval method.
+如需查看 PDF 原版，请在上传前打开开关并保存。设置只影响后续上传，关闭后仍可查看之前保留的原件。旧版 LangRAG 知识库的检索方式保持不变。
 
-## Reading documents
+## 浏览文档 [#reading-documents]
 
-Open an initialized LangRAG knowledge base and select a document from the list to read it. Markdown displays headings, lists, tables and code. Retained PDFs open in the browser’s PDF viewer.
+打开已初始化的 LangRAG 知识库，左侧列出文档，选择文件即可在右侧阅读。Markdown 会渲染标题、列表、表格和代码，已保留的 PDF 原件可在浏览器中预览。
 
-On desktop, drag the divider between the document list and the reading pane to make the list wider or narrower. Double-click the divider to restore the default width. On narrow screens, select **Documents** to open the list in a side drawer.
+在桌面端，左右拖动目录与正文之间的分隔线可调整目录宽度，双击分隔线可恢复默认宽度。窄屏下，点击「文档」可从侧边展开目录。
 
-On both desktop and mobile, open **Retrieve Test** or **Knowledge base settings** at the top right of the knowledge base page. Both actions apply to the entire knowledge base. Close the dialog to resume reading. Knowledge bases that only support retrieval open directly to **Retrieve Test**, with **Knowledge base settings** at the top right.
+在电脑和手机上，知识库页面右上角的「检索测试」和「知识库设置」都针对整个知识库。关闭窗口后可继续阅读。仅支持检索的知识库会直接显示「检索测试」，右上角保留「知识库设置」。
 
-Managers can change the name, description and icon in **Knowledge base settings** and click **Save**. To remove the entire knowledge base, choose **Delete this knowledge base** in the settings and confirm. To rename or delete a single document, use the **…** menu on its row. Renaming keeps the file extension.
+管理员可在「知识库设置」中修改名称、描述和图标，点击「保存」使更改生效。要删除整个知识库，点击设置中的「删除此知识库」并确认。要重命名或删除单篇文档，请使用文档行的「…」菜单。重命名会保留扩展名。
 
-With **Keep original uploads** on, LangBot keeps each successfully imported file from a ZIP as a separate original. Workspace members with knowledge base read access can view retained originals. Deleting a document closes access to its original through that document. For older files with only an index, browse the available passages or use the retrieval test.
+打开「保留上传原件」后，LangBot 会为 ZIP 中成功导入的每份文档保存原件。拥有知识库读取权限的成员可查看已保留的原件。删除文档后，无法再通过该文档访问原件。只有索引的历史文件仍可浏览片段或使用「检索测试」查找内容。
 
-LangRAG's internal text parser recognizes UTF-8 and Unicode byte-order marks before using legacy encoding detection. This preserves punctuation and accented characters in UTF-8 files. Corrected decoding applies during ingestion, so affected documents already in an index require re-ingestion.
+LangRAG 内置文本解析器会优先识别 UTF-8 和 Unicode 字节顺序标记，再检测旧式编码，以保留 UTF-8 文件中的标点和带重音字符。修正后的解码在摄入时生效，已索引的受影响文档需要重新摄入。
 
-### Creating, editing and restoring documents
+### 新建、编辑和恢复文档 [#creating-editing-and-restoring-documents]
 
-Next to the knowledge base name, choose **+ → New document**. Enter a title and press Enter to start writing. To edit an existing document, click its text or choose **… → Edit** in the top right.
+在知识库名称旁点击 **＋ → 新建文档**，输入标题后按 Enter 即可写正文。要修改已有文档，直接点击正文，或打开右上角的「…」选择「编辑」。
 
-Select text to open the floating toolbar, where you can apply bold formatting or add a link. Type `/` on a blank line to insert a heading, list or code block. To edit the Markdown directly, choose **… → Markdown source** in the top right. The editor opens in source mode when rich-text editing would change the document’s syntax.
+选中文字后，用浮动工具栏加粗或添加链接。在空行输入 `/` 可以插入标题、列表或代码块。要直接编辑 Markdown，打开右上角的「…」选择「Markdown 源码」。遇到富文本编辑可能改变的格式，编辑器会自动以源码打开。
 
-Click **Save** or press Ctrl+S (⌘S on macOS). The editor saves the text as Markdown and LangRAG updates the index for that document only.
+点击「保存」或按 Ctrl+S（macOS 上按 ⌘S），正文会以 Markdown 保存。LangRAG 只更新这篇文档的索引。
 
-You can also correct the text extracted from an upload. After saving, full-text search and any enabled vector index use the revised text. If you kept the original PDF, you can still preview it to check your edits.
+打开已上传的文档，可以修正用于检索的解析文本。保存后，全文检索和已启用的向量检索都会使用新正文。若上传时保留了 PDF 原件，仍可对照原版核对修改。
 
-### Let a specific Agent edit documents
+### 允许指定 Agent 编辑文档 [#let-a-specific-agent-edit-documents]
 
-When you add an initialized LangRAG base with full-text or hybrid search in the WebUI chat Agent editor, **Document access** defaults to **Can edit**. To prevent writes, select **Read only** for that base and save. The change applies to subsequent calls.
+在 WebUI 的聊天 Agent 配置页添加知识库时，已初始化的 LangRAG 全文库和混合库默认选中「可编辑」。保存前可在「文档权限」中逐库改为「只读」。保存后，Agent 对该库的后续调用就不能再写入。
 
-Existing bindings keep their permissions. If you remove and re-add a base in the same editing session, it returns to **Read only**. Enabling all tools or omitting `editable_knowledge_base_uuids` from an API request grants no new write access.
+已绑定的知识库保留原权限。同一次编辑中移除后再添加的库会回到「只读」。启用全部工具或通过 API 省略 `editable_knowledge_base_uuids` 都不会新增写入权限。
 
-Keep editing enabled only in trusted chats. Anyone who can message that Agent may trigger a write, and changes publish without individual approval. For example, ask it to change “ships Friday” to “ships Thursday” in the shipping guide and report the new version. The Agent can list files, read a document in pages, create a document or replace one exact passage. A stale version or an ambiguous passage requires another read. You can review and restore revisions in the web editor.
+建议只为受信任的内部聊天保留编辑权限。能向这个 Agent 发消息的人都可能触发写入，发布前没有逐次审批。例如，可以让 Agent 将《配送说明》里“周五发货”改为“周四发货”，并返回新版本号。Agent 可以列出文档、分页读取、新建文档或替换一处原文。如果原文不唯一或其他人已经修改过文档，需要重新读取再编辑。可在网页的文档历史中查看或恢复旧版。
 
-Use the Workspace assistant to review each proposed write. External agents can use MCP or `lbctl kb document` with the permissions of their account or API key. Per-base Agent grants apply only to the built-in chat tool.
+需要逐次确认时，可让工作区助手提出修改。外部 Agent 也可以使用 MCP 或 `lbctl kb document`，这些入口使用其登录账户或 API Key 的权限。聊天 Agent 的逐库授权只对它自己的内置工具生效。
 
-### Interrupted uploads
+### 上传中断时怎么办 [#interrupted-uploads]
 
-Current LangRAG knowledge bases publish a document only after indexing succeeds. If processing fails or is interrupted, remove the entry from the document menu and upload the file again. Resolve interrupted uploads before changing the vector index. For legacy vector bases and external engines, ask an administrator to check the upstream task first.
+使用新版 LangRAG 时，整篇文档处理完成后才能被检索到。如果上传失败或中断，请打开左侧文件行的「…」，移除该条记录后重新上传。更改向量索引前，先处理所有中断的上传。旧版向量库及第三方引擎需要管理员先核对上游任务，避免误删仍在处理的内容。
 
-### How agents read illustrations
+### Agent 如何阅读配图 [#how-agents-read-illustrations]
 
-Full-text search locates passages by text or caption. A vision model can then receive nearby local images. The agent shares the budget across matching documents, up to three images per request, each limited to 1,600 pixels on the longest edge and 512 KiB. Include keywords near each figure. Text inside the image is not indexed automatically.
+全文检索先用正文或图注定位段落。支持视觉的模型可同时读取相邻的本地配图。多篇文档命中时优先为各篇分配图片，每次最多 3 张，单张最长边 1600 像素、最多 512 KiB。把检索关键词写在图旁，图片内的文字不会自动进入索引。
 
-The built-in parser tries to extract embedded raster images by page from new PDF uploads. It supports up to 100 pages and 32 image resources, limited to 10 MiB each and 40 MiB total. If extraction is unsupported or exceeds these limits, text parsing continues. The model receives relevant passages and available images. Scanned pages, vector graphics and external image links may be unavailable.
+新上传的 PDF 使用内置解析时，会尝试按页提取嵌入的位图。最多处理 100 页、32 个图片资源，单图不超过 10 MiB、合计不超过 40 MiB。超出预算或无法提取时沿用文本解析。模型收到的是命中内容及可用配图。扫描件、矢量图和外链图片不保证可读。
 
-Choose **… → Version history** in the top right, then select a version in the side panel to preview it. **Restore this version** creates a new version and keeps the intervening edits. Editing is available for LangRAG knowledge bases that store their passages in Core.
+打开右上角的「… → 版本历史」，在右侧面板中选择要预览的版本。点击「恢复此版本」会生成新版本，之前的修改仍可查看。编辑功能适用于由 Core 保存切块的 LangRAG 知识库。
 
-### Keyword expansion and follow-up reads
+### 关键词扩展和追读原文 [#keyword-expansion-and-follow-up-reads]
 
-If users describe a problem in different words than your documents, open **Knowledge base settings → Retrieval Settings → Query Rewriting → LLM keyword expansion** and select a rewrite model. LangRAG appends a short list of terms to the original full-text query. Hybrid search still embeds the original question. If the rewrite model is unavailable or returns no usable terms, LangRAG searches with the original question.
+用户的问法和手册用词差别较大时，可在「知识库设置 → 检索设置 → 查询重写」选择「LLM 关键词扩展」，再选一个重写模型。LangRAG 会把生成的少量检索词附加到原问题，交给全文索引搜索。混合检索仍用原问题计算向量。模型不可用或没有返回有效关键词时，会直接搜索原问题。
 
-With the AgenticRAG plugin enabled, the agent can follow a LangRAG hit to its neighboring passages or read the same document a page at a time. This works for knowledge bases indexed in the Core database and only within the knowledge bases bound to the current chat.
+启用 AgenticRAG 后，Agent 可以从 LangRAG 命中的段落继续读前后文，也可以按页读同一篇文档。此功能适用于由 Core 保存切块的知识库，访问范围限于当前聊天绑定的库。
 
-## Using the Knowledge Base
+## 使用知识库 [#using-the-knowledge-base]
 
-Go to your Chat configuration, under the "AI" tab, choose `Local Agent` as the runner, then select the knowledge base you just created.
+请到聊天配置中，"AI 能力"页，选择`Local Agent`（内置 Agent）作为运行器，并在下方选择您刚刚创建的知识库。
 
-On supported versions of LocalAgent, adding a knowledge base in the WebUI chat Agent editor turns on **Agent knowledge lookup** by default. If you turned it off, it stays off. This switch is in the knowledge section and applies to all bases selected for that Agent. Other configuration paths keep the runner’s defaults.
+如果 LocalAgent 支持「Agent 主动检索知识库」，在聊天 Agent 配置页新增绑定时，该开关默认开启。手动关闭后再添加知识库，开关保持关闭。可在知识库区域调整，设置对该 Agent 选中的所有知识库生效。其他入口仍沿用运行器的默认值。
 
-With lookup enabled, the model can use `knowledge` to list authorized bases, run additional searches and read surrounding passages where supported. Automatic retrieval stays on. If `query_knowledge` is already available, LocalAgent skips adding `knowledge`.
+开启后，模型可用 `knowledge` 工具列出已授权的知识库、补充检索和追读支持的段落。自动检索仍然生效。已有 `query_knowledge` 时，LocalAgent 不会重复添加 `knowledge`。
 
 <img width="400px" src="/images/zh/deploy/knowledge/use_local_agent.png" alt="use_kb" />
 
 <img width="400px" src="/images/zh/deploy/knowledge/use_kb.png" alt="use_kb" />
 
-### Configure Reranking (Optional)
+### 配置重排序（可选） [#configure-reranking-optional]
 
-After selecting a knowledge base, you can configure a **Rerank Model** below to improve retrieval quality:
+选择知识库后，您可以在下方配置**重排序模型**来提升检索质量：
 
-- **Rerank Model**: Select a configured rerank model (if none available, add one in [Model Configuration](/en/usage/models/readme) first)
-- **Rerank Top-K**: Number of most relevant results to keep after reranking, default is 5
+- **重排序模型**：选择已配置的 Rerank 模型（如未配置，请先到[模型配置](/en/usage/models/readme)中添加）
+- **重排序保留数量（Top-K）**：重排序后保留的最相关结果数量，默认为 5
 
 <Tip>
-Rerank models are optional. When configured, candidate documents from knowledge base retrieval are re-scored by the rerank model, keeping only the top-K most relevant results before passing them to the LLM, significantly reducing noise from irrelevant content.
+重排序模型是可选的。配置后，知识库检索返回的候选文档会经过重排序模型重新打分，只保留最相关的 Top-K 条，再交给大模型回答，显著减少无关信息干扰。
 </Tip>
 
 <Info>
-LangBot's built-in knowledge base can be used only when the runner is set to `Local Agent`. For other runners, refer to their documentation.
+仅当运行器为`Local Agent`（内置 Agent）时，才可以使用 LangBot 原生知识库，若要在使用其他运行器时使用知识库，请参考所使用的运行器对应产品的文档。
 </Info>
 
-Now you can use the knowledge base in `Chat Debug`, or through the bot linked to this Chat:
+现在即可在`Chat Debug`（对话调试）或该聊天所绑定的机器人上使用知识库进行对话：
 
 <img width="400px" src="/images/zh/deploy/knowledge/use_kb_in_chat.png" alt="use_kb_in_chat" />
 
-### Reviewing retrieval history
+### 查看检索记录 [#reviewing-retrieval-history]
 
-LangRAG’s **Observability** page shows current knowledge bases by default. Select one with recorded activity or choose **All records** to include retained events from deleted bases. Each retrieval shows the search mode LangRAG called (full-text, vector, or hybrid), how many results it returned, and how long it took. Failed requests include the reason. Embedding time appears only when the embedding step ran.
+LangRAG 的「观测面板」默认汇总现有知识库的记录。选择单个知识库，可以查看 LangRAG 每次调用的检索方式（全文、向量或混合）、命中数量和耗时。检索失败时可查看原因。只有执行嵌入步骤时，面板才会显示这一步的耗时。选择「全部记录」还可以查看已删除知识库的留存记录。
 
-If automatic search falls back from hybrid to vector, the two attempts have separate timings. The zero-result rate covers completed searches only. The time selector applies to the window table. Clearing history requires confirmation under **All records** and clears all retained events.
+自动检索从混合回退到向量时，可分别查看两次调用的耗时。未命中率只统计已完成的检索。时间窗口只影响窗口内的统计，清空操作影响全部留存记录，需在「全部记录」下再次确认。
 
-You can also inspect legacy vector knowledge bases. Switching knowledge bases on this page leaves retrieval settings unchanged.
+旧版向量知识库也支持查看记录。切换面板中的知识库不会改变检索配置。
 
-## Developing Custom Knowledge Engines
+## 开发自定义 RAG 引擎 [#developing-custom-knowledge-engines]
 
-If existing Knowledge engine plugins don't meet your needs, you can develop your own Knowledge engine plugin. See [Component: Knowledge Engine](/en/plugin/dev/components/knowledge-engine) for development details.
+如果现有的知识引擎插件不能满足您的需求，您可以开发自己的知识引擎插件。请参阅[组件：知识引擎](/en/plugin/dev/components/knowledge-engine)了解开发方式。

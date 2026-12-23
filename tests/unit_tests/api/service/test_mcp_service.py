@@ -36,6 +36,12 @@ from langbot.pkg.provider.tools.loaders.mcp_policy import MCPStdioDisabledError
 from langbot.pkg.workspace.errors import WorkspaceNotFoundError
 
 
+from tests.unit_tests.persistence.test_resource_admission import (
+    manager as quota_manager,  # noqa: F401
+    seed_resource,
+    count_resources,
+)
+
 pytestmark = pytest.mark.asyncio
 
 _CONTEXT = ExecutionContext(
@@ -404,32 +410,22 @@ class TestMCPServiceCreateMCPServer:
 
         ap.persistence_mgr.execute_async.assert_not_awaited()
 
-    async def test_create_mcp_server_max_extensions_reached_raises(self):
-        """Raises ValueError when max_extensions limit reached."""
-        # Setup
-        ap = SimpleNamespace()
-        ap.persistence_mgr = SimpleNamespace()
-        ap.instance_config = SimpleNamespace()
-        ap.instance_config.data = {'system': {'limitation': {'max_extensions': 2}}}
-        ap.plugin_connector = SimpleNamespace()
-        ap.plugin_connector.list_plugins = AsyncMock(return_value=[Mock(), Mock()])  # 2 plugins
-
-        # Mock get_mcp_servers to return 0 servers (2 plugins already)
-        ap.persistence_mgr.execute_async = AsyncMock(
-            side_effect=[
-                _create_mock_result(scalar_value=0),
-                _create_mock_result(scalar_value=2),
-            ]
+    async def test_create_mcp_server_max_extensions_reached_raises(self, quota_manager):  # noqa: F811
+        """An actual persisted plugin count prevents an MCP insert at capacity."""
+        ap = SimpleNamespace(
+            persistence_mgr=quota_manager,
+            instance_config=SimpleNamespace(data={'system': {'limitation': {'max_extensions': 2}}}),
+            tool_mgr=SimpleNamespace(mcp_tool_loader=SimpleNamespace(get_session=Mock(return_value=None))),
         )
-        ap.persistence_mgr.serialize_model = Mock(return_value={})
-        ap.tool_mgr = SimpleNamespace(mcp_tool_loader=SimpleNamespace(get_session=Mock(return_value=None)))
-
+        await seed_resource(quota_manager, _CONTEXT.workspace_uuid, 'extensions', 2)
         service = _service(ap)
-
-        # Execute & Verify - 2 plugins + new server would exceed limit
-        with pytest.raises(ValueError, match='Maximum number of extensions'):
-            await service.create_mcp_server(_CONTEXT, {'name': 'New Server', 'mode': 'remote'})
-        assert all(not call.args[0].is_insert for call in ap.persistence_mgr.execute_async.await_args_list)
+        async with quota_manager.tenant_scope(_CONTEXT.workspace_uuid):
+            with pytest.raises(ValueError, match='Maximum number of extensions'):
+                await service.create_mcp_server(_CONTEXT, {'name': 'New Server', 'mode': 'remote'})
+        async with quota_manager.tenant_uow(_CONTEXT.workspace_uuid) as uow:
+            assert await count_resources(uow, _CONTEXT.workspace_uuid, 'extensions') == 2
+            import sqlalchemy as sa
+            assert (await uow.execute(sa.select(sa.func.count()).select_from(MCPServer))).scalar_one() == 0
         ap.tool_mgr.mcp_tool_loader.get_session.assert_not_called()
 
     @pytest.mark.parametrize('mode', ['stdio', 'remote', 'sse', 'http'])

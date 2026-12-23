@@ -24,6 +24,9 @@ from langbot.pkg.api.http.service.pipeline import PipelineService, default_stage
 from langbot.pkg.agent.runner.platform_tools import default_pipeline_platform_tools
 from langbot.pkg.entity.persistence.pipeline import LegacyPipeline
 from langbot.pkg.workspace.errors import WorkspaceNotFoundError
+from tests.unit_tests.persistence.test_resource_admission import manager as quota_manager  # noqa: F401
+from tests.unit_tests.persistence.test_resource_admission import create_processor
+from langbot.pkg.persistence.repositories.resource_admission import ResourceQuota, count_resources
 
 
 pytestmark = pytest.mark.asyncio
@@ -227,27 +230,23 @@ class TestPipelineServiceGetPipeline:
 class TestPipelineServiceCreatePipeline:
     """Tests for create_pipeline method."""
 
-    async def test_create_pipeline_max_limit_reached_raises(self):
-        """Raises ValueError when max_pipelines limit reached."""
-        # Setup
-        ap = SimpleNamespace()
-        ap.persistence_mgr = SimpleNamespace()
-        ap.instance_config = SimpleNamespace()
-        ap.instance_config.data = {'system': {'limitation': {'max_pipelines': 2}}}
-        ap.pipeline_mgr = SimpleNamespace()
-        ap.pipeline_mgr.load_pipeline = AsyncMock()
-        ap.ver_mgr = SimpleNamespace()
-        ap.ver_mgr.get_current_version = Mock(return_value='1.0.0')
-
-        mock_result = _create_mock_result([_create_mock_pipeline(), _create_mock_pipeline()])
-        ap.persistence_mgr.execute_async = AsyncMock(return_value=mock_result)
-        ap.persistence_mgr.serialize_model = Mock(return_value={'uuid': 'uuid-1', 'name': 'Pipeline 1'})
-
+    async def test_create_pipeline_max_limit_reached_raises(self, quota_manager):  # noqa: F811
+        """A real scoped DB rejects creation at the configured quota."""
+        ap = SimpleNamespace(
+            persistence_mgr=quota_manager,
+            instance_config=SimpleNamespace(data={'system': {'limitation': {'max_pipelines': 2}}}),
+            pipeline_mgr=SimpleNamespace(load_pipeline=AsyncMock()),
+            ver_mgr=SimpleNamespace(get_current_version=Mock(return_value='1.0.0')),
+        )
+        for _ in range(2):
+            await create_processor(quota_manager, WORKSPACE_UUID, 'pipeline', ResourceQuota('pipelines', 2))
         service = PipelineService(ap)
-
-        # Execute & Verify
-        with pytest.raises(ValueError, match='Maximum number of pipelines'):
-            await service.create_pipeline(WORKSPACE_UUID, {'name': 'New Pipeline'})
+        async with quota_manager.tenant_scope(WORKSPACE_UUID):
+            with pytest.raises(ValueError, match='Maximum number of pipelines'):
+                await service.create_pipeline(WORKSPACE_UUID, {'name': 'New Pipeline'})
+        async with quota_manager.tenant_uow(WORKSPACE_UUID) as uow:
+            assert await count_resources(uow, WORKSPACE_UUID, 'pipelines') == 2
+        ap.pipeline_mgr.load_pipeline.assert_not_awaited()
 
     @pytest.mark.parametrize('config_fields', [{}, {'config': {}}])
     async def test_create_pipeline_no_limit(self, config_fields):
@@ -574,30 +573,23 @@ class TestPipelineServiceDeletePipeline:
 class TestPipelineServiceCopyPipeline:
     """Tests for copy_pipeline method."""
 
-    async def test_copy_pipeline_max_limit_reached_raises(self):
-        """Raises ValueError when max_pipelines limit reached."""
-        # Setup
-        ap = SimpleNamespace()
-        ap.persistence_mgr = SimpleNamespace()
-        ap.instance_config = SimpleNamespace()
-        ap.instance_config.data = {'system': {'limitation': {'max_pipelines': 2}}}
-        ap.pipeline_mgr = SimpleNamespace()
-        ap.pipeline_mgr.load_pipeline = AsyncMock()
-        ap.ver_mgr = SimpleNamespace()
-        ap.ver_mgr.get_current_version = Mock(return_value='1.0.0')
-
-        service = PipelineService(ap)
-        # Mock get_pipelines to return 2 pipelines
-        service.get_pipelines = AsyncMock(
-            return_value=[
-                {'uuid': 'uuid-1', 'name': 'Pipeline 1'},
-                {'uuid': 'uuid-2', 'name': 'Pipeline 2'},
-            ]
+    async def test_copy_pipeline_max_limit_reached_raises(self, quota_manager):  # noqa: F811
+        """Copy shares the same final atomic capacity check as create."""
+        ap = SimpleNamespace(
+            persistence_mgr=quota_manager,
+            instance_config=SimpleNamespace(data={'system': {'limitation': {'max_pipelines': 2}}}),
+            pipeline_mgr=SimpleNamespace(load_pipeline=AsyncMock()),
+            ver_mgr=SimpleNamespace(get_current_version=Mock(return_value='1.0.0')),
         )
-
-        # Execute & Verify
-        with pytest.raises(ValueError, match='Maximum number of pipelines'):
-            await service.copy_pipeline(WORKSPACE_UUID, 'original-uuid')
+        original = await create_processor(quota_manager, WORKSPACE_UUID, 'pipeline', ResourceQuota('pipelines', 2))
+        await create_processor(quota_manager, WORKSPACE_UUID, 'pipeline', ResourceQuota('pipelines', 2))
+        service = PipelineService(ap)
+        async with quota_manager.tenant_scope(WORKSPACE_UUID):
+            with pytest.raises(ValueError, match='Maximum number of pipelines'):
+                await service.copy_pipeline(WORKSPACE_UUID, original)
+        async with quota_manager.tenant_uow(WORKSPACE_UUID) as uow:
+            assert await count_resources(uow, WORKSPACE_UUID, 'pipelines') == 2
+        ap.pipeline_mgr.load_pipeline.assert_not_awaited()
 
     async def test_copy_pipeline_not_found_raises(self):
         """Raises ValueError when original pipeline not found."""

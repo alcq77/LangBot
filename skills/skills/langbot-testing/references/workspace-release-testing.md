@@ -1,26 +1,31 @@
-# Workspace Release Testing
+# 工作区发布测试
 
-Use the workspace gates when changes span LangBot core, the plugin SDK, Runner, or multiple first-party plugins.
+当变更涉及 LangBot Core、插件 SDK、Runner 或多个第一方插件时，使用工作区验收门禁。
 
-## Cost Ladder
+## 成本分级
 
-1. Run `langbot-workspace-contract-gate` after each coherent change. It catches wrong branches, wrong SDK imports, protocol drift, and repository regressions without model calls.
-2. Run the narrow browser case for the changed surface, such as `workspace-plugin-pages-smoke`, before broad release testing.
-3. Run `langbot-workspace-release-gate` before merging or publishing coordinated releases. It deliberately uses one complex LocalAgent coding task rather than many low-value model conversations.
-4. Audit the persisted run with `agent-run-ledger-audit`. Set `LANGBOT_AGENT_RUN_ID` when other traffic may have created a newer run.
+1. 每次完成一个完整变更后运行 `langbot-workspace-contract-gate`。
+   无需调用模型即可发现分支错误、SDK 导入错误、协议偏移及仓库回归。
+2. 广泛发布测试前，先运行变更界面对应的专项浏览器用例，如 `workspace-plugin-pages-smoke`。
+3. 合并或发布协同版本之前运行 `langbot-workspace-release-gate`。
+   它有意使用一项复杂 LocalAgent 编码任务，而非大量低价值模型对话。
+4. 通过 `agent-run-ledger-audit` 审计持久化的运行记录。
+   如果其他流量可能创建了较新的运行，请设置 `LANGBOT_AGENT_RUN_ID`。
 
-Run the browser-driven `langrag-parser-golden-e2e` separately when Parser,
-LangRAG ingestion, document upload, or parser selection changes. It intentionally
-remains a manual deep case until its full WebUI setup path is automated; it is
-not listed in the automated release gate where it could be silently skipped.
+Parser、LangRAG 入库、文档上传或解析器选择发生变更时，单独运行浏览器驱动的
+`langrag-parser-golden-e2e`。在完整 WebUI 设置流程自动化之前，
+它有意保留为手动深度测试用例，不纳入自动化发布门禁，防止被静默跳过。
 
-Do not add Space model concurrency to these gates. Provider concurrency mixes external quota and latency into product results and is covered separately by optional performance cases.
+不要将 Space 模型并发测试加入这些门禁。服务商并发会将外部配额与延迟混入产品结果，
+因此由可选性能用例单独覆盖。
 
-## Failure Triage
+## 失败排查
 
-- Compatibility preflight failure: correct the checkout, virtualenv, or local SDK import before testing behavior.
-- Repository contract failure: fix the owning repository and add the narrowest deterministic regression.
-- Browser workflow failure: correlate the screenshot, console, network, and backend log from the same run.
-- Complex Agent failure: inspect `ledger-audit.json` before blaming the model. Tool pairing, authorization, JSON, and timeout failures are product signals.
-- A provider-origin malformed tool-argument payload is a recovery warning only when the ledger keeps a paired error result, a later tool call succeeds, and the run completes. Malformed persisted event JSON and unrecovered tool-argument errors remain release failures.
-- Packaging `env_issue`: restore isolated build dependency access, then rerun packaging only. It must not mask passing or failing runtime contracts.
+- 兼容性预检失败：行为测试前，先修正检出目录、虚拟环境或本地 SDK 导入。
+- 仓库契约失败：修复归属仓库并添加范围最小的确定性回归测试。
+- 浏览器工作流失败：将同次运行的截图、控制台、网络及后端日志关联分析。
+- 复杂 Agent 失败：先查看 `ledger-audit.json`，不要立即归咎模型。
+  工具配对、授权、JSON 与超时失败均是产品问题的信号。
+- 服务商产生的格式错误工具参数，仅当账本保留对应错误结果、后续工具调用成功且运行完成时，
+  才可视为恢复警告。持久事件 JSON 格式错误与未恢复的工具参数错误，仍属于发布失败。
+- 打包 `env_issue`：恢复隔离构建依赖访问后，仅重跑打包测试。不得掩盖运行时契约通过或失败的实际结果。

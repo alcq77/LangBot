@@ -200,7 +200,17 @@ async def test_controller_revalidates_generation_before_running_pipeline(
 @pytest.mark.asyncio
 async def test_controller_schedules_query_without_removing_it_twice(mock_app, sample_query):
     query_pool = QueryPool()
-    query_pool.queries.append(sample_query)
+    sample_query = await query_pool.add_query(
+        bot_uuid=sample_query.bot_uuid,
+        launcher_type=sample_query.launcher_type,
+        launcher_id=sample_query.launcher_id,
+        sender_id=sample_query.sender_id,
+        message_event=sample_query.message_event,
+        message_chain=sample_query.message_chain,
+        adapter=None,
+        pipeline_uuid=sample_query.pipeline_uuid,
+        execution_context=sample_query._execution_context,
+    )
     mock_app.query_pool = query_pool
     mock_app.sess_mgr.get_scheduling_session = Mock(return_value=SimpleNamespace(_semaphore=asyncio.Semaphore(1)))
 
@@ -223,3 +233,6 @@ async def test_controller_schedules_query_without_removing_it_twice(mock_app, sa
 
     assert scheduler_errors == []
     assert query_pool.queries == []
+    assert query_pool.cached_queries == {}
+    assert query_pool.active_query_count_by_workspace == {}
+    assert controller.semaphore._value == mock_app.instance_config.data['concurrency']['pipeline']

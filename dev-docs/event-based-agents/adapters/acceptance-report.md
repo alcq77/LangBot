@@ -1,8 +1,8 @@
-# EBA Adapter Acceptance Report
+# EBA 适配器验收报告
 
-Date: May 10, 2026
+日期：2026 年 5 月 10 日
 
-Scope:
+范围：
 
 - `telegram-omni`
 - `discord-omni`
@@ -16,156 +16,156 @@ Scope:
 - `qqofficial-omni`
 - `slack-omni`
 
-This report follows `acceptance-checklist.md`. Evidence levels are intentionally strict:
+本报告遵循 `acceptance-checklist.md`。证据等级有意严格划分：
 
-- `plugin-e2e-ui`: real platform or simulator UI event reached LangBot, standalone runtime, and `EBAEventProbe`.
-- `plugin-e2e-protocol`: real adapter endpoint event reached LangBot, standalone runtime, and `EBAEventProbe`, but the event was injected at the platform protocol boundary rather than sent through the UI.
-- `plugin-e2e-outbound`: the plugin called SDK APIs and the resulting bot message was visible on the platform.
-- `unit`: mocked converter/API coverage only.
-- `blocked`: not completed, either because the platform/simulator/client could not trigger it or because a safe disposable fixture was unavailable.
-- `not-supported`: the platform has no equivalent capability.
+- `plugin-e2e-ui`：真实平台或模拟器 UI 事件到达 LangBot、独立运行时和 `EBAEventProbe`。
+- `plugin-e2e-protocol`：真实适配器端点事件到达 LangBot、独立运行时和 `EBAEventProbe`，但事件通过平台协议边界注入，而非 UI 发送。
+- `plugin-e2e-outbound`：插件调用 SDK API，生成的机器人消息在平台上可见。
+- `unit`：仅模拟转换器/API 覆盖。
+- `blocked`：未完成，因为平台/模拟器/客户端无法触发，或没有安全的一次性测试资源。
+- `not-supported`：平台无等价能力。
 
-## Summary
+## 摘要
 
-| Adapter | Status | Honest acceptance summary |
+| 适配器 | 状态 | 如实验收摘要 |
 |---------|--------|---------------------------|
-| Telegram | Partial EBA acceptance | Real Telegram UI covered private text, group mention text, bot invite, inbound private image/file, outbound component sweep, safe SDK APIs, and safe Telegram platform APIs. Real UI inbound voice/quote was not completed in the latest plugin run. |
-| Discord | Partial EBA acceptance | Real Discord UI covered group text, outbound image/file/quote/mention components, safe SDK APIs, and safe Discord platform APIs. Real UI inbound attachment/image/file/reply/mention was not completed. A later UI retry was blocked because the Discord client kept the send button disabled. |
-| OneBot v11 / aiocqhttp | Partial EBA acceptance | Matcha UI covered real group text and outbound supported components/APIs. Multi-component inbound `Source/Plain/At/Face/Image/Voice/File/Quote` was verified through the real OneBot reverse WebSocket adapter endpoint, but not through Matcha UI upload/send. Matcha blocks file-send and merged-forward APIs. |
-| DingTalk | Partial EBA acceptance | Real DingTalk UI covered private text, emoji-as-text inbound, private inbound image/file, outbound image/file/quote/mention fallback components, safe SDK APIs, and safe DingTalk platform APIs. Real UI inbound voice/quote and group trigger were not completed. |
-| Lark / Feishu | Partial EBA acceptance | EBA adapter structure, self-built/store app config, WebSocket/Webhook mode handling, converters, common APIs, platform APIs, and unit tests are in place. One real LangBot organization WebSocket private text event reached `EBAEventProbe`; outbound component sweep was visible in Feishu. Latest real UI image/file sends did not reach local plugin evidence, so media receive remains blocked. |
-| WeCom | Partial EBA acceptance | Regular WeCom application-message adapter is split into the EBA directory with manifest, converters, API mixin, platform API map, and unit tests. Private text reached `EBAEventProbe` through standalone runtime and the real WeCom client; safe plugin APIs passed. Real inbound media and broader event coverage remain pending. |
-| WeComBot | Partial EBA acceptance | WeCom AI Bot is split into the EBA directory with WebSocket long connection mode and optional webhook mode, EBA message/feedback/platform-specific conversion, cache-backed common APIs, platform API map, unit tests, and a direct live probe. Private text, outbound component sweep, safe common APIs, and all declared WeComBot platform APIs reached `EBAEventProbe`; group, real inbound media, and feedback callback evidence remain pending. |
-| WeCom Customer Service | Partial EBA acceptance | WeCom Customer Service is split into the EBA directory with manifest, converters, API mixin, platform API map, unit tests, docs, and a direct live probe scaffold. Real WeChat customer-side UI text reached `EBAEventProbe`; plugin outbound text/image and safe cache-backed common APIs passed. Inbound media and platform-specific API live coverage remain pending; later fallback text sends were blocked by WeCom `95001 send msg count limit`. |
-| Official Account | Partial EBA acceptance | WeChat Official Account is split into the EBA directory with manifest, converters, cache-backed safe APIs, platform API map, unit tests, and a direct live probe scaffold. Real WeChat Official Account UI private text reached `EBAEventProbe`; safe cache-backed common APIs and declared platform APIs passed. Proactive outbound `send_message` is not supported because replies must be tied to inbound webhook windows; inbound image/voice live UI evidence remains pending. |
-| QQ Official API | Partial EBA acceptance | QQ Official API is split into the EBA directory with manifest, converters, cache-backed safe APIs, platform API map, unit tests, docs, and a direct live probe scaffold. A real WebSocket-mode QQ Official bot reached the LangBot pipeline on `dev.rockchin.top`; reply/outbound evidence is blocked by the test model provider returning `model_not_found` for `deepseek-v3`. |
-| Slack | Partial EBA acceptance | Slack is split into the EBA directory with manifest, converters, cache-backed safe APIs, platform API map, unit tests, docs, and a direct live probe scaffold. Real Slack private text reached `EBAEventProbe`; safe common APIs, outbound component fallback sweep, and declared Slack platform APIs passed. Channel mention and real inbound media evidence remain pending. |
+| Telegram | EBA 部分验收 | 真实 Telegram UI 覆盖私聊文本、群组提及文本、机器人邀请、入站私聊图片/文件、出站组件扫描、安全 SDK API 和安全 Telegram 平台 API。最新插件运行中，真实 UI 入站语音/引用未完成。 |
+| Discord | EBA 部分验收 | 真实 Discord UI 覆盖群组文本、出站图片/文件/引用/提及组件、安全 SDK API 和安全 Discord 平台 API。真实 UI 入站附件/图片/文件/回复/提及未完成。后续 UI 重试因 Discord 客户端持续禁用发送按钮而阻塞。 |
+| OneBot v11 / aiocqhttp | EBA 部分验收 | Matcha UI 覆盖真实群组文本和受支持的出站组件/API。多组件入站 `Source/Plain/At/Face/Image/Voice/File/Quote` 通过真实 OneBot 反向 WebSocket 适配器端点验证，但非通过 Matcha UI 上传/发送。Matcha 阻塞文件发送和合并转发 API。 |
+| DingTalk | EBA 部分验收 | 真实钉钉 UI 覆盖私聊文本、以文本形式入站的 emoji、私聊入站图片/文件、出站图片/文件/引用/提及备用组件、安全 SDK API 和安全钉钉平台 API。真实 UI 入站语音/引用及群组触发未完成。 |
+| Lark / Feishu | EBA 部分验收 | EBA 适配器结构、自建/商店应用配置、WebSocket/Webhook 模式处理、转换器、通用 API、平台 API 及单元测试均已就位。一条真实 LangBot 组织 WebSocket 私聊文本事件到达 `EBAEventProbe`；出站组件扫描结果在飞书可见。最新真实 UI 图片/文件发送未到达本地插件证据，媒体接收仍阻塞。 |
+| WeCom | EBA 部分验收 | 普通企业微信应用消息适配器已拆分至 EBA 目录，含清单、转换器、API mixin、平台 API 映射及单元测试。私聊文本通过独立运行时及真实企业微信客户端到达 `EBAEventProbe`；安全插件 API 通过。真实入站媒体及更广泛事件覆盖仍待完成。 |
+| WeComBot | EBA 部分验收 | 企业微信 AI Bot 已拆分至 EBA 目录，含 WebSocket 长连接模式和可选 Webhook 模式、EBA 消息/反馈/平台特定转换、基于缓存的通用 API、平台 API 映射、单元测试及直接真实探测。私聊文本、出站组件扫描、安全通用 API 和全部声明的 WeComBot 平台 API 到达 `EBAEventProbe`；群组、真实入站媒体及反馈回调证据仍待完成。 |
+| WeCom Customer Service | EBA 部分验收 | 企业微信客服已拆分至 EBA 目录，含清单、转换器、API mixin、平台 API 映射、单元测试、文档及直接真实探测框架。真实微信客户侧 UI 文本到达 `EBAEventProbe`；插件出站文本/图片及安全缓存型通用 API 通过。入站媒体及平台特定 API 的真实覆盖仍待完成；后续备用文本发送被企业微信 `95001 send msg count limit` 阻塞。 |
+| Official Account | EBA 部分验收 | 微信公众号已拆分至 EBA 目录，含清单、转换器、安全缓存型 API、平台 API 映射、单元测试及直接真实探测框架。真实微信公众号 UI 私聊文本到达 `EBAEventProbe`；安全缓存型通用 API 及声明的平台 API 通过。不支持主动出站 `send_message`，因为回复必须绑定至入站 Webhook 窗口；入站图片/语音真实 UI 证据仍待完成。 |
+| QQ Official API | EBA 部分验收 | QQ 官方 API 已拆分至 EBA 目录，含清单、转换器、安全缓存型 API、平台 API 映射、单元测试、文档及直接真实探测框架。真实 WebSocket 模式 QQ 官方机器人到达 `dev.rockchin.top` 上的 LangBot 流水线；回复/出站证据因测试模型服务商对 `deepseek-v3` 返回 `model_not_found` 而阻塞。 |
+| Slack | EBA 部分验收 | Slack 已拆分至 EBA 目录，含清单、转换器、安全缓存型 API、平台 API 映射、单元测试、文档及直接真实探测框架。真实 Slack 私聊文本到达 `EBAEventProbe`；安全通用 API、出站组件备用扫描及声明的 Slack 平台 API 通过。频道提及及真实入站媒体证据仍待完成。 |
 
-Telegram and DingTalk now have real user-side UI image/file upload evidence in plugin JSONL. Discord and aiocqhttp do not yet have real UI inbound image/file evidence.
+Telegram 和钉钉现已在插件 JSONL 中拥有真实用户侧 UI 图片/文件上传证据。Discord 和 aiocqhttp 尚无真实 UI 入站图片/文件证据。
 
-## Evidence Files
+## 证据文件
 
-| Adapter | Endpoint | Evidence |
+| 适配器 | 端点 | 证据 |
 |---------|----------|----------|
-| Telegram private | Telegram Lite, `@rockchinq_bot` private chat | `data/temp/telegram-plugin-e2e-rerun.jsonl` |
-| Telegram private media | Telegram Lite, `@rockchinq_bot` private chat | `data/temp/telegram-plugin-e2e-media-ui.jsonl` |
-| Telegram group | Telegram Lite, `Rock'sBotGroup` | `data/temp/telegram-plugin-e2e-group.jsonl` |
-| Discord | Discord client, LangBot server, `#debugging` | `data/temp/discord-plugin-e2e-20260510-final.jsonl` |
-| aiocqhttp UI | local Matcha, group `test group` | `data/temp/aiocqhttp-plugin-e2e-20260510-multiformat.jsonl` |
-| aiocqhttp protocol | OneBot reverse WebSocket endpoint `127.0.0.1:2280/ws` | `data/temp/aiocqhttp-plugin-e2e-20260510-multiformat.jsonl` |
-| DingTalk | DingTalk Mac, `LangBot Team` org private chat | `data/temp/dingtalk-plugin-e2e-20260510-rerun.jsonl` |
-| DingTalk private media | DingTalk Mac, `LangBot Team` org private chat | `data/temp/dingtalk-plugin-e2e-media-ui.jsonl` |
-| Lark / Feishu unit | local mocked Feishu SDK/client paths | `tests/unit_tests/platform/test_lark_eba_adapter.py` |
-| Lark / Feishu partial live | Feishu Mac, LangBot organization `LangBotDev` private chat | `data/temp/lark-plugin-e2e-ws.jsonl` |
-| WeCom Customer Service | WeChat customer-side UI, `客服消息 -> 浪波智能客服` on `dev.rockchin.top` | `/home/wgc/LangBotxg/LangBotEbaTest/data/temp/wecomcs_eba_plugin_probe.jsonl` |
-| Official Account | WeChat desktop client, subscribed Official Account on `dev.rockchin.top` | `/home/wgc/LangBotxg/LangBotEbaTest/data/temp/officialaccount_eba_plugin_probe.jsonl` |
-| QQ Official API unit | local mocked QQ Official client paths | `tests/unit_tests/platform/test_qqofficial_eba_adapter.py` |
-| Slack unit | local mocked Slack client paths | `tests/unit_tests/platform/test_slack_eba_adapter.py` |
-| Slack private | Slack workspace private DM on `dev.rockchin.top` | `/home/wgc/LangBotxg/LangBotEbaTest/data/temp/slack_eba_plugin_probe.jsonl` |
+| Telegram 私聊 | Telegram Lite，`@rockchinq_bot` 私聊 | `data/temp/telegram-plugin-e2e-rerun.jsonl` |
+| Telegram 私聊媒体 | Telegram Lite，`@rockchinq_bot` 私聊 | `data/temp/telegram-plugin-e2e-media-ui.jsonl` |
+| Telegram 群组 | Telegram Lite，`Rock'sBotGroup` | `data/temp/telegram-plugin-e2e-group.jsonl` |
+| Discord | Discord 客户端，LangBot 服务器，`#debugging` | `data/temp/discord-plugin-e2e-20260510-final.jsonl` |
+| aiocqhttp UI | 本地 Matcha，群组 `test group` | `data/temp/aiocqhttp-plugin-e2e-20260510-multiformat.jsonl` |
+| aiocqhttp 协议 | OneBot 反向 WebSocket 端点 `127.0.0.1:2280/ws` | `data/temp/aiocqhttp-plugin-e2e-20260510-multiformat.jsonl` |
+| DingTalk | 钉钉 Mac，`LangBot Team` 组织私聊 | `data/temp/dingtalk-plugin-e2e-20260510-rerun.jsonl` |
+| DingTalk 私聊媒体 | 钉钉 Mac，`LangBot Team` 组织私聊 | `data/temp/dingtalk-plugin-e2e-media-ui.jsonl` |
+| Lark / Feishu 单元测试 | 本地模拟飞书 SDK/客户端路径 | `tests/unit_tests/platform/test_lark_eba_adapter.py` |
+| Lark / Feishu 部分真实测试 | 飞书 Mac，LangBot 组织 `LangBotDev` 私聊 | `data/temp/lark-plugin-e2e-ws.jsonl` |
+| 企业微信客服 | 微信客户侧 UI，`dev.rockchin.top` 上的 `客服消息 -> 浪波智能客服` | `/home/wgc/LangBotxg/LangBotEbaTest/data/temp/wecomcs_eba_plugin_probe.jsonl` |
+| 微信公众号 | 微信桌面客户端，`dev.rockchin.top` 上已关注的公众号 | `/home/wgc/LangBotxg/LangBotEbaTest/data/temp/officialaccount_eba_plugin_probe.jsonl` |
+| QQ 官方 API 单元测试 | 本地模拟 QQ 官方客户端路径 | `tests/unit_tests/platform/test_qqofficial_eba_adapter.py` |
+| Slack 单元测试 | 本地模拟 Slack 客户端路径 | `tests/unit_tests/platform/test_slack_eba_adapter.py` |
+| Slack 私聊 | `dev.rockchin.top` 上的 Slack 工作区私聊 | `/home/wgc/LangBotxg/LangBotEbaTest/data/temp/slack_eba_plugin_probe.jsonl` |
 
-All plugin runs used SDK standalone runtime ports `5400/5401`, LangBot `--standalone-runtime`, and the real plugin at `langbot-plugin-demo/EBAEventProbe`.
+所有插件运行均使用 SDK 独立运行时端口 `5400/5401`、LangBot `--standalone-runtime`，以及位于 `langbot-plugin-demo/EBAEventProbe` 的真实插件。
 
-## Unified Shape Verification
+## 统一形态验证
 
-All four adapters deliver common SDK entities to plugins before LangBot core/plugin logic handles the event.
+四个适配器均在 LangBot Core/插件逻辑处理事件前向插件投递通用 SDK 实体。
 
-| Requirement | Telegram | Discord | aiocqhttp | DingTalk | Lark / Feishu |
+| 要求 | Telegram | Discord | aiocqhttp | DingTalk | Lark / Feishu |
 |-------------|----------|---------|-----------|----------|---------------|
-| `bot_uuid` filled | plugin-e2e | plugin-e2e | plugin-e2e | plugin-e2e | live plugin-e2e pending |
-| `adapter_name` filled | `telegram` | `discord` | `aiocqhttp` | `dingtalk` | `lark-omni` in current unit/code; older live text evidence recorded `lark` before the naming fix |
-| common `MessageChain` delivered | `Plain`, group `At + Plain`, private `Image`, private `File` | `Source + Plain` | UI `Source + Plain`; protocol `Source + Plain + At + Face + Image + Voice + File + Quote + Plain` | `Source + Plain`, private `Source + Image`, private `Source + File` | live private `Source + Plain`; unit `Source + Plain + At/Image/File`; latest live image/file blocked |
-| common user/group entities | plugin-e2e | plugin-e2e | plugin-e2e | plugin-e2e private user; group not completed | live private user; unit private/group |
-| raw native object isolation | raw data stays in `source_platform_object` | raw data stays in `source_platform_object` | raw data stays in `source_platform_object` | raw data stays in `source_platform_object` | raw data stays in `source_platform_object` |
+| 填充 `bot_uuid` | plugin-e2e | plugin-e2e | plugin-e2e | plugin-e2e | 真实 plugin-e2e 待完成 |
+| 填充 `adapter_name` | `telegram` | `discord` | `aiocqhttp` | `dingtalk` | 当前单元测试/代码为 `lark-omni`；命名修复前较旧的真实文本证据记录为 `lark` |
+| 投递通用 `MessageChain` | `Plain`、群组 `At + Plain`、私聊 `Image`、私聊 `File` | `Source + Plain` | UI `Source + Plain`；协议 `Source + Plain + At + Face + Image + Voice + File + Quote + Plain` | `Source + Plain`、私聊 `Source + Image`、私聊 `Source + File` | 真实私聊 `Source + Plain`；单元测试 `Source + Plain + At/Image/File`；最新真实图片/文件阻塞 |
+| 通用用户/群组实体 | plugin-e2e | plugin-e2e | plugin-e2e | plugin-e2e 私聊用户；群组未完成 | 真实私聊用户；单元测试私聊/群组 |
+| 原始原生对象隔离 | 原始数据留在 `source_platform_object` | 原始数据留在 `source_platform_object` | 原始数据留在 `source_platform_object` | 原始数据留在 `source_platform_object` | 原始数据留在 `source_platform_object` |
 
-## Message Receive Components
+## 消息接收组件
 
-| Component | Telegram | Discord | aiocqhttp | DingTalk | Lark / Feishu |
+| 组件 | Telegram | Discord | aiocqhttp | DingTalk | Lark / Feishu |
 |-----------|----------|---------|-----------|----------|---------------|
-| `Source` | design gap: event has message id but chain omits `Source` | plugin-e2e-ui | plugin-e2e-ui/protocol | plugin-e2e-ui | plugin-e2e-ui private text |
-| `Plain` | plugin-e2e-ui private/group | plugin-e2e-ui | plugin-e2e-ui/protocol | plugin-e2e-ui | plugin-e2e-ui private text |
-| `At` | plugin-e2e-ui group mention | unit; real UI mention not completed in latest run | plugin-e2e-protocol; unit | unit; group trigger not completed | unit; group trigger not completed |
-| `AtAll` | not-supported | unit only | unit only | unit/send fallback only | unit only |
-| `Image` | plugin-e2e-ui private | converter/unit; real UI attachment not completed | plugin-e2e-protocol, not Matcha UI | plugin-e2e-ui private | unit; real UI image sent but not observed in plugin evidence |
-| `Voice` | converter/unit; real UI inbound not completed | not-supported as native voice; audio is attachment/file | plugin-e2e-protocol, not Matcha UI | converter/unit; real UI inbound not completed | unit; real UI inbound not completed |
-| `File` | plugin-e2e-ui private | converter/unit; real UI attachment not completed | plugin-e2e-protocol, not Matcha UI | plugin-e2e-ui private | unit; real UI file sent but not observed in plugin evidence |
-| `Quote` | converter/unit; real UI reply not completed | unit; real UI reply not completed | plugin-e2e-protocol | converter/unit; real UI quote not completed | unit/API-backed quote lookup; real UI quote not completed |
-| `Face` | not-supported as common `Face` | not-supported as common `Face` | plugin-e2e-protocol | UI emoji becomes `Plain` (`[smile]` text), not `Face` | not-supported as common `Face` |
-| `Forward` | not-supported inbound | not-supported inbound | unit; Matcha forward UI/action blocked | not-supported inbound | not-supported inbound |
-| Mixed chain | group `At + Plain`; media tested as separate messages | not completed inbound | plugin-e2e-protocol | media tested as separate messages; mixed inbound not completed | unit only |
+| `Source` | 设计缺口：事件有消息 ID，但链省略 `Source` | plugin-e2e-ui | plugin-e2e-ui/protocol | plugin-e2e-ui | plugin-e2e-ui 私聊文本 |
+| `Plain` | plugin-e2e-ui 私聊/群组 | plugin-e2e-ui | plugin-e2e-ui/protocol | plugin-e2e-ui | plugin-e2e-ui 私聊文本 |
+| `At` | plugin-e2e-ui 群组提及 | unit；最新运行未完成真实 UI 提及 | plugin-e2e-protocol；unit | unit；群组触发未完成 | unit；群组触发未完成 |
+| `AtAll` | not-supported | 仅 unit | 仅 unit | 仅 unit/发送回退 | 仅 unit |
+| `Image` | plugin-e2e-ui 私聊 | 转换器/unit；真实 UI 附件未完成 | plugin-e2e-protocol，非 Matcha UI | plugin-e2e-ui 私聊 | unit；真实 UI 图片已发送，但插件证据未观测到 |
+| `Voice` | 转换器/unit；真实 UI 入站未完成 | 不支持原生语音；音频是附件/文件 | plugin-e2e-protocol，非 Matcha UI | 转换器/unit；真实 UI 入站未完成 | unit；真实 UI 入站未完成 |
+| `File` | plugin-e2e-ui 私聊 | 转换器/unit；真实 UI 附件未完成 | plugin-e2e-protocol，非 Matcha UI | plugin-e2e-ui 私聊 | unit；真实 UI 文件已发送，但插件证据未观测到 |
+| `Quote` | 转换器/unit；真实 UI 回复未完成 | unit；真实 UI 回复未完成 | plugin-e2e-protocol | 转换器/unit；真实 UI 引用未完成 | unit/基于 API 的引用查询；真实 UI 引用未完成 |
+| `Face` | 不支持通用 `Face` | 不支持通用 `Face` | plugin-e2e-protocol | UI emoji 转为 `Plain`（`[smile]` 文本），而非 `Face` | 不支持通用 `Face` |
+| `Forward` | 不支持入站 | 不支持入站 | unit；Matcha 转发 UI/动作阻塞 | 不支持入站 | 不支持入站 |
+| 混合链 | 群组 `At + Plain`；媒体作为独立消息测试 | 入站未完成 | plugin-e2e-protocol | 媒体作为独立消息测试；混合入站未完成 | 仅 unit |
 
-## Message Send Components
+## 消息发送组件
 
-| Component | Telegram | Discord | aiocqhttp | DingTalk | Lark / Feishu |
+| 组件 | Telegram | Discord | aiocqhttp | DingTalk | Lark / Feishu |
 |-----------|----------|---------|-----------|----------|---------------|
 | `Plain` | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound |
-| `At` | plugin-e2e-outbound equivalent | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound fallback/equivalent | plugin-e2e-outbound |
-| `AtAll` | plugin-e2e-outbound fallback | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound fallback | unit; group live not completed |
+| `At` | plugin-e2e-outbound 等价 | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound 回退/等价 | plugin-e2e-outbound |
+| `AtAll` | plugin-e2e-outbound 回退 | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound 回退 | unit；群组真实测试未完成 |
 | `Image` | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound |
-| `Voice` | not-supported in current send converter | not-supported as native voice | converter path; not completed against Matcha UI | fallback as file/text depending DingTalk media support | converter path; live not completed |
-| `File` | plugin-e2e-outbound | plugin-e2e-outbound | blocked by Matcha endpoint error | plugin-e2e-outbound | plugin-e2e-outbound |
-| `Quote` | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound fallback | plugin-e2e-outbound fallback |
-| `Face` | not-supported | not-supported | plugin-e2e-outbound attempted in mixed chain | fallback text | not-supported |
-| `Forward` | flattened fallback | flattened fallback | blocked by Matcha unsupported action | flattened fallback | plugin-e2e-outbound flattened fallback |
-| Mixed chain | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound except blocked file/forward | plugin-e2e-outbound | plugin-e2e-outbound |
+| `Voice` | 当前发送转换器不支持 | 不支持原生语音 | 转换器路径；未在 Matcha UI 完成 | 依钉钉媒体支持情况回退为文件/文本 | 转换器路径；真实测试未完成 |
+| `File` | plugin-e2e-outbound | plugin-e2e-outbound | Matcha 端点错误导致阻塞 | plugin-e2e-outbound | plugin-e2e-outbound |
+| `Quote` | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound 回退 | plugin-e2e-outbound 回退 |
+| `Face` | not-supported | not-supported | 在混合链中尝试 plugin-e2e-outbound | 回退文本 | not-supported |
+| `Forward` | 展平回退 | 展平回退 | Matcha 不支持动作导致阻塞 | 展平回退 | plugin-e2e-outbound 展平回退 |
+| 混合链 | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound，阻塞的文件/转发除外 | plugin-e2e-outbound | plugin-e2e-outbound |
 
-## Event Acceptance
+## 事件验收
 
-| Event category | Telegram | Discord | aiocqhttp | DingTalk |
+| 事件类别 | Telegram | Discord | aiocqhttp | DingTalk |
 |----------------|----------|---------|-----------|----------|
-| `message.received` | plugin-e2e-ui | plugin-e2e-ui | plugin-e2e-ui and plugin-e2e-protocol | plugin-e2e-ui private |
-| `message.edited` | implemented/unit, not plugin-e2e-ui | historical/direct only, not latest plugin-e2e | unit | not declared |
-| `message.deleted` | implemented/unit, not plugin-e2e-ui | historical/direct only, not latest plugin-e2e | unit | not declared |
-| `message.reaction` | implemented/unit, not plugin-e2e-ui | historical/direct only, not latest plugin-e2e | not-supported in standard OneBot message path | not declared |
-| member join/left/ban | implemented/unit or blocked without disposable users | blocked without disposable users | unit; Matcha fixture unavailable | not declared |
-| bot invited/removed | invite plugin-e2e-ui for Telegram; removal blocked | invite historical/plugin-series; removal blocked | unit; Matcha fixture unavailable | not declared |
-| requests/friend events | not applicable | not applicable | unit; Matcha fixture unavailable | not declared |
-| `platform.specific` | implemented; not latest plugin-e2e | not latest plugin-e2e | adapter lifecycle observed; plugin focus was message path | declared for fallback; not reproduced in UI run |
+| `message.received` | plugin-e2e-ui | plugin-e2e-ui | plugin-e2e-ui 与 plugin-e2e-protocol | plugin-e2e-ui 私聊 |
+| `message.edited` | 已实现/unit，非 plugin-e2e-ui | 仅历史/直接测试，非最新 plugin-e2e | unit | 未声明 |
+| `message.deleted` | 已实现/unit，非 plugin-e2e-ui | 仅历史/直接测试，非最新 plugin-e2e | unit | 未声明 |
+| `message.reaction` | 已实现/unit，非 plugin-e2e-ui | 仅历史/直接测试，非最新 plugin-e2e | 标准 OneBot 消息路径不支持 | 未声明 |
+| 成员加入/离开/封禁 | 已实现/unit 或因无一次性用户而阻塞 | 因无一次性用户而阻塞 | unit；Matcha 测试资源不可用 | 未声明 |
+| 机器人受邀/移除 | Telegram 邀请 plugin-e2e-ui；移除阻塞 | 邀请有历史/插件系列证据；移除阻塞 | unit；Matcha 测试资源不可用 | 未声明 |
+| 请求/好友事件 | 不适用 | 不适用 | unit；Matcha 测试资源不可用 | 未声明 |
+| `platform.specific` | 已实现；非最新 plugin-e2e | 非最新 plugin-e2e | 观测到适配器生命周期；插件重点为消息路径 | 已声明作为回退；UI 运行未复现 |
 
-## Common API Acceptance
+## 通用 API 验收
 
-| API area | Telegram | Discord | aiocqhttp | DingTalk |
+| API 领域 | Telegram | Discord | aiocqhttp | DingTalk |
 |----------|----------|---------|-----------|----------|
-| send/reply | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound, with Matcha file/forward gaps | plugin-e2e-outbound |
-| edit/delete | historical/direct or unit; destructive/current UI not repeated | historical/direct; destructive/current UI not repeated | unit/destructive blocked | not declared or blocked |
-| message lookup | not-supported | not-supported | plugin-e2e | inbound cache-backed where available; limited live coverage |
-| group info/member info | plugin-e2e safe subset | plugin-e2e safe subset | plugin-e2e safe subset | private path only; group not completed |
-| user/friend info | plugin-e2e where platform allows | plugin-e2e where platform allows | plugin-e2e | plugin-e2e private user |
-| moderation/leave | blocked without disposable safe targets | blocked without disposable safe targets | blocked without disposable safe targets | blocked/not declared |
-| `get_file_url` | implemented; latest inbound `File` carried downloadable file data in plugin evidence | URL passthrough for attachments; inbound attachment not completed | not portable/endpoint-dependent | implemented through DingTalk media API; latest inbound `File` carried a platform file URL |
-| `call_platform_api` | plugin-e2e safe actions | plugin-e2e safe actions | plugin-e2e safe actions, Matcha gaps documented | plugin-e2e safe `check_access_token` |
+| 发送/回复 | plugin-e2e-outbound | plugin-e2e-outbound | plugin-e2e-outbound，存在 Matcha 文件/转发缺口 | plugin-e2e-outbound |
+| 编辑/删除 | 历史/直接测试或 unit；未重复破坏性/当前 UI 测试 | 历史/直接测试；未重复破坏性/当前 UI 测试 | unit/破坏性测试阻塞 | 未声明或阻塞 |
+| 消息查询 | not-supported | not-supported | plugin-e2e | 可用时基于入站缓存；有限真实覆盖 |
+| 群组信息/成员信息 | plugin-e2e 安全子集 | plugin-e2e 安全子集 | plugin-e2e 安全子集 | 仅私聊路径；群组未完成 |
+| 用户/好友信息 | 平台允许时 plugin-e2e | 平台允许时 plugin-e2e | plugin-e2e | plugin-e2e 私聊用户 |
+| 管理/离开 | 因无安全一次性目标而阻塞 | 因无安全一次性目标而阻塞 | 因无安全一次性目标而阻塞 | 阻塞/未声明 |
+| `get_file_url` | 已实现；最新入站 `File` 在插件证据中带有可下载文件数据 | 附件 URL 透传；入站附件未完成 | 不可移植/依赖端点 | 通过钉钉媒体 API 实现；最新入站 `File` 携带平台文件 URL |
+| `call_platform_api` | plugin-e2e 安全动作 | plugin-e2e 安全动作 | plugin-e2e 安全动作，已记录 Matcha 缺口 | plugin-e2e 安全 `check_access_token` |
 
-## Platform-Specific API Acceptance
+## 平台特定 API 验收
 
-| Adapter | plugin-e2e verified | Blocked or not reproduced |
+| 适配器 | plugin-e2e 已验证 | 阻塞或未复现 |
 |---------|---------------------|---------------------------|
-| Telegram | safe chat/admin/member count/chat-action actions | mutating actions and callback-only actions were not repeated |
-| Discord | safe channel/guild/role/typing actions | mutating pin/reaction/invite actions were not repeated in the latest plugin run; inbound attachment paths not completed |
-| aiocqhttp | safe OneBot actions such as status/version/can-send checks | `get_group_honor_info` unsupported by Matcha; admin/card/title/ban/record/file/forward require better endpoint fixtures |
-| DingTalk | `check_access_token`; real inbound file produced a file URL in the common `File` component | separate media-download replay APIs and group actions need a working follow-up fixture |
+| Telegram | 安全的聊天/管理员/成员计数/聊天动作 | 改变状态的动作及仅回调动作未重复 |
+| Discord | 安全的频道/服务器/角色/输入状态动作 | 最新插件运行未重复改变状态的置顶/回应/邀请动作；入站附件路径未完成 |
+| aiocqhttp | 安全 OneBot 动作，例如状态/版本/能否发送检查 | Matcha 不支持 `get_group_honor_info`；管理员/名片/头衔/封禁/录音/文件/转发需要更好的端点测试资源 |
+| DingTalk | `check_access_token`；真实入站文件在通用 `File` 组件中产生文件 URL | 单独的媒体下载重放 API 及群组动作需要可用的后续测试资源 |
 
-## SDK API Acceptance
+## SDK API 验收
 
-`EBAEventProbe` exercised the standalone runtime path for:
+`EBAEventProbe` 实际执行了以下独立运行时路径：
 
-- bot discovery and bot info lookup
-- send message
-- component sweep where enabled
-- platform API sweep where enabled
-- plugin storage
-- workspace storage
-- plugin/command/tool/knowledge-base list APIs
+- 机器人发现及机器人信息查询
+- 发送消息
+- 启用时的组件扫描
+- 启用时的平台 API 扫描
+- 插件存储
+- Workspace 存储
+- 插件/命令/工具/知识库列表 API
 
-The probe logs set `ok=true` when the sweep completed with only expected unsupported/blocked items. Individual call details are stored in the JSONL evidence files.
+当扫描完成且仅存在预期的不支持/阻塞项目时，探测日志设置 `ok=true`。单次调用详情保存在 JSONL 证据文件中。
 
-## Residual Risks And Required Follow-Up
+## 残余风险与必要后续工作
 
-- Discord still requires real UI inbound image/file upload evidence before it can be called media-complete.
-- aiocqhttp has rich inbound component evidence only at the OneBot reverse WebSocket boundary; Matcha UI did not provide image/file upload coverage.
-- DingTalk group trigger remains unclosed; current evidence is private chat only.
-- Lark / Feishu requires a clean follow-up live pass: the latest LangBot organization WebSocket run connected, but UI-sent text/image/file after the loop-scheduling fix did not append plugin events.
-- Discord UI retry on May 10, 2026 was blocked by the client keeping the send button disabled even after text was entered.
-- Destructive moderation and leave APIs are intentionally blocked until disposable users/groups are available.
+- Discord 仍需要真实 UI 入站图片/文件上传证据，才可称为媒体验收完成。
+- aiocqhttp 仅在 OneBot 反向 WebSocket 边界拥有丰富的入站组件证据；Matcha UI 未提供图片/文件上传覆盖。
+- 钉钉群组触发仍未完成；当前证据仅为私聊。
+- Lark / Feishu 需要干净的后续真实测试：最新 LangBot 组织 WebSocket 运行已连接，但循环调度修复后通过 UI 发送的文本/图片/文件未追加插件事件。
+- 2026 年 5 月 10 日的 Discord UI 重试因输入文本后客户端仍禁用发送按钮而阻塞。
+- 在一次性用户/群组可用前，有意阻塞破坏性管理与离开 API。
 
-## Conclusion
+## 结论
 
-The EBA conversion path is implemented and partially proven for the migrated adapters. Telegram and DingTalk now have real UI private-chat image/file inbound evidence. Discord, aiocqhttp, and Lark / Feishu still have explicit UI-level media gaps, so the overall adapter set remains partial acceptance rather than production-complete media acceptance.
+已实现迁移适配器的 EBA 转换路径，并得到部分验证。Telegram 和钉钉现已拥有真实 UI 私聊图片/文件入站证据。Discord、aiocqhttp 与 Lark / Feishu 仍存在明确的 UI 级媒体缺口，因此整套适配器仍是部分验收，而不是生产级完整媒体验收。

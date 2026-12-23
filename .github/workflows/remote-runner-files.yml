@@ -39,6 +39,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
+      - uses: ./.github/actions/start-test-kafka
       - name: Install Core and cache the vendor plugin wheels
         run: |
           uv sync --dev --frozen

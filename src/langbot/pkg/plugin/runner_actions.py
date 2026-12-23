@@ -33,6 +33,21 @@ from .agent_run_support import (
 
 
 def register(h):
+    async def target_run(store, target_run_id, session, is_admin):
+        # Administrative discovery retains the audited host-owned path.
+        if is_admin:
+            return await store.get_run(str(target_run_id))
+        workspace = _get_run_authorization(session).get('workspace_id')
+        if not isinstance(workspace, str) or not workspace.strip():
+            return None
+        return await store.get_run(str(target_run_id), workspace_uuid=workspace)
+
+    def unavailable(target_run_id, is_admin):
+        message = f'Run {target_run_id} not found'
+        if not is_admin:
+            message += ' or not accessible by this run'
+        return handler.ActionResponse.error(message=message)
+
     @h.action(_plugin_runtime_action('RUN_GET', 'run_get'))
     async def run_get(data: dict[str, Any]) -> handler.ActionResponse:
         """Get one Host-owned run record visible to the current run."""
@@ -91,13 +106,19 @@ def register(h):
             # Only live self-reads have a trusted workspace on both the
             # envelope and the session. Recovery and admin reads stay independent.
             workspace = getattr(getattr(h, 'current_action_context', None), 'workspace_uuid', None)
-            if not is_admin and run_id == target_run_id and workspace and session.get('workspace_id') == workspace:
+            if (
+                not is_admin
+                and run_id == target_run_id
+                and workspace
+                and session.get('workspace_id') == workspace
+                and _get_run_authorization(session).get('workspace_id') == workspace
+            ):
                 run = await store.get_run(str(run_id), manager=h.ap.persistence_mgr, workspace_uuid=workspace)
             else:
-                run = await store.get_run(str(target_run_id))
+                run = await target_run(store, target_run_id, session, is_admin)
             timing['db_get_ms'] = (time.perf_counter() - stage_started) * 1000
             if not run:
-                return handler.ActionResponse.error(message=f'Run {target_run_id} not found')
+                return unavailable(target_run_id, is_admin)
             if not is_admin:
                 stage_started = time.perf_counter()
                 auth_error = _authorize_target_run(session, run)
@@ -326,9 +347,9 @@ def register(h):
         store = RunLedgerStore(h.ap.persistence_mgr.get_db_engine())
 
         try:
-            run = await store.get_run(str(target_run_id))
+            run = await target_run(store, target_run_id, session, is_admin)
             if not run:
-                return handler.ActionResponse.error(message=f'Run {target_run_id} not found')
+                return unavailable(target_run_id, is_admin)
             if not is_admin:
                 auth_error = _authorize_target_run(session, run)
                 if auth_error:
@@ -336,6 +357,7 @@ def register(h):
 
             items, next_cursor, prev_cursor, has_more = await store.page_run_events(
                 run_id=str(target_run_id),
+                workspace_uuid=None if is_admin else _get_run_authorization(session).get('workspace_id'),
                 before_sequence=before_sequence,
                 after_sequence=after_sequence,
                 limit=limit,
@@ -396,9 +418,9 @@ def register(h):
         store = RunLedgerStore(h.ap.persistence_mgr.get_db_engine())
 
         try:
-            run = await store.get_run(str(target_run_id))
+            run = await target_run(store, target_run_id, session, is_admin)
             if not run:
-                return handler.ActionResponse.error(message=f'Run {target_run_id} not found')
+                return unavailable(target_run_id, is_admin)
             if not is_admin:
                 auth_error = _authorize_target_run(session, run)
                 if auth_error:
@@ -409,7 +431,7 @@ def register(h):
                 status_reason=data.get('status_reason') or data.get('reason'),
             )
             if not updated:
-                return handler.ActionResponse.error(message=f'Run {target_run_id} not found')
+                return unavailable(target_run_id, is_admin)
             if is_admin:
                 await _record_runner_admin_action(
                     h.ap,
@@ -458,9 +480,9 @@ def register(h):
 
         store = RunLedgerStore(h.ap.persistence_mgr.get_db_engine())
         try:
-            run = await store.get_run(str(target_run_id))
+            run = await target_run(store, target_run_id, session, is_admin)
             if not run:
-                return handler.ActionResponse.error(message=f'Run {target_run_id} not found')
+                return unavailable(target_run_id, is_admin)
             if not is_admin:
                 auth_error = _authorize_target_run(session, run)
                 if auth_error:
@@ -488,7 +510,7 @@ def register(h):
                     reason=data.get('reason') or data.get('status_reason'),
                 )
             if not updated:
-                return handler.ActionResponse.error(message=f'Run {target_run_id} not found')
+                return unavailable(target_run_id, is_admin)
             if is_admin:
                 await _record_runner_admin_action(
                     h.ap,
@@ -543,9 +565,9 @@ def register(h):
 
         store = RunLedgerStore(h.ap.persistence_mgr.get_db_engine())
         try:
-            run = await store.get_run(str(target_run_id))
+            run = await target_run(store, target_run_id, session, is_admin)
             if not run:
-                return handler.ActionResponse.error(message=f'Run {target_run_id} not found')
+                return unavailable(target_run_id, is_admin)
             if not is_admin:
                 auth_error = _authorize_target_run(session, run)
                 if auth_error:
@@ -568,7 +590,7 @@ def register(h):
                 admin_audit=audit,
             )
             if not updated:
-                return handler.ActionResponse.error(message=f'Run {target_run_id} not found')
+                return unavailable(target_run_id, is_admin)
             if audit is not None:
                 h.ap.logger.info('Agent runner admin action: %s', audit)
             return handler.ActionResponse.success(data=updated)
@@ -630,9 +652,9 @@ def register(h):
         store = RunLedgerStore(h.ap.persistence_mgr.get_db_engine())
 
         try:
-            run = await store.get_run(str(target_run_id))
+            run = await target_run(store, target_run_id, session, is_admin)
             if not run:
-                return handler.ActionResponse.error(message=f'Run {target_run_id} not found')
+                return unavailable(target_run_id, is_admin)
             if not is_admin:
                 auth_error = _authorize_target_run(session, run)
                 if auth_error:
@@ -726,9 +748,9 @@ def register(h):
         store = RunLedgerStore(h.ap.persistence_mgr.get_db_engine())
 
         try:
-            run = await store.get_run(str(target_run_id))
+            run = await target_run(store, target_run_id, session, is_admin)
             if not run:
-                return handler.ActionResponse.error(message=f'Run {target_run_id} not found')
+                return unavailable(target_run_id, is_admin)
             if not is_admin:
                 auth_error = _authorize_target_run(session, run)
                 if auth_error:
@@ -752,7 +774,7 @@ def register(h):
                 metadata=data.get('metadata') if isinstance(data.get('metadata'), dict) else None,
             )
             if not updated:
-                return handler.ActionResponse.error(message=f'Run {target_run_id} not found')
+                return unavailable(target_run_id, is_admin)
             if is_admin:
                 await _record_runner_admin_action(
                     h.ap,
@@ -1288,7 +1310,7 @@ def register(h):
         store = RunLedgerStore(h.ap.persistence_mgr.get_db_engine())
 
         try:
-            current = await store.get_run(str(target_run_id))
+            current = await target_run(store, target_run_id, session, is_admin)
             if not current or current.get('claimed_by_runtime_id') != runtime_id:
                 return handler.ActionResponse.error(message=f'Run claim {target_run_id} not found')
             if not is_admin:
@@ -1358,7 +1380,7 @@ def register(h):
         store = RunLedgerStore(h.ap.persistence_mgr.get_db_engine())
 
         try:
-            current = await store.get_run(str(target_run_id))
+            current = await target_run(store, target_run_id, session, is_admin)
             if not current or current.get('claimed_by_runtime_id') != runtime_id:
                 return handler.ActionResponse.error(message=f'Run claim {target_run_id} not found')
             if not is_admin:

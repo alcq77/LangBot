@@ -1,33 +1,34 @@
-# WordFSRS — Spaced-repetition vocabulary in your IM
+# WordFSRS — 在 IM 里背单词
 
-A LangBot plugin built on the [FSRS spaced-repetition algorithm](https://github.com/open-spaced-repetition/py-fsrs) (the **same memory model behind Maimemo / 墨墨背单词**). Build your own vocabulary deck in any chat with the `!word` command and review on a scientifically scheduled forgetting curve.
+基于 [FSRS 间隔重复算法](https://github.com/open-spaced-repetition/py-fsrs)（**Maimemo / 墨墨背单词同款记忆模型**）的 LangBot 插件。在任意聊天里用 `!word` 命令建立自己的单词本，按科学的遗忘曲线复习。
 
 [简体中文](readme/README_zh_Hans.md)
 
-## Features
+## 特性
 
-- **FSRS scheduling**: every card uses `py-fsrs` to compute its next review time — no more rigid fixed intervals.
-- **Per-session isolation**: private chats and each group keep their own deck (keyed by `{launcher_type}:{launcher_id}`).
-- **Daily new-card limit**: configurable, so you don't get flooded with new words at once.
-- **Target retention**: configurable FSRS `desired_retention` (0.7–0.97).
-- **Bilingual**: all messages available in English / Chinese via the `language` config.
+- **FSRS 调度**：每张卡片用 `py-fsrs` 计算下一次复习时间，告别死板的固定间隔。
+- **按会话隔离**：私聊和每个群各自拥有独立词库（键为 `{launcher_type}:{launcher_id}`）。
+- **每日新词上限**：可配置，避免一次涌入太多新词。
+- **目标记忆保留率**：可配置 FSRS `desired_retention`（0.7–0.97）。
 
-## Commands
+- **双语支持**：通过 `language` 配置，所有消息均支持英文和中文。
 
-| Command | Description |
+## 命令
+
+| 命令 | 说明 |
 |---|---|
-| `!word add <word> [meaning]` | Add a word |
-| `!word review` | Pull the next due / new word to review (aliases `next`, `r`) |
-| `!word show <word>` | Show a word's meaning (the answer; alias `answer`) |
-| `!word grade <word> <1-4>` | Grade recall: 1 forgot / 2 hard / 3 good / 4 easy (aliases `g`, `rate`) |
-| `!word stats` | Stats: total / due / new / today's new |
-| `!word list [page]` | List the deck (sorted by next review; alias `ls`) |
-| `!word del <word>` | Delete a word (aliases `rm`, `delete`) |
-| `!word help` | Help |
+| `!word add <word> [meaning]` | 添加单词 |
+| `!word review` | 取出下一个到期/新词开始复习（别名 `next` `r`） |
+| `!word show <word>` | 查看释义（看答案，别名 `answer`） |
+| `!word grade <word> <1-4>` | 复习评分：1忘了 / 2难 / 3会 / 4简单（别名 `g` `rate`） |
+| `!word stats` | 统计：总数/到期/新词/今日新词 |
+| `!word list [page]` | 列出词库（按下次复习时间排序，别名 `ls`） |
+| `!word del <word>` | 删除单词（别名 `rm` `delete`） |
+| `!word help` | 帮助 |
 
-Grades also accept English / Chinese aliases: `again/hard/good/easy`, `忘了/难/会/简单`.
+评分也支持英文/中文别名：`again/hard/good/easy`、`忘了/难/会/简单`。
 
-## Typical flow
+## 典型流程
 
 ```
 !word add apple apple
@@ -37,23 +38,17 @@ Grades also accept English / Chinese aliases: `again/hard/good/easy`, `忘了/�
 !word stats           → check progress
 ```
 
-## Configuration
+## 配置项
 
-- `language` (default `zh_Hans`): language for all bot messages — `en_US` or `zh_Hans`.
-- `daily_new_limit` (default 20): max new cards introduced per session per day; 0 = unlimited.
-- `desired_retention` (default 0.9): FSRS target recall probability; higher = more frequent reviews.
+- `language`（默认 `zh_Hans`）：机器人所有消息的语言，`en_US` 或 `zh_Hans`。
+- `daily_new_limit`（默认 20）：每个会话每天最多引入的新卡数，0 = 不限。
+- `desired_retention`（默认 0.9）：FSRS 目标回忆概率，越高复习越频繁。
 
-## Data storage
+## 数据存储
 
-Review progress is stored as JSON in the plugin KV store under
-`deck:{instance_uuid}:{workspace_uuid}:{installation_uuid}:{session_id}` (binding-less
-dedicated workers keep the historical `deck:{session_id}` row; existing rows are not
-migrated). Each card keeps the full FSRS state (`Card.to_dict()`), so upgrading algorithm
-parameters reads back losslessly.
+复习进度以 JSON 存入插件 KV 存储，键为 `deck:{instance_uuid}:{workspace_uuid}:{installation_uuid}:{session_id}`（无绑定专属工作进程保留历史记录 `deck:{session_id}`，不迁移已有记录）。每张卡片保存完整的 FSRS 状态（`Card.to_dict()`），升级算法参数后仍可无损读取。
 
-## Shared runtime
+## 共享运行时
 
-This release declares `shared-runtime-v1` / `stateless-v1`: settings are read per
-invocation and the deck read-modify-write is guarded per installation binding.
-See [SHARED_RUNTIME.md](SHARED_RUNTIME.md) for the per-invocation and
-revocation-scoped state and the known limits. It is not a certification claim.
+本版本声明 `shared-runtime-v1` / `stateless-v1`：每次调用读取设置，卡组读改写操作按安装绑定进行保护。
+参见 [SHARED_RUNTIME.md](SHARED_RUNTIME.md)，了解单次调用、撤销作用域状态及已知限制。此声明不代表已通过认证。

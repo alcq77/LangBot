@@ -607,6 +607,48 @@ async def test_pgvector_shared_database_is_scoped_indexed_and_ddl_free_at_runtim
         await adapter.delete_by_file_id('opaque-a', 'file-a', scope=scope_a)
         assert (await adapter.list_by_filter('opaque-a', scope=scope_a))[1] == 0
         assert (await adapter.list_by_filter('opaque-b', scope=scope_b))[1] == 1
+
+        # Negative canonical predicates include absent/NULL metadata, but
+        # never bypass the independent Workspace and KB scope.
+        await adapter.add_embeddings(
+            'opaque-a',
+            ['match', 'different', 'null', 'missing', 'empty', 'other-text'],
+            [[0.1] * 384] * 6,
+            [
+                {'text': 'group', 'file_id': 'excluded'},
+                {'text': 'group', 'file_id': 'included'},
+                {'text': 'group', 'file_id': None},
+                {'text': 'group'},
+                {'text': 'group', 'file_id': ''},
+                {'text': 'other'},
+            ],
+            scope=scope_a,
+        )
+        await adapter.add_embeddings(
+            'opaque-b', ['foreign-null'], [[0.2] * 384], [{'text': 'group'}], scope=scope_b
+        )
+        for negative in ({'$ne': 'excluded'}, {'$nin': ['excluded', 'another']}):
+            filter_dict = {'text': 'group', 'file_id': negative}
+            rows, total = await adapter.list_by_filter('opaque-a', filter_dict, scope=scope_a)
+            assert total == 4
+            assert {row['id'] for row in rows} == {'different', 'null', 'missing', 'empty'}
+            found = await adapter.search('opaque-a', [0.1] * 384, k=10, filter=filter_dict, scope=scope_a)
+            assert set(found['ids'][0]) == {'different', 'null', 'missing', 'empty'}
+        # Explicit empty strings must remain distinct from missing optional keys.
+        rows, total = await adapter.list_by_filter(
+            'opaque-a', {'text': 'group', 'file_id': {'$nin': ['excluded', '']}}, scope=scope_a
+        )
+        assert total == 3
+        assert {row['id'] for row in rows} == {'different', 'null', 'missing'}
+        assert await adapter.delete_by_filter(
+            'opaque-a', {'text': 'group', 'file_id': {'$ne': 'excluded'}}, scope=scope_a
+        ) == 4
+        remaining, total = await adapter.list_by_filter('opaque-a', scope=scope_a)
+        assert total == 2
+        assert {row['id'] for row in remaining} == {'match', 'other-text'}
+        foreign, total = await adapter.list_by_filter('opaque-b', scope=scope_b)
+        assert total == 2
+        assert {row['id'] for row in foreign} == {'same-vector', 'foreign-null'}
     finally:
         if runtime_manager is not None and getattr(runtime_manager, 'db', None) is not None:
             await runtime_manager.get_db_engine().dispose()

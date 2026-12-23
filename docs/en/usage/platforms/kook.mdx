@@ -1,67 +1,66 @@
 ---
 title: "KOOK"
-description: "Build a KOOK AI bot with LangBot. Connect large language models to your KOOK (Kaiheila) channels."
+description: "用 LangBot 搭建 KOOK 开黑啦 AI 机器人，将大模型接入 KOOK 频道。"
 icon: "/images/platforms/kook.png"
 ---
+## 创建机器人 [#create-a-bot]
 
-## Create a Bot
+前往 [KOOK 开发者中心](https://developer.kookapp.cn/)，登录后进入控制台。
 
-Visit the [KOOK Developer Center](https://developer.kookapp.cn/), log in and access the console.
+![KOOK 开发者控制台](/images/zh/deploy/bots/kook/01-dashboard.png)
 
-![KOOK Developer Console](/images/zh/deploy/bots/kook/01-dashboard.png)
+点击「新建应用」，填写应用信息。
 
-Click "Create Application" and fill in the application information.
+![创建应用](/images/zh/deploy/bots/kook/02-create-app.png)
 
-![Create Application](/images/zh/deploy/bots/kook/02-create-app.png)
+应用创建完成后，进入应用详情页。
 
-After the application is created, enter the application details page.
+![应用已创建](/images/zh/deploy/bots/kook/03-app-created.png)
 
-![Application Created](/images/zh/deploy/bots/kook/03-app-created.png)
+在应用概览页面可以查看应用的基本信息。
 
-You can view the basic information of the application on the application overview page.
+![应用概览](/images/zh/deploy/bots/kook/04-app-overview.png)
 
-![Application Overview](/images/zh/deploy/bots/kook/04-app-overview.png)
+## 获取 Bot Token [#get-bot-token]
 
-## Get Bot Token
+在应用页面中，点击「机器人」标签，复制 Bot Token 并妥善保存，后续需要使用。
 
-In the application page, click the "Bot" tab, copy the Bot Token and save it securely. You will need it later.
+![获取 Bot Token](/images/zh/deploy/bots/kook/05-bot-token.png)
 
-![Get Bot Token](/images/zh/deploy/bots/kook/05-bot-token.png)
+## 配置机器人权限 [#configure-bot-permissions]
 
-## Configure Bot Permissions
+**重要：** 在「机器人」设置中，找到「消息过滤」选项，点击配置。
 
-**Important:** In the "Bot" settings, find the "Message Filtering" option and click to configure.
+![消息过滤设置](/images/zh/deploy/bots/kook/07-message-filters.png)
 
-![Message Filter Settings](/images/zh/deploy/bots/kook/07-message-filters.png)
+开启所有消息相关事件权限，包括频道消息和私聊消息事件，否则机器人将无法接收消息。
 
-Enable all message-related event permissions, including channel messages and private message events. Otherwise, the bot will not be able to receive messages.
+![启用权限](/images/zh/deploy/bots/kook/08-permissions-enabled.png)
 
-![Enable Permissions](/images/zh/deploy/bots/kook/08-permissions-enabled.png)
+## 邀请机器人 [#invite-the-bot]
 
-## Invite the Bot
+在机器人设置页面，可以生成邀请链接，将机器人邀请到你的服务器。
 
-In the bot settings page, you can generate an invitation link to invite the bot to your server.
+![生成邀请链接](/images/zh/deploy/bots/kook/06-invite-link.png)
 
-![Generate Invitation Link](/images/zh/deploy/bots/kook/06-invite-link.png)
+## 对接 LangBot [#connect-to-langbot]
 
-## Connect to LangBot
+打开 LangBot Webui 页面，在「机器人」页面点击创建新机器人。
 
-Open the LangBot Webui page, and click to create a new bot on the "Bots" page.
+![LangBot 机器人管理](/images/zh/deploy/bots/kook/09-langbot-bots.png)
 
-![LangBot Bot Management](/images/zh/deploy/bots/kook/09-langbot-bots.png)
+选择 KOOK 平台，填写机器人名称和 Bot Token。
 
-Select the KOOK platform, fill in the bot name and Bot Token.
+![配置 KOOK 机器人](/images/zh/deploy/bots/kook/10-bot-config.png)
 
-![Configure KOOK Bot](/images/zh/deploy/bots/kook/10-bot-config.png)
+保存后，机器人将出现在列表中。
 
-After saving, the bot will appear in the list.
+![机器人已创建](/images/zh/deploy/bots/kook/11-bot-created.png)
 
-![Bot Created](/images/zh/deploy/bots/kook/11-bot-created.png)
+点击启用按钮，启动机器人。若成功配置，机器人状态将显示为运行中。
 
-Click the enable button to start the bot. If successfully configured, the bot status will show as running.
+![机器人已启用](/images/zh/deploy/bots/kook/12-bot-enabled.png)
 
-![Bot Enabled](/images/zh/deploy/bots/kook/12-bot-enabled.png)
+## 使用机器人 [#using-the-bot]
 
-## Using the Bot
-
-Now in the KOOK server, the bot can receive and reply to messages normally. The bot supports both channel messages and private messages.
+现在在 KOOK 服务器中，机器人就可以正常接收和回复消息了。机器人支持频道消息和私聊消息。

@@ -952,7 +952,8 @@ class AgentService:
         if processor is None or processor.get('kind') not in PROCESSOR_RUN_KINDS:
             raise ValueError('Processor not found')
         store = RunLedgerStore(self.ap.persistence_mgr.get_db_engine())
-        run = await store.get_run(run_id)
+        workspace_uuid = require_workspace_uuid(context)
+        run = await store.get_run(run_id, workspace_uuid=workspace_uuid)
         binding_id = self._processor_run_binding_id(processor, processor_id)
         if (
             run is None
@@ -970,6 +971,7 @@ class AgentService:
             raise ValueError('Processor run not found')
         items, next_cursor, _, has_more = await store.page_run_events(
             run_id=run_id,
+            workspace_uuid=workspace_uuid,
             after_sequence=after_sequence,
             limit=100,
         )

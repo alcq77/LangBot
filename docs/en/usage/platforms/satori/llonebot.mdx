@@ -1,43 +1,43 @@
 ---
 title: "Lucky Lilla Desktop"
-description: "Connect LangBot via the Satori protocol (LLOneBot) to run an AI bot across supported messaging clients."
+description: "通过 Satori 协议（LLOneBot）接入 LangBot，在受支持的消息客户端上运行 AI 机器人。"
 ---
 
-Connected via the Satori protocol, you need to select ``Satori`` as the adapter.
+通过 Satori 协议接入，需选择使用``Satori``作为适配器。
 
-# LuckyLillia
+# LuckyLillia [#luckylillia]
 
-- [LuckyLillia](https://github.com/LLOneBot/LuckyLilliaBot) Install the client to use the Satori protocol
+- [LuckyLillia](https://github.com/LLOneBot/LuckyLilliaBot) 安装客户端以使用 Satori 协议
 
-LuckyLillia installation tutorial: https://luckylillia.com/guide/choice_install
+安装LuckyLillia的教程：https://luckylillia.com/guide/choice_install
 
-![Image 1](/images/zh/deploy/bots/satori/llbot_local_setting.png)
+![图片1](/images/zh/deploy/bots/satori/llbot_local_setting.png)
 
-Make sure the IP address in the address field is the address of the host running LangBot (use ```127.0.0.1``` if running on the same network). The default port ``5600`` can be changed as needed. Setting a token is recommended.
+确保地址中 IP地址 是 LangBot 运行的主机的地址（若在同一网络内运行则为 ```127.0.0.1```） ，默认端口 ``5600`` 可以按需更改，建议设置令牌。
 >
-> ![Image 2](/images/zh/deploy/bots/satori/llbot_open_setting.png)
+> ![图片2](/images/zh/deploy/bots/satori/llbot_open_setting.png)
 >
-> This image shows the public network configuration. Make sure the IP address is the address of the host running LangBot. In this case, you need to expose the corresponding LangBot port.
+> 上图为公网配置，请确保 IP 地址是运行 LangBot 的主机地址。此时需要暴露 LangBot 的对应端口。
 
-## LangBot Integration
+## LangBot 对接 [#langbot-integration]
 
-Next, open the LangBot configuration page.
+接下来打开 LangBot 配置页面
 
-Click on Bots, then click Add.
+点击机器人，点击添加
 
-Select `Satori` for `Platform/Adapter`.
+`Platform/Adapter`（平台/适配器）为`Satori`
 
-![Image 3](/images/zh/deploy/bots/satori/llone_langbot_build.png)
-> If you use the default configuration (local network), you don't even need to modify any parameters.
+![图片3](/images/zh/deploy/bots/satori/llone_langbot_build.png)
+> 如果你使用默认配置(内网)你甚至不用修改任何参数
 
-After creation, you can still adjust the parameters.
+创建好后你仍然可以调整参数
 
-![Image 4](/images/zh/deploy/bots/satori/llone_langbot_setting.png)
+![图片4](/images/zh/deploy/bots/satori/llone_langbot_setting.png)
 
-Make sure you have enabled this adapter.
+确保你启用了本适配器
 
-![Image 5](/images/zh/deploy/bots/satori/satori_platform_open.png)
+![图片5](/images/zh/deploy/bots/satori/satori_platform_open.png)
 
 <Info>
-Note: If you encounter network connectivity issues between multiple Docker containers, please refer to [Network Configuration Details](/en/workshop/network-details).
+注意，如果涉及多个 docker 容器的网络连接问题，请参考 [网络配置详解](/en/workshop/network-details)
 </Info>

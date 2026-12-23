@@ -1,4 +1,6 @@
-# LangBot Runner Protocol v1
+<a id="langbot-runner-protocol-v1"></a>
+
+# LangBot Runner 协议 v1
 
 本文档是 LangBot Host 与插件 SDK / Runtime / Runner 之间协议合同的**唯一规范来源（single source of truth）**。
 

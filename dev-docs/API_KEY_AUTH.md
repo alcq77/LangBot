@@ -1,30 +1,27 @@
-# API Key Authentication
+# API 密钥认证
 
-LangBot now supports API key authentication for external systems to access its HTTP service API.
+LangBot 现在支持 API 密钥认证，使外部系统能够访问其 HTTP 服务 API。
 
-## Managing API Keys
+## 管理 API 密钥
 
-API keys can be managed through the web interface:
+可以通过 Web 界面管理 API 密钥：
 
-1. Log in to the LangBot web interface
-2. Click the "API Keys" button at the bottom of the sidebar
-3. Create an API key and copy its secret immediately
-4. Revoke keys that are no longer needed
+1. 登录 LangBot Web 界面。
+2. 点击侧栏底部的「API 密钥」按钮。
+3. 创建 API 密钥并立即复制其秘密。
+4. 撤销不再需要的密钥。
 
-Database-backed API-key secrets are returned exactly once. LangBot stores only
-a SHA-256 lookup hash, so an existing secret cannot be displayed or recovered
-later. Each key belongs to one Workspace, has explicit permission scopes, and
-may have an expiry. The Workspace is derived from the authenticated key; an
-`X-Workspace-Id` header cannot redirect it to another tenant.
+由数据库支持的 API 密钥秘密仅返回一次。
+LangBot 仅存储 SHA-256 查询哈希，因此日后无法显示或恢复已有秘密。
+每把密钥归属一个 Workspace，具有显式权限作用域，并可设过期时间。
+Workspace 由已认证密钥推导；`X-Workspace-Id` 请求头无法将其重定向至另一租户。
 
-## Global API Key (config.yaml)
+## 全局 API 密钥（config.yaml）
 
-In addition to web-UI-created keys (stored in the database, prefixed `lbk_`),
-LangBot supports a **global API key** defined directly in `data/config.yaml`.
-This is a Community-edition bootstrap option for automated deployments,
-infrastructure-as-code, and AI agents
-that need API/MCP access **without a login session and without creating a
-database record first**.
+除了通过 Web UI 创建的密钥（存储在数据库中，前缀 `lbk_`），
+LangBot 支持直接在 `data/config.yaml` 中定义的**全局 API 密钥**。
+这是社区版面向自动化部署、基础设施即代码及 AI 智能体的引导选项，
+用于**无登录会话且无需先创建数据库记录**的 API/MCP 访问。
 
 ```yaml
 api:
@@ -33,96 +30,93 @@ api:
     global_api_key: 'your-strong-secret-here'   # leave empty to disable
 ```
 
-Behavior:
+行为：
 
-- In Community edition's singleton Workspace, a non-empty
-  `api.global_api_key` is bound to that Workspace and accepted across the HTTP
-  service API and the MCP server.
-- The global config key is rejected when multi-Workspace SaaS mode is enabled;
-  SaaS automation must use a database-backed Workspace key or a closed control
-  plane credential.
-- The global key does **not** require the `lbk_` prefix; use any sufficiently
-  strong secret.
-- Leave it empty (`''`, the default) to disable it entirely; only database-backed
-  `lbk_` keys will then be accepted.
-- Existing installs are unaffected until you add the key — config completion only
-  backfills top-level keys, and the lookup is defensive when the field is absent.
+- 在社区版单例 Workspace 中，非空的 `api.global_api_key` 绑定至该 Workspace，
+  并被 HTTP 服务 API 及 MCP 服务器接受。
+- 多 Workspace SaaS 模式启用时拒绝全局配置密钥；
+  SaaS 自动化必须使用数据库支持的 Workspace 密钥或闭源控制平面凭据。
+- 全局密钥**不需要** `lbk_` 前缀；使用任意足够强的秘密。
+- 留空（`''`，默认值）完全禁用；此时仅接受数据库支持的 `lbk_` 密钥。
+- 添加密钥之前，已有安装不受影响：配置补全只回填顶层键，
+  字段缺失时查询采用防御性处理。
 
-> **Security:** the global key is stored in plaintext in `config.yaml` and has
-> the singleton Workspace's full fixed permission set. Only enable it on
-> trusted/internal Community deployments, keep file permissions tight, always
-> serve over HTTPS, and rotate it if it may have leaked.
+> **安全：** 全局密钥以明文存储于 `config.yaml`，具有单例 Workspace 的完整固定权限集。
+> 仅在可信/内部社区版部署启用，严格限制文件权限、始终通过 HTTPS 提供服务，若可能泄漏则轮换。
 
-## Desktop account sessions
+## 桌面账户会话
 
-Desktop sessions are Account sessions, not Workspace API keys. On non-Cloud
-instances the launcher writes a private `desktop-launcher.key` in the data root (`data/`, or
-`LANGBOT_DATA_ROOT` when set, which is how lbctl native installs run; 0600,
-URL-safe text generated from at least 32 random bytes). Core reads it per
-request and compares it with `X-LangBot-Launcher`. Removal disables Desktop;
-rotation takes effect on the next request. Never forward the header to Space.
+Desktop 会话为 Account 会话，而非 Workspace API 密钥。
+在非 Cloud 实例中，启动器在数据根目录写入私有 `desktop-launcher.key`
+（`data/`，或设置后的 `LANGBOT_DATA_ROOT`，lbctl 原生安装即以此方式运行；
+0600，使用至少 32 随机字节生成的 URL 安全文本）。
+Core 逐请求读取此文件，与 `X-LangBot-Launcher` 比较。
+移除即禁用 Desktop；轮换在下一次请求生效。绝不将该请求头转发至 Space。
 
-- Under `/api/v1/user`, `space/authorize-url` and `space/bind-authorize-url`
-  accept `handoff=1` with the launcher header. Bind also requires the Account
-  JWT. The response adds `handoff: {id, secret, expires_in: 600}`; with no
-  valid launcher credential, the ordinary browser flow is unchanged.
-- Open only `authorize_url` in the system browser. A successful callback
-  returns `{handoff: "completed"}` instead of account credentials. Poll
-  `POST space/handoff/poll` with the launcher header and JSON `{id, secret}`
-  every 1.5 s. `pending` has no result; `completed` includes `result` and
-  `failed` includes `error: {code, msg}`. Terminal results can be read once;
-  expired/unknown credentials return 404, excessive polling returns 429.
-- `POST launcher-session` requires both the launcher header and an Account
-  Bearer JWT. It returns `{code, expires_in: 60}` (404 if Desktop is unavailable,
-  401 for an invalid JWT). The window posts `{code}` to `launcher-session/redeem`
-  to receive `{token, user}` once. This transfers the original session without
-  renewing it or choosing another account. Invalid or expired codes return 404.
+- 在 `/api/v1/user` 下，`space/authorize-url` 和 `space/bind-authorize-url`
+  接受带启动器请求头的 `handoff=1`。绑定还需要 Account JWT。
+  响应新增 `handoff: {id, secret, expires_in: 600}`；
+  无有效启动器凭据时普通浏览器流程不变。
+- 仅在系统浏览器打开 `authorize_url`。
+  成功回调返回 `{handoff: "completed"}` 而非账户凭据。
+  每 1.5 秒使用启动器请求头及 JSON `{id, secret}` 轮询 `POST space/handoff/poll`。
+  `pending` 无结果；`completed` 包含 `result`，
+  `failed` 包含 `error: {code, msg}`。
+  终态结果只能读取一次；过期/未知凭据返回 404，过度轮询返回 429。
+- `POST launcher-session` 同时需要启动器请求头及 Account Bearer JWT。
+  返回 `{code, expires_in: 60}`（Desktop 不可用时 404，JWT 无效时 401）。
+  窗口将 `{code}` POST 至 `launcher-session/redeem`，一次性接收 `{token, user}`。
+  这转移原始会话，不续期或选择其他账户。无效或过期代码返回 404。
 
-Handoffs and window codes are process-local and expire on restart.
+交接及窗口代码为进程局部状态，重启时过期。
 
-## Using API Keys
+## 使用 API 密钥
 
-The standalone [`lbctl` CLI](https://github.com/langbot-app/langbot-cli) uses
-these API keys to manage a running LangBot Workspace through the Service API.
-It can check the key's Workspace identity and server capabilities before
-managing resources. See the CLI repository for installation and commands.
+独立的 [`lbctl` CLI](https://github.com/langbot-app/langbot-cli)
+使用这些 API 密钥，通过 Service API 管理运行中的 LangBot Workspace。
+管理资源前可检查密钥的 Workspace 标识及服务器能力。
+安装及命令参见 CLI 仓库。
 
-### Authentication Headers
+### 认证请求头
 
-Include your API key in the request header using one of these methods:
+使用以下任一方式在请求头中包含 API 密钥：
 
-**Method 1: X-API-Key header (Recommended)**
+**方法 1：X-API-Key 请求头（推荐）**
+
 ```
 X-API-Key: lbk_your_api_key_here
 ```
 
-**Method 2: Authorization Bearer token**
+**方法 2：Authorization Bearer 令牌**
+
 ```
 Authorization: Bearer lbk_your_api_key_here
 ```
 
-## Available APIs
+## 可用 API
 
-Endpoints that declare API-key authentication accept either a user token or a
-Workspace API key. The key must include the permission required by the route.
-This includes:
+声明 API 密钥认证的端点接受用户令牌或 Workspace API 密钥。
+密钥必须包含路由所需权限。
+包括：
 
-- **Model Management** - `/api/v1/provider/models/llm` and `/api/v1/provider/models/embedding`
-- **Bot Management** - `/api/v1/platform/bots`
-- **Pipeline Management** - `/api/v1/pipelines`
-- **Knowledge Base** - `/api/v1/knowledge/*`
-- **MCP Servers** - `/api/v1/mcp/servers`
-- And more...
+- **模型管理**：`/api/v1/provider/models/llm` 和 `/api/v1/provider/models/embedding`
+- **机器人管理**：`/api/v1/platform/bots`
+- **流水线管理**：`/api/v1/pipelines`
+- **知识库**：`/api/v1/knowledge/*`
+- **MCP 服务器**：`/api/v1/mcp/servers`
+- 以及更多……
 
-### Authentication Methods
+### 认证方式
 
-Each endpoint accepts **either**:
-1. **User Token** (via `Authorization: Bearer <user_jwt_token>`) - for web UI and authenticated users
-2. **API Key** (via `X-API-Key` or `Authorization: Bearer <api_key>`) - for external services
+每个端点接受**二者之一**：
 
-### Inspecting API Key Identity
+1. **用户令牌**（通过 `Authorization: Bearer <user_jwt_token>`）：用于 Web UI 及已认证用户。
+2. **API 密钥**（通过 `X-API-Key` 或 `Authorization: Bearer <api_key>`）：用于外部服务。
 
-`GET /api/v1/system/context` validates an API key (user JWT not accepted) and returns its bound identity without requiring resource permissions:
+### 检查 API 密钥身份
+
+`GET /api/v1/system/context` 验证 API 密钥（不接受用户 JWT），
+无需资源权限即返回其绑定身份：
 
 ```json
 {
@@ -137,16 +131,17 @@ Each endpoint accepts **either**:
 }
 ```
 
-## Example: Model Management
+## 示例：模型管理
 
-### List All LLM Models
+### 列出全部 LLM 模型
 
 ```http
 GET /api/v1/provider/models/llm
 X-API-Key: lbk_your_api_key_here
 ```
 
-Response:
+响应：
+
 ```json
 {
   "code": 0,
@@ -168,7 +163,7 @@ Response:
 }
 ```
 
-### Create a New LLM Model
+### 创建新的 LLM 模型
 
 ```http
 POST /api/v1/provider/models/llm
@@ -194,7 +189,7 @@ Content-Type: application/json
 }
 ```
 
-### Update an LLM Model
+### 更新 LLM 模型
 
 ```http
 PUT /api/v1/provider/models/llm/{model_uuid}
@@ -208,23 +203,23 @@ Content-Type: application/json
 }
 ```
 
-### Delete an LLM Model
+### 删除 LLM 模型
 
 ```http
 DELETE /api/v1/provider/models/llm/{model_uuid}
 X-API-Key: lbk_your_api_key_here
 ```
 
-## Example: Bot Management
+## 示例：机器人管理
 
-### List All Bots
+### 列出全部机器人
 
 ```http
 GET /api/v1/platform/bots
 X-API-Key: lbk_your_api_key_here
 ```
 
-### Create a New Bot
+### 创建新机器人
 
 ```http
 POST /api/v1/platform/bots
@@ -238,16 +233,16 @@ Content-Type: application/json
 }
 ```
 
-## Example: Pipeline Management
+## 示例：流水线管理
 
-### List All Pipelines
+### 列出全部流水线
 
 ```http
 GET /api/v1/pipelines
 X-API-Key: lbk_your_api_key_here
 ```
 
-### Create a New Pipeline
+### 创建新流水线
 
 ```http
 POST /api/v1/pipelines
@@ -260,9 +255,9 @@ Content-Type: application/json
 }
 ```
 
-## Error Responses
+## 错误响应
 
-### 401 Unauthorized
+### 401 未认证
 
 ```json
 {
@@ -271,7 +266,7 @@ Content-Type: application/json
 }
 ```
 
-or
+或
 
 ```json
 {
@@ -280,7 +275,7 @@ or
 }
 ```
 
-### 404 Not Found
+### 404 未找到
 
 ```json
 {
@@ -289,12 +284,11 @@ or
 }
 ```
 
-### 403 Forbidden
+### 403 禁止访问
 
-The key is valid for its Workspace but does not include the fixed permission
-required by the route.
+密钥对其 Workspace 有效，但不包含路由要求的固定权限。
 
-### 500 Internal Server Error
+### 500 内部服务器错误
 
 ```json
 {
@@ -303,16 +297,16 @@ required by the route.
 }
 ```
 
-## Security Best Practices
+## 安全最佳实践
 
-1. **Keep API keys secure**: Store them securely and never commit them to version control
-2. **Use HTTPS**: Always use HTTPS in production to encrypt API key transmission
-3. **Rotate keys regularly**: Create new API keys periodically and revoke old ones
-4. **Use descriptive names**: Give your API keys meaningful names to track their usage
-5. **Delete unused keys**: Remove API keys that are no longer needed
-6. **Use X-API-Key header**: Prefer using the `X-API-Key` header for clarity
+1. **保护 API 密钥**：安全存储，绝不提交至版本控制。
+2. **使用 HTTPS**：生产环境始终使用 HTTPS 加密 API 密钥传输。
+3. **定期轮换密钥**：定期创建新 API 密钥，撤销旧密钥。
+4. **使用描述性名称**：为 API 密钥赋予有意义的名称，以跟踪用量。
+5. **删除未使用密钥**：移除不再需要的 API 密钥。
+6. **使用 X-API-Key 请求头**：为清晰起见，优先使用 `X-API-Key` 请求头。
 
-## Example: Python Client
+## 示例：Python 客户端
 
 ```python
 import requests
@@ -353,7 +347,7 @@ if response.status_code == 200:
     print(f"Bot created with UUID: {bot_uuid}")
 ```
 
-## Example: cURL
+## 示例：cURL
 
 ```bash
 # List all models
@@ -382,47 +376,42 @@ curl -X POST \
   http://your-langbot-server:5300/api/v1/platform/bots/{bot_uuid}/logs
 ```
 
-## Notes
+## 注意事项
 
-- API-key-enabled endpoints use the same resource shapes as the web UI
-- No need to learn different API paths - use the existing API documentation with API key authentication
-- API keys never select a Workspace from a request header; their persisted binding is authoritative
+- 支持 API 密钥的端点使用与 Web UI 相同的资源形状。
+- 无需学习不同 API 路径，使用已有 API 文档与 API 密钥认证即可。
+- API 密钥永不从请求头选择 Workspace，其持久化绑定具有权威性。
 
-## Workspace assistant browser session
+## Workspace 助手浏览器会话
 
-The Workspace assistant endpoints under `/api/v1/assistant` are account-session
-features, not API-key/MCP automation tools. They require a Workspace-scoped user
-token and `runtime.operate` for recommendation and turns. Conversation reads
-also enforce account ownership.
+`/api/v1/assistant` 下的 Workspace 助手端点是账户会话功能，
+而非 API 密钥/MCP 自动化工具。
+推荐及轮次需要 Workspace 作用域用户令牌和 `runtime.operate`。
+会话读取同样强制执行账户所有权。
 
-- `GET /recommended-model` resolves and validates the recommended tool-capable
-  model when the panel opens. An explicit `model_uuid` in a turn always takes
-  precedence; it never silently falls back if unavailable.
-- `POST /conversations/{id}/turn/stream` accepts the same revision, text/model,
-  or approval decision as `/turn`, and returns NDJSON. `snapshot` frames contain
-  the public conversation; `text` frames contain the cumulative text for the
-  current model invocation; `phase` frames identify the model round or running
-  tool. A snapshot replaces transient text/tool progress. `completed` contains
-  the final conversation (including approval or failed states); `error` is a
-  transport/admission failure. Blank lines are heartbeats.
-- `GET /conversations` lists the latest 100 conversations owned by the current
-  account in this Workspace. `GET /conversations/{id}` includes transient
-  `progress` (cumulative text, round and running tool) while execution is active.
-- Disconnecting a streaming response only detaches the browser. The backend owns
-  the task until completion, approval, timeout or explicit stop. Slow or absent
-  consumers never block execution; reconnect using the conversation snapshot.
-- `POST /conversations/{id}/stop` accepts `{ "revision": N }` for the active turn.
-  It enforces ownership and revision, cancels execution and records `stopped`.
-  Stopping cannot roll back tool effects and clients must never replay a write
-  automatically. Writes still require confirmation of saved arguments.
-- Background execution lives in the current backend process, with at most four
-  simultaneous turns and the existing 120-second turn limit. This is not a durable
-  job queue: backend restarts do not resume interrupted tasks.
+- `GET /recommended-model` 在面板打开时解析并验证推荐的支持工具模型。
+  轮次中的显式 `model_uuid` 始终优先；不可用时绝不静默回退。
+- `POST /conversations/{id}/turn/stream` 接受与 `/turn` 相同的修订、文本/模型或审批决定，并返回 NDJSON。
+  `snapshot` 帧包含公开会话；`text` 帧包含当前模型调用的累计文本；
+  `phase` 帧标识模型轮次或运行中的工具。
+  快照替换临时文本/工具进度。`completed` 包含最终会话（含审批或失败状态）；
+  `error` 为传输/准入故障。空行为心跳。
+- `GET /conversations` 列出当前账户在此 Workspace 所有的最新 100 个会话。
+  `GET /conversations/{id}` 在执行活跃时包含临时 `progress`（累计文本、轮次及运行中工具）。
+- 断开流式响应仅脱离浏览器。
+  后端拥有任务直至完成、批准、超时或显式停止。
+  缓慢或缺失的使用方绝不阻塞执行；使用会话快照重新连接。
+- `POST /conversations/{id}/stop` 为活跃轮次接受 `{ "revision": N }`。
+  强制执行所有权及修订，取消执行并记录 `stopped`。
+  停止不能回滚工具副作用，客户端不得自动重放写入。
+  写入仍需确认已保存参数。
+- 后台执行位于当前后端进程，最多四个同时轮次及原有 120 秒轮次限制。
+  这不是持久任务队列：后端重启不会恢复中断任务。
 
-The original JSON `/turn` endpoint remains compatible for existing callers.
+原始 JSON `/turn` 端点仍与已有调用方兼容。
 
-The assistant recommendation uses Space `/api/v1/models/assistant/recommendation`,
-which selects only from the assistant pool using fresh successful health checks.
-An unavailable recommendation returns 503 without falling back to general chat rankings.
-The browser checks Workspace model providers before mounting the assistant; an empty
-provider list shows Account sign-in and model settings actions instead of a composer.
+助手推荐使用 Space 的 `/api/v1/models/assistant/recommendation`，
+它仅从助手池中选择具有新鲜成功健康检查的模型。
+推荐不可用时返回 503，不回退至通用聊天排名。
+浏览器在挂载助手前检查 Workspace 模型 Provider；
+空 Provider 列表显示 Account 登录及模型设置操作，而非输入框。

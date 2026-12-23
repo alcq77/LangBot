@@ -1,8 +1,8 @@
-# OneBot v11 / aiocqhttp EBA Adapter
+# OneBot v11 / aiocqhttp EBA 适配器
 
-## Status
+## 状态
 
-OneBot v11 has been migrated to the EBA adapter directory:
+OneBot v11 已迁移至 EBA 适配器目录：
 
 ```text
 src/langbot/pkg/platform/adapters/aiocqhttp/
@@ -16,19 +16,19 @@ src/langbot/pkg/platform/adapters/aiocqhttp/
 └── onebot.png
 ```
 
-The EBA adapter is registered as `aiocqhttp-omni`. The legacy adapter remains at `src/langbot/pkg/platform/sources/aiocqhttp.py`.
+EBA 适配器注册为 `aiocqhttp-omni`。旧版适配器仍位于 `src/langbot/pkg/platform/sources/aiocqhttp.py`。
 
-## Configuration
+## 配置
 
-| Field | Required | Default | Description |
+| 字段 | 必填 | 默认值 | 说明 |
 |-------|----------|---------|-------------|
-| `host` | Yes | `0.0.0.0` | Host for the reverse WebSocket server that the OneBot endpoint connects to. |
-| `port` | Yes | `2280` | Reverse WebSocket listen port. |
-| `access-token` | No | `""` | OneBot access token, if the endpoint is configured to use one. |
+| `host` | 是 | `0.0.0.0` | OneBot 端点连接的反向 WebSocket 服务器主机地址。 |
+| `port` | 是 | `2280` | 反向 WebSocket 监听端口。 |
+| `access-token` | 否 | `""` | OneBot 访问令牌（若端点配置使用令牌）。 |
 
-## Events
+## 事件
 
-The adapter declares these EBA events:
+适配器声明以下 EBA 事件：
 
 - `message.received`
 - `message.deleted`
@@ -43,38 +43,39 @@ The adapter declares these EBA events:
 - `bot.unmuted`
 - `platform.specific`
 
-`platform.specific` is used for OneBot notice/request/meta events that do not yet have a common EBA event type, such as group admin changes, group file uploads, pokes, honor changes, and group join requests from non-bot users.
+`platform.specific` 用于尚无通用 EBA 事件类型的 OneBot 通知/请求/元事件，
+例如群管理员变更、群文件上传、戳一戳、荣誉变更和非机器人用户入群请求。
 
-## Common APIs
+## 通用 API
 
-| API | Status | Notes |
+| API | 状态 | 备注 |
 |-----|--------|-------|
-| `send_message` | Supported | Supports private and group text, mentions, images, voice, files, faces, and flattened forwards. Group merged forwards are sent through OneBot forward APIs when possible. |
-| `reply_message` | Supported | Uses the original OneBot event and can prepend a reply segment. |
-| `edit_message` | Not supported | OneBot v11 has no standard message edit action. |
-| `delete_message` | Supported | Uses `delete_msg`; permission depends on endpoint and group role. |
-| `forward_message` | Supported | Emulates forward by fetching the source message with `get_msg` and sending its content to the target chat. |
-| `get_message` | Supported | Uses `get_msg` and converts the response into `MessageReceivedEvent`. |
-| `get_group_info` | Supported | Uses `get_group_info`. |
-| `get_group_list` | Supported | Uses `get_group_list`. |
-| `get_group_member_list` | Supported | Uses `get_group_member_list`. |
-| `get_group_member_info` | Supported | Uses `get_group_member_info`. |
-| `set_group_name` | Supported | Uses `set_group_name`; may be unsupported by mock endpoints. |
-| `get_user_info` | Supported | Uses `get_stranger_info`. |
-| `get_friend_list` | Supported | Uses `get_friend_list`. |
-| `approve_friend_request` | Supported | Uses `set_friend_add_request`. |
-| `approve_group_invite` | Supported | Uses `set_group_add_request` with `sub_type=invite`. |
-| `upload_file` | Not supported | OneBot v11 has endpoint-specific file upload extensions but no portable standalone upload action. |
-| `get_file_url` | Not supported | OneBot v11 file URL resolution is endpoint-specific. Use `call_platform_api("get_image")`, `get_record`, or endpoint extensions when available. |
-| `mute_member` | Supported | Uses `set_group_ban`. |
-| `unmute_member` | Supported | Uses `set_group_ban` with duration `0`. |
-| `kick_member` | Supported | Destructive; test only with disposable members. |
-| `leave_group` | Supported | Destructive; should run last in live tests. |
-| `call_platform_api` | Supported | See below. |
+| `send_message` | 支持 | 支持私聊和群聊文本、提及、图片、语音、文件、表情及扁平化转发；群合并转发尽可能通过 OneBot 转发 API 发送。 |
+| `reply_message` | 支持 | 使用原始 OneBot 事件，可在前面添加回复消息段。 |
+| `edit_message` | 不支持 | OneBot v11 无标准消息编辑操作。 |
+| `delete_message` | 支持 | 使用 `delete_msg`；权限取决于端点和群角色。 |
+| `forward_message` | 支持 | 通过 `get_msg` 获取源消息并发送其内容到目标聊天，模拟转发。 |
+| `get_message` | 支持 | 使用 `get_msg` 并将响应转换为 `MessageReceivedEvent`。 |
+| `get_group_info` | 支持 | 使用 `get_group_info`。 |
+| `get_group_list` | 支持 | 使用 `get_group_list`。 |
+| `get_group_member_list` | 支持 | 使用 `get_group_member_list`。 |
+| `get_group_member_info` | 支持 | 使用 `get_group_member_info`。 |
+| `set_group_name` | 支持 | 使用 `set_group_name`；模拟端点可能不支持。 |
+| `get_user_info` | 支持 | 使用 `get_stranger_info`。 |
+| `get_friend_list` | 支持 | 使用 `get_friend_list`。 |
+| `approve_friend_request` | 支持 | 使用 `set_friend_add_request`。 |
+| `approve_group_invite` | 支持 | 使用 `set_group_add_request`，参数 `sub_type=invite`。 |
+| `upload_file` | 不支持 | OneBot v11 有端点专属文件上传扩展，但无可移植独立上传操作。 |
+| `get_file_url` | 不支持 | OneBot v11 文件 URL 解析依赖端点。可用时使用 `call_platform_api("get_image")`、`get_record` 或端点扩展。 |
+| `mute_member` | 支持 | 使用 `set_group_ban`。 |
+| `unmute_member` | 支持 | 使用 `set_group_ban`，持续时间为 `0`。 |
+| `kick_member` | 支持 | 有破坏性；仅对一次性测试成员测试。 |
+| `leave_group` | 支持 | 有破坏性；应在实时测试最后运行。 |
+| `call_platform_api` | 支持 | 见下文。 |
 
-## Platform-Specific APIs
+## 平台专属 API
 
-`call_platform_api(action, params)` supports:
+`call_platform_api(action, params)` 支持：
 
 - `get_login_info`
 - `get_status`
@@ -91,72 +92,92 @@ The adapter declares these EBA events:
 - `can_send_image`
 - `can_send_record`
 
-## Message Conversion Notes
+## 消息转换说明
 
-Incoming OneBot segments are converted into common `MessageChain` components before LangBot core/plugin dispatch:
+入站 OneBot 消息段在 LangBot Core/插件分派前转换为通用 `MessageChain` 组件：
 
-- `text` -> `Plain`
-- `at` -> `At` / `AtAll`
-- `image` -> `Image` or `Face` for OneBot emoji-package images
-- `record` -> `Voice`
-- `file` -> `File`
-- `reply` -> `Quote`
-- `face`, `rps`, `dice` -> `Face`
-- unsupported segments -> `Unknown`
+- `text` → `Plain`
+- `at` → `At` / `AtAll`
+- `image` → `Image`，或 OneBot 表情包图片的 `Face`
+- `record` → `Voice`
+- `file` → `File`
+- `reply` → `Quote`
+- `face`、`rps`、`dice` → `Face`
+- 不支持的消息段 → `Unknown`
 
-Outgoing `MessageChain` components are converted back into `aiocqhttp.Message` segments. Base64 media strings are normalized to OneBot `base64://...` format.
+出站 `MessageChain` 组件转回 `aiocqhttp.Message` 消息段。
+Base64 媒体字符串规范化为 OneBot 的 `base64://...` 格式。
 
-## Live Test Record
+## 实时测试记录
 
-The direct live probe is:
+直接实时探针为：
 
 ```bash
 PYTHONPATH=/path/to/LangBot/sdk/src \
 uv run python tests/e2e/live_aiocqhttp_eba_probe.py --host 127.0.0.1 --port 2280
 ```
 
-It starts the reverse WebSocket adapter directly, records observed EBA events to `data/temp/aiocqhttp_eba_live_probe.jsonl`, waits for a real Matcha or OneBot message, then tries reply/send/get/delete/group/user/platform API calls as far as the endpoint supports them.
+它直接启动反向 WebSocket 适配器，将观测到的 EBA 事件记录至
+`data/temp/aiocqhttp_eba_live_probe.jsonl`，
+等待真实 Matcha 或 OneBot 消息，随后在端点支持范围内尝试回复/发送/获取/删除/群组/用户/平台 API 调用。
 
-Verified on May 10, 2026 with local Matcha connected to `ws://127.0.0.1:2280/ws`:
+2026 年 5 月 10 日，使用连接到 `ws://127.0.0.1:2280/ws` 的本地 Matcha 验证：
 
-- Real inbound group message converted to `MessageReceivedEvent`.
-- Real lifecycle connection converted to `PlatformSpecificEvent`.
-- Real reply API succeeded and rendered a quoted bot reply in Matcha.
-- Real proactive send API succeeded and rendered a bot group message in Matcha.
-- Real outgoing component sweep succeeded for text, `At`, `AtAll`, `Face`, and base64 `Image`.
-- Real `get_message`, `get_group_info`, `get_login_info`, `get_status`, `get_version_info`, `can_send_image`, and `can_send_record` calls succeeded against Matcha.
-- Unit conversion and API-shape tests passed for `Plain`, `At`, `AtAll`, `Image`, `Voice`, `File`, `Quote`, `Face`, `rps`, `dice`, `Forward`, `Unknown`, private/group message events, delete notices, group join/leave/ban notices, bot mute notices, friend requests, group invites, friend added notices, dispatch specificity, send, reply, delete, forward, get message, group APIs, user APIs, request approval APIs, moderation APIs, leave group, unsupported file APIs, and all declared `call_platform_api` actions.
+- 真实入站群消息转换为 `MessageReceivedEvent`。
+- 真实生命周期连接转换为 `PlatformSpecificEvent`。
+- 真实回复 API 成功，在 Matcha 中渲染带引用的机器人回复。
+- 真实主动发送 API 成功，在 Matcha 中渲染机器人群消息。
+- 真实出站组件遍历成功覆盖文本、`At`、`AtAll`、`Face` 和 base64 `Image`。
+- 针对 Matcha 的真实 `get_message`、`get_group_info`、`get_login_info`、`get_status`、
+  `get_version_info`、`can_send_image` 和 `can_send_record` 调用成功。
+- 单元转换及 API 形状测试通过，覆盖 `Plain`、`At`、`AtAll`、`Image`、`Voice`、
+  `File`、`Quote`、`Face`、`rps`、`dice`、`Forward`、`Unknown`、
+  私聊/群聊消息事件、删除通知、群成员加入/离开/禁言通知、机器人禁言通知、
+  好友申请、群邀请、好友添加通知、分派特异性、发送、回复、删除、转发、获取消息、群组 API、
+  用户 API、请求批准 API、管理 API、退出群组、不支持的文件 API 及全部声明的 `call_platform_api` 操作。
 
-Skipped or residual live-test items:
+跳过或剩余实时测试事项：
 
-- `edit_message`: not implemented because OneBot v11 has no standard edit action.
-- `upload_file` and `get_file_url`: not implemented as common APIs because portable OneBot v11 file upload/download URL semantics are endpoint-specific.
-- `kick_member` and `leave_group`: destructive; run only with explicit `--destructive` and disposable Matcha/OneBot state.
-- `group.info_updated`, message reactions, and message edits are not declared because OneBot v11 does not provide standard equivalents for them.
-- Matcha returned `ActionFailed` for outgoing `File` segment rendering and did not support merged-forward actions in this run. The adapter keeps the conversion/API implementations because they are valid OneBot/NapCat-style capabilities, but the Matcha live probe records them as skipped.
-- Matcha returned an empty `get_group_member_list` for the test group, so `get_group_member_info`, mute/unmute, kick, and leave were covered by unit/API-shape tests only in this run.
+- `edit_message`：OneBot v11 无标准编辑操作，因此未实现。
+- `upload_file` 和 `get_file_url`：未作为通用 API 实现，因为 OneBot v11 可移植文件上传/下载 URL 语义依赖端点。
+- `kick_member` 和 `leave_group`：有破坏性；仅在显式 `--destructive` 参数及一次性 Matcha/OneBot 状态下运行。
+- `group.info_updated`、消息反应及消息编辑未声明，因为 OneBot v11 未提供标准对应项。
+- 本次运行中，Matcha 渲染出站 `File` 消息段时返回 `ActionFailed`，且不支持合并转发操作。
+  适配器保留转换/API 实现，因为它们是有效的 OneBot/NapCat 风格能力，但 Matcha 实时探针将其记录为跳过。
+- Matcha 为测试群返回空 `get_group_member_list`，因此此次运行中的 `get_group_member_info`、
+  禁言/解除禁言、踢出及退出仅由单元/API 形状测试覆盖。
 
-## Standalone Runtime Plugin E2E Record
+## 独立 Runtime 插件端到端测试记录
 
-Verified on May 10, 2026 with `EBAEventProbe`, SDK standalone runtime, LangBot `--standalone-runtime`, local Matcha, and group `测试群`.
+2026 年 5 月 10 日使用 `EBAEventProbe`、SDK 独立 Runtime、LangBot `--standalone-runtime`、
+本地 Matcha 及群 `测试群` 验证。
 
-Evidence:
+证据：
 
-- Plugin JSONL: `data/temp/aiocqhttp-plugin-e2e-20260510-multiformat.jsonl`
+- 插件 JSONL：`data/temp/aiocqhttp-plugin-e2e-20260510-multiformat.jsonl`
 
-Observed and verified:
+观测并验证：
 
-- A real Matcha group message reached the plugin as `MessageReceived` with `bot_uuid=eba-aiocqhttp-matcha`, `adapter_name=aiocqhttp`, common `Source`/`Plain` message components, common sender, and common group identifiers.
-- A protocol-level OneBot reverse WebSocket event reached the plugin as `MessageReceived` with a mixed common chain: `Source`, `Plain`, `At`, `Face`, `Image`, `Voice`, `File`, `Quote`, and trailing `Plain`. This proves the real adapter + LangBot + standalone runtime + plugin path for mixed inbound OneBot payloads, but it was not sent through Matcha UI.
-- SDK API calls succeeded: `get_langbot_version`, `get_bots`, `get_bot_info`, `send_message`, plugin storage, workspace storage, `list_plugins_manifest`, `list_commands`, `list_tools`, and `list_knowledge_bases`.
-- Outbound component sweep succeeded for plain text plus `At`/`Face`, `AtAll`, base64 `Image`, and quoted reply.
-- Common APIs succeeded through the plugin path: `get_message`, `get_user_info`, `get_friend_list`, `get_group_info`, `get_group_list`, `get_group_member_list`, and `get_group_member_info`.
-- Safe OneBot platform APIs succeeded through `call_platform_api`: `get_login_info`, `get_status`, `get_version_info`, `can_send_image`, and `can_send_record`.
+- 真实 Matcha 群消息作为 `MessageReceived` 到达插件，带有 `bot_uuid=eba-aiocqhttp-matcha`、
+  `adapter_name=aiocqhttp`、通用 `Source`/`Plain` 消息组件、通用发送者及通用群组标识。
+- 协议层 OneBot 反向 WebSocket 事件以 `MessageReceived` 到达插件，包含混合通用消息链：
+  `Source`、`Plain`、`At`、`Face`、`Image`、`Voice`、`File`、`Quote` 以及尾部 `Plain`。
+  这证明混合入站 OneBot 载荷经过真实适配器 + LangBot + 独立 Runtime + 插件的路径，
+  但并非由 Matcha UI 发送。
+- SDK API 调用成功：`get_langbot_version`、`get_bots`、`get_bot_info`、`send_message`、
+  插件存储、Workspace 存储、`list_plugins_manifest`、`list_commands`、`list_tools` 和 `list_knowledge_bases`。
+- 出站组件遍历成功：纯文本加 `At`/`Face`、`AtAll`、base64 `Image` 和引用回复。
+- 通用 API 经插件路径调用成功：`get_message`、`get_user_info`、`get_friend_list`、
+  `get_group_info`、`get_group_list`、`get_group_member_list` 和 `get_group_member_info`。
+- 安全 OneBot 平台 API 经 `call_platform_api` 调用成功：`get_login_info`、`get_status`、
+  `get_version_info`、`can_send_image` 和 `can_send_record`。
 
-Documented Matcha limits in this E2E run:
+本次端到端运行记录的 Matcha 限制：
 
-- Matcha UI did not provide a completed image/file upload/send path for inbound media. The rich inbound media evidence is `plugin-e2e-protocol`, not UI-level media upload evidence.
-- Outbound `File` failed in Matcha even after the adapter emitted an official `file` segment shape.
-- Outbound `Forward` failed because Matcha returned unsupported action for merged-forward.
-- `get_group_honor_info` failed because Matcha returned unsupported action.
-- Destructive/admin APIs such as mute, unmute, kick, leave, group rename, card/title/admin/whole-ban changes, and request approvals were not run without disposable fixtures.
+- Matcha UI 未提供完整的入站图片/文件上传/发送路径。
+  丰富的入站媒体证据是 `plugin-e2e-protocol`，而非 UI 层媒体上传证据。
+- 即使适配器发出官方 `file` 消息段形状，出站 `File` 在 Matcha 中仍失败。
+- 出站 `Forward` 失败，因为 Matcha 对合并转发返回不支持的操作。
+- `get_group_honor_info` 失败，因为 Matcha 返回不支持的操作。
+- 无一次性夹具时，未运行有破坏性/管理类 API，例如禁言、解除禁言、踢出、退出、群重命名、
+  群名片/头衔/管理员/全员禁言变更以及请求批准。

@@ -1,106 +1,106 @@
 ---
 title: "Zalo Bot"
-description: "Create a Zalo bot in LangBot, configure authentication and message delivery, and verify event routing."
+description: "在 LangBot 中创建 Zalo 机器人，配置授权方式、消息接收和事件路由。"
 icon: "/images/platforms/zalo.svg"
 ---
 
 <Note>
-The Zalo adapter is community maintained and is marked "Community maintained" on the adapter selection page. Report problems or send pull requests on [GitHub](https://github.com/langbot-app/LangBot/issues).
+Zalo 适配器由社区维护，在适配器选择页上标注「社区维护」。遇到问题或想参与改进，欢迎到 [GitHub](https://github.com/langbot-app/LangBot/issues) 反馈或提交 PR。
 </Note>
 
-## Create a bot
+## 创建机器人 [#create-a-bot]
 
-1. Open the LangBot WebUI and click **+** next to **Bots** in the sidebar.
-2. Enter a bot name, search for `Zalo` in the adapter list, and select **Zalo Bot**.
+1. 打开 LangBot WebUI，点击左侧 **机器人** 旁的 **＋**。
+2. 填写 **机器人名称**，在 **选择平台适配器** 中搜索 `Zalo`，选择 **Zalo 机器人**。
 
-<a href="/images/en/deploy/bots/zalo/create.png" target="_blank" rel="noopener noreferrer">![Select the Zalo Bot adapter](/images/en/deploy/bots/zalo/create.png)</a>
+<a href="/images/en/deploy/bots/zalo/create.png" target="_blank" rel="noopener noreferrer">![选择 Zalo 机器人](/images/en/deploy/bots/zalo/create.png)</a>
 
-3. Click **Submit** in the upper right to open the bot settings.
+3. 点击右上角的 **提交**，进入机器人配置页。
 
-## Configure bot credentials
+## 配置机器人凭证 [#configure-bot-credentials]
 
-Use one of the following methods under **Adapter configuration**.
+在 **适配器配置** 中选择以下任一方式完成授权。
 
-### Regular bot (Bot Token)
+### 普通机器人（Bot Token） [#regular-bot-bot-token]
 
-For an existing bot, enter its **Bot Token** directly. Zalo Official Account access tokens are unsupported.
+已有普通机器人时，直接填入 **Bot Token**。此处不支持 Zalo Official Account 的访问令牌。
 
-1. In Zalo, open **Zalo Bot Manager** and select **Tạo bot** (Create bot) from the chat menu to open **Zalo Bot Creator**.
-2. Enter a name starting with `Bot`, complete the required fields, and select **Tạo Bot**. See the [Zalo bot creation guide](https://docs.zaloplatforms.com/docs/BOT/create_bot).
-3. Copy the **Bot Token** from the message sent to the Zalo account. Paste it into **Adapter configuration → Bot Token** in LangBot.
+1. 在 Zalo 中搜索并打开 **Zalo Bot Manager**，点击会话菜单中的 **Tạo bot**（创建机器人），进入 **Zalo Bot Creator**。
+2. 填写以 `Bot` 开头的机器人名称及其他必填信息，点击 **Tạo Bot**。详见 [Zalo 创建机器人指南](https://docs.zaloplatforms.com/docs/BOT/create_bot)。
+3. 在 Zalo 中打开创建成功的通知，复制 **Bot Token**，粘贴到 LangBot 的 **适配器配置 → 机器人令牌**。
 
-![Bot Token field for regular bots and QR authorization for private bots](/images/en/deploy/bots/zalo/connect.png)
+![普通机器人的令牌输入框和私人机器人的扫码入口](/images/en/deploy/bots/zalo/connect.png)
 
-#### Group access
+#### 群聊权限 [#group-access]
 
-Group access is in [limited testing](https://docs.zaloplatforms.com/docs/BOT/best-practices/build-bot-interaction-with-group). The [Basic plan](https://bot.zaloplatforms.com/) lists a limit of three group chats. The bot profile must show **Mời Bot vào nhóm** (Invite bot to group), and the **group owner** must approve the invitation.
+Zalo [群聊功能](https://docs.zaloplatforms.com/docs/BOT/best-practices/build-bot-interaction-with-group)处于内测阶段，[Basic 套餐](https://bot.zaloplatforms.com/)限 3 个群聊。机器人详情页需提供 **Mời Bot vào nhóm**（邀请机器人入群）入口，入群申请须由**群主**确认。
 
-### Private bot (QR code)
+### 私人机器人（扫码授权） [#private-bot-qr-code]
 
-A private bot accepts direct messages only from the account that scans the code. It cannot join groups.
+私人机器人仅支持与扫码账号私聊，无法加入群聊。
 
-1. Click **Start** next to **Connect a private Zalo bot**.
+1. 点击 **一键扫码连接私人机器人** 右侧的 **开始**。
 
-![Private bot authorization dialog](/images/en/deploy/bots/zalo/scan.png)
+![Zalo 扫码授权窗口](/images/en/deploy/bots/zalo/scan.png)
 
-2. Scan the QR code in the Zalo mobile app and approve the request. The code expires after five minutes. Click the refresh icon to generate a new code.
-3. Return to LangBot and verify that **Bot Token** is populated.
+2. 使用手机端 Zalo 扫描二维码并确认授权。二维码有效期为 5 分钟，过期后点击刷新按钮重新获取。
+3. 返回 LangBot，确认 **机器人令牌** 已自动填入。
 
-## Configure message delivery
+## 配置接入方式 [#configure-message-delivery]
 
-- For self-hosted deployments, select **Persistent connection** under **Adapter configuration → Connection method**. LangBot uses long polling without a public callback URL. Run only one polling instance per token.
-- For LangBot Cloud, keep the default settings. LangBot automatically registers a webhook when an HTTPS callback prefix is configured. Otherwise, it uses long polling.
+- 自托管部署时，在 **适配器配置 → 接入方式** 中选择 **长连接**。LangBot 通过长轮询接收消息，无需公网回调地址。同一令牌仅允许一个实例轮询。
+- 使用 LangBot Cloud 时，保留默认设置。已配置 HTTPS 回调前缀的实例会自动注册 Webhook，其余实例使用长轮询。
 
-## Configure event routing
+## 配置事件路由 [#configure-event-routing]
 
-1. Open **Event Routing → Routes** and expand a **Message received** (`message.received`) rule.
-2. Under **Conditions**, select direct or group messages. To restrict a group rule to mentions, require a mention of the bot.
-3. Under **Send to**, select the target processor. For a Chat, configure its [model](/en/usage/models/readme) first.
+1. 进入 **事件路由 → 路由规则**，展开 **收到消息**（`message.received`）规则。
+2. 在 **触发条件** 中将会话类型设为 **私聊** 或 **群聊**。如需仅响应群内的 @ 消息，将 **是否 @ 本机器人** 设为 **是**。
+3. 在 **交给** 中选择目标处理器。使用聊天处理消息时，需先为该聊天配置[模型](/en/usage/models/readme)。
 
-<a href="/images/en/deploy/bots/zalo/rules.png" target="_blank" rel="noopener noreferrer">![Routes for direct messages and group mentions](/images/en/deploy/bots/zalo/rules.png)</a>
+<a href="/images/en/deploy/bots/zalo/rules.png" target="_blank" rel="noopener noreferrer">![私聊和群聊的路由规则](/images/en/deploy/bots/zalo/rules.png)</a>
 
-4. Click **Check route**, select **Message received**, and click **View match**.
-5. Verify that the result shows **Route matched** and check the **Target processor**.
+4. 点击 **检查路由**，选择 **收到消息**，点击 **查看匹配结果**。
+5. 确认页面显示 **已命中路由**，并核对 **目标处理器**。
 
-![Route match and target processor](/images/en/deploy/bots/zalo/check.png)
+![事件路由匹配结果](/images/en/deploy/bots/zalo/check.png)
 
-The route check uses sample data. It requires no Zalo account and sends no messages to Zalo.
+路由检查使用示例数据，无需 Zalo 账号，不会向 Zalo 发送消息。
 
-## Enable and verify the bot
+## 启用并验证 [#enable-and-verify-the-bot]
 
-1. Click **Save and enable** in the upper right.
+1. 点击右上角的 **保存并启用**。
 
-![Save and enable the bot](/images/en/deploy/bots/zalo/save.png)
+![保存并启用机器人](/images/en/deploy/bots/zalo/save.png)
 
-2. Send the bot a direct message in Zalo and verify that it replies.
-3. If the bot does not reply, check the connection in the bot logs and review **Event Routing → Match records**.
+2. 在 Zalo 中向机器人发送私聊消息，确认收到回复。
+3. 未收到回复时，在 **日志** 中检查连接状态，在 **事件路由 → 匹配记录** 中核对消息的处理结果。
 
-### Add a regular bot to a group
+### 将普通机器人加入群聊 [#add-a-regular-bot-to-a-group]
 
-1. Open **Zalo Bot Creator** and select the regular bot connected to LangBot.
-2. Under **Mời Bot vào nhóm** (Invite bot to group), share the invitation link in the target group. If this option is missing, the invitation flow is unavailable for this bot.
-3. The **group owner** opens the link in the group and selects **Xác nhận** (Confirm) in the **Thêm Bot vào Nhóm** (Add bot to group) dialog.
-4. After the bot joins, type `@`, select the bot from the list, send a message, and verify that the bot replies.
+1. 打开 **Zalo Bot Creator**，选择已接入 LangBot 的普通机器人。
+2. 在 **Mời Bot vào nhóm**（邀请机器人入群）中点击分享，将邀请链接发送至目标群聊。若无此入口，当前机器人无法通过该方式入群。
+3. 由**群主**在群内打开邀请链接，在 **Thêm Bot vào Nhóm**（添加机器人到群聊）弹窗中点击 **Xác nhận**（确认）。
+4. 收到入群通知后，在群内输入 `@`，从列表中选择机器人，发送消息并确认收到回复。
 
-Zalo delivers mentions and direct replies to the bot’s messages. If the LangBot route requires a mention, include the mention even when replying directly.
+群成员 @ 机器人或直接回复机器人的消息时，Zalo 会将消息推送给机器人。若 LangBot 路由要求 **是否 @ 本机器人** 为 **是**，引用回复时也需 @ 机器人。
 
-## Configure a webhook (optional)
+## 配置 Webhook（可选） [#configure-a-webhook-optional]
 
-1. Set up a [reverse proxy and HTTPS](/en/workshop/production/proxy-and-ssl). Forward `POST /bots/<bot_uuid>` to the LangBot API and preserve the `X-Bot-Api-Secret-Token` header and JSON body.
-2. In the `api` section of [`data/config.yaml`](/en/deploy/settings), set `webhook_prefix` to the public HTTPS URL without `/bots/<bot_uuid>`.
+1. 配置[反向代理和 HTTPS](/en/workshop/production/proxy-and-ssl)，将 `POST /bots/<bot_uuid>` 转发至 LangBot API，保留 `X-Bot-Api-Secret-Token` 请求头和 JSON 请求体。
+2. 在 [`data/config.yaml`](/en/deploy/settings) 的 `api` 节点下，将 `webhook_prefix` 设置为公网 HTTPS 地址，不含 `/bots/<bot_uuid>`。
 
 ```yaml
 api:
   webhook_prefix: "https://bot.example.com"
 ```
 
-3. Restart LangBot and select **Webhook** under **Connection method**.
-4. Verify that **Webhook URL** uses the configured public domain.
+3. 重启 LangBot，在 **接入方式** 中选择 **Webhook**。
+4. 确认 **Webhook 回调地址** 使用已配置的公网域名。
 
-![Webhook connection method and callback URL](/images/en/deploy/bots/zalo/callback.png)
+![Webhook 接入方式和回调地址](/images/en/deploy/bots/zalo/callback.png)
 
-5. Click **Save and enable**. LangBot registers the callback URL and a secret with Zalo.
+5. 点击 **保存并启用**。LangBot 自动向 Zalo 注册回调地址和密钥。
 
 <Note>
-A token cannot use long polling and a webhook simultaneously. Remove the existing webhook from the previous service before migrating.
+同一令牌不能同时使用 Webhook 和长轮询。迁移实例前，先在原服务解除 Webhook 绑定。
 </Note>

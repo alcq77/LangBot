@@ -1,47 +1,47 @@
 ---
-title: "Development Configuration"
+title: "开发配置"
 ---
 
-LangBot is divided into frontend and backend. The frontend is developed using Vite + React Router + shadcn, and the backend is developed using Quart (an asynchronous version of Flask).
+LangBot 分为前端和后端，前端使用 Vite + React Router + shadcn 开发，后端通过 Quart（Flask 的异步版本）开发。
 
-## Backend
+## 后端 [#backend]
 
-The code is located in the `pkg` directory and is started by the `main.py` file in the root directory.
+代码位于 `pkg` 目录下，由根目录的 `main.py` 文件引导启动。\
 
-Install dependencies, we use uv to manage dependencies.
+安装依赖，我们使用 uv 管理依赖。
 
 ```bash
 pip install uv
 uv sync --dev
 ```
 
-Start the backend
+启动后端
 
 ```bash
 uv run main.py
 ```
 
-At this point, the configuration file will be automatically generated in the `data/config.yaml` file.
+此时配置文件会自动生成到 `data/config.yaml` 文件中。
 
-## Frontend
+## 前端 [#frontend]
 
-The code is located in the `web` directory and requires Node.js and [pnpm](https://pnpm.io/installation).
+代码位于 `web` 目录下，需要安装 Node.js，[pnpm](https://pnpm.io/installation)。
 
-Copy `.env.example` to `.env` and fill in the values.
+将 `.env.example` 复制到 `.env` 并填写配置值。
 
-- Usage in Linux and other environments
+- linux环境使用
 
 ```bash
 cp .env.example .env
 ```
 
--  Usage in Windows environments
+- windows环境使用
 
 ```bash
 copy .env.example .env
 ```
 
-Install dependencies and start the frontend
+安装依赖并启动前端
 
 ```bash
 pnpm install
@@ -52,51 +52,51 @@ npm install
 npm run dev
 ```
 
-Then according to the output information, visit `http://127.0.0.1:3000` to view the standalone frontend page.
+然后根据输出信息，访问`http://127.0.0.1:3000`查看独立启动的前端页面。
 
-<Info title="When using `pnpm dev` to start locally, the environment variable `VITE_API_BASE_URL` will be automatically used by the frontend to ensure that the frontend can access the `5300` port of the locally running backend.">
+<Info title="本地使用`pnpm dev`启动时，环境变量`VITE_API_BASE_URL`，该变量会自动被前端使用，以确保前端可以访问到本地启动的后端的`5300`端口。">
 
-In production environments, the frontend will be precompiled into static files and provided by the backend, and the frontend will automatically access the backend address on the same domain.
+生产环境中，前端会被预编译成静态文件，由后端提供服务，前端会自动访问同域的后端地址。
 </Info>
 
-## Code Formatting
+## 代码格式化 [#code-formatting]
 
-The repository contains lint and format check workflows, and your code will be automatically checked when you push it. Please configure pre-commit to check your code locally before submitting.
+仓库中包含 lint 和 format 检查工作流，您推送代码后将被自动检查。请配置 pre-commit 来在提交时在本地提前检查代码。
 
 ```bash
 uv run pre-commit install
 ```
 
-## API Documentation
+## API 文档 [#api-documentation]
 
-We will write API documentation in APIFox before developing each interface. Please refer to [API Documentation(Chinese)](https://ok52vhsenr.apifox.cn/).
+我们在开发每个接口之前都会先在 APIFox 中编写接口文档，请查看 [API 文档（中文）](https://ok52vhsenr.apifox.cn/)。
 
-## Database Migrations
+## 数据库迁移 [#database-migrations]
 
-LangBot uses [Alembic](https://alembic.sqlalchemy.org/) to manage database migrations, supporting both SQLite and PostgreSQL seamlessly without database-specific branching.
+LangBot 使用 [Alembic](https://alembic.sqlalchemy.org/) 管理数据库迁移，同时支持 SQLite 和 PostgreSQL，无需针对不同数据库编写不同的迁移代码。
 
-### Migration File Location
+### 迁移文件位置 [#migration-file-location]
 
 ```
 src/langbot/pkg/persistence/alembic/versions/
 ```
 
-### Creating a New Migration
+### 创建新迁移 [#creating-a-new-migration]
 
-The recommended way is to use **autogenerate**, which compares ORM models against the database schema and generates a migration script:
+推荐使用 **autogenerate** 自动生成迁移脚本，它会对比 ORM 模型和数据库 schema 的差异：
 
 ```bash
 # Run from the project root (requires data/config.yaml)
 uv run python -m langbot.pkg.persistence.alembic_runner autogenerate "describe your changes"
 ```
 
-The generated file will appear in `src/langbot/pkg/persistence/alembic/versions/`. Review and edit the generated script to confirm the changes are correct before committing.
+生成的文件会出现在 `src/langbot/pkg/persistence/alembic/versions/` 目录下，请检查并编辑生成的脚本，确认变更无误后提交。
 
 <Info>
-Autogenerate can automatically detect column additions/removals, table changes, type changes, etc. However, for **data migrations** (e.g., modifying JSON field content), you need to manually add code to the generated script.
+autogenerate 能自动检测列的增删、表的增删、类型变更等。但对于**数据迁移**（如修改 JSON 字段的内容），需要手动在生成的脚本中添加代码。
 </Info>
 
-You can also create migration files manually, following the naming convention `NNNN_description.py`:
+也可以手动创建迁移文件，遵循命名规范 `NNNN_description.py`：
 
 ```python
 """Describe your migration
@@ -123,10 +123,10 @@ def downgrade() -> None:
     op.drop_column('bots', 'description')
 ```
 
-### Migration Patterns
+### 迁移模式 [#migration-patterns]
 
 <AccordionGroup>
-<Accordion title="Schema Changes (add/drop columns, create tables)">
+<Accordion title="Schema 变更（增/删列、建表）">
 ```python
 def upgrade() -> None:
     # Add a column
@@ -141,11 +141,11 @@ def upgrade() -> None:
 ```
 
 <Info>
-`env.py` sets `render_as_batch=True`, which makes Alembic automatically handle SQLite's ALTER TABLE limitations (via temporary table rebuild). No need to branch on database type.
+`env.py` 中设置了 `render_as_batch=True`，Alembic 会自动处理 SQLite 的 ALTER TABLE 限制（通过临时表重建），无需手动区分数据库类型。
 </Info>
 </Accordion>
 
-<Accordion title="Data Migrations (read and modify data)">
+<Accordion title="数据迁移（读取并修改数据）">
 ```python
 import json
 
@@ -163,18 +163,18 @@ def upgrade() -> None:
 </Accordion>
 </AccordionGroup>
 
-### How It Works
+### 运行机制 [#how-it-works]
 
-Migrations run automatically when LangBot starts — no manual commands needed:
+迁移在 LangBot 启动时自动执行，无需手动运行命令：
 
-1. On first startup, the baseline version is automatically stamped (marking the existing database)
-2. On subsequent startups, all pending migrations are applied (`alembic upgrade head`)
+1. 首次启动时，自动 stamp 基线版本（标记现有数据库）
+2. 之后每次启动，自动执行所有未应用的迁移（`alembic upgrade head`）
 
-### CI Testing
+### CI 测试 [#ci-testing]
 
-The repository includes a `test-migrations.yml` workflow that automatically tests migration scripts on both SQLite and PostgreSQL when `persistence/` related files change.
+仓库中包含 `test-migrations.yml` 工作流，当 `persistence/` 相关文件变更时会自动在 SQLite 和 PostgreSQL 上测试迁移脚本。
 
-### CLI Tool
+### CLI 工具 [#cli-tool]
 
 ```bash
 # Autogenerate migration (compare ORM models against DB)
