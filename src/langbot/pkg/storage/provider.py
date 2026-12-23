@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import abc
+from typing import TYPE_CHECKING
 
-from ..core import app
+if TYPE_CHECKING:
+    from ..core import app
 
 
 HARD_MAX_STORAGE_OBJECT_BYTES = 64 * 1024 * 1024

@@ -21,6 +21,9 @@ Artifact 引用标识 Workspace 中归账号所有的文件，以及归运行所
 
 HTTP 和 MCP 执行相同 ApplicationAPI 操作及 Artifact 服务。HTTP 下载采用附件 disposition、`nosniff`、`private, no-store` 及摘要 ETag。原始下载返回完整有界对象：对象超过 `max_bytes` 时拒绝。结构化内容读取支持下文所述的文本及 PDF 范围。上传和来源读取限制为 10 MiB。字段验证诊断保留技术措辞；所属业务错误使用 Workspace 消息语言。
 
+对于使用 SQLite 数据库作为后端的上传，Quart 仍按原方式处理 multipart 请求体。
+Core 以 256 KiB 为块读取已完成的文件暂存流，在取得写入权限之前测量大小并计算 SHA-256。超过 2 MiB 的上传须等待本地写入槽位。Workspace 事务预留一个新的 BLOB，由 SQLite 工作线程从已回绕至起点的暂存流填充该 BLOB，再插入 Artifact 元数据。取消操作时先等待工作线程完成，再回滚事务。其他后端及不支持增量 BLOB 的 SQLite 构建版本继续沿用现有字节式路径。
+
 MCP 工具为 `create_artifact`、`get_artifact`、`read_artifact`、`read_artifact_content`、`retain_artifact`、`release_artifact` 和 `delete_artifact`。创建接受严格 base64，并在解码之前限制编码长度；原始读取返回 base64 及元数据。固定版本的 Skill 资源使用下文所述的来源边界。
 
 现有文件上传及 Runner `file_id` API 保留其契约。不接受现有存储键或运行句柄作为 Artifact ID。独立 `lbctl` 客户端可继续使用现有路由；此阶段没有 Artifact 命令。
@@ -143,6 +146,8 @@ KnowledgeEngine 旧版 `get_knowledge_file_stream(storage_path)` 仅对当前已
 Token 不是文件系统路径或独立权限。
 删除文件/知识库仅释放其持有者。
 现有上传及文件 ID 保持兼容；被拒绝的 Artifact 读取不得回退至无作用域的旧版存储访问。
+
+选择外部解析器时，如果 LangRAG Artifact 的大小至少为 512 KiB 或大小未知，Core 先领取该文件，再等待以 Workspace 和知识库为键的本地槽位。等待发生在原件读取之前、数据库事务之外。这限制了 LangRAG 串行摄取期间同时保留的大型解析输入及结果数量。在同一 Core 进程内，知识库重新加载时共享该槽位。旧版上传键、较小文件及其他引擎绕过此队列。
 
 LangRAG 对每次新增上传检查知识库的 `retain_originals` 设置，
 包括旧向量知识库、Artifact 导入及单独 ZIP 成员。
