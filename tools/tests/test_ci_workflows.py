@@ -113,6 +113,52 @@ class CoverageWorkflowTests(unittest.TestCase):
             self.assertFalse(normal['api-contracts'])
             self.assertTrue(normal['e2e'])
 
+    def test_postgres_backup_clients_use_service_binary_and_preserve_archive_bytes(self):
+        command = next(
+            step['run']
+            for step in JOBS['postgres-contracts']['steps']
+            if step.get('name') == 'Prepare matching PostgreSQL backup clients from the service container'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            docker = path / 'docker'
+            docker.write_text(
+                '#!/usr/bin/env python3\n'
+                'import sys, os\n'
+                'args = sys.argv[1:]\n'
+                'command = args[-2] if args[-1] == "--version" else args[3]\n'
+                'if args[-1] == "--version":\n'
+                ' print(command + " (PostgreSQL) 16.0")\n'
+                'else:\n'
+                ' assert args[:3] == ["exec", "-i", os.environ["LANGBOT_TEST_PG_CONTAINER"]]\n'
+                ' assert "--file" not in args and "--dbname" in args\n'
+                ' if command == "pg_dump": sys.stdout.buffer.write(b"PGDMP\\x00\\xff")\n'
+                ' elif command == "pg_restore": assert sys.stdin.buffer.read() == b"PGDMP\\x00\\xff"\n'
+                ' else: raise AssertionError(command)\n'
+            )
+            docker.chmod(0o700)
+            env = {
+                **os.environ,
+                'PATH': str(path) + os.pathsep + os.environ['PATH'],
+                'PG_TEST_CONTAINER': 'a' * 64,
+                'RUNNER_TEMP': directory,
+                'GITHUB_ENV': str(path / 'env'),
+            }
+            subprocess.run(['bash', '-eo', 'pipefail', '-c', command], env=env, check=True)
+            env.update(dict(line.split('=', 1) for line in (path / 'env').read_text().splitlines()))
+            archive = path / 'sample archive.dump'
+            subprocess.run(
+                [env['LANGBOT_TEST_PG_DUMP'], '--dbname', 'synthetic', '--format=custom', '--file', str(archive)],
+                env=env,
+                check=True,
+            )
+            self.assertEqual(archive.read_bytes(), b'PGDMP\x00\xff')
+            subprocess.run(
+                [env['LANGBOT_TEST_PG_RESTORE'], '--dbname', 'synthetic', '--exit-on-error', str(archive)],
+                env=env,
+                check=True,
+            )
+
     def test_each_python_version_runs_tests_once_with_coverage_only_on_full_primary(self):
         command = next(step['run'] for step in JOBS['test']['steps'] if step.get('name') == 'Run unit + smoke tests')
         cases = [

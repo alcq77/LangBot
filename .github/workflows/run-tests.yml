@@ -448,16 +448,53 @@ jobs:
             -q --tb=short -rs --junitxml=durable-queue-postgres.xml
           python tools/verify_junit.py durable-queue-postgres.xml
 
-      - name: Install matching PostgreSQL backup clients
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client-16
-          test -x /usr/lib/postgresql/16/bin/pg_dump
-          test -x /usr/lib/postgresql/16/bin/pg_restore
-      - name: Run required PostgreSQL contracts
+      - name: Prepare matching PostgreSQL backup clients from the service container
         env:
-          LANGBOT_TEST_PG_DUMP: /usr/lib/postgresql/16/bin/pg_dump
-          LANGBOT_TEST_PG_RESTORE: /usr/lib/postgresql/16/bin/pg_restore
+          PG_TEST_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          [[ "$PG_TEST_CONTAINER" =~ ^[0-9a-f]{64}$ ]]
+          docker exec "$PG_TEST_CONTAINER" pg_dump --version
+          docker exec "$PG_TEST_CONTAINER" pg_restore --version
+          clients="$RUNNER_TEMP/langbot-pg-clients"
+          mkdir -p "$clients"
+          # The fixture uses a host-side temporary archive. Transfer only its
+          # binary data through stdin/stdout, never mount the runner workspace.
+          cat > "$clients/pg_dump" <<'DUMP'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          args=()
+          output=''
+          while (( $# )); do
+            if [[ "$1" == '--file' ]]; then
+              [[ $# -ge 2 && -z "$output" ]]
+              output="$2"
+              shift 2
+            else
+              args+=("$1")
+              shift
+            fi
+          done
+          [[ -n "$output" ]]
+          exec docker exec -i "$LANGBOT_TEST_PG_CONTAINER" pg_dump "${args[@]}" > "$output"
+          DUMP
+          cat > "$clients/pg_restore" <<'RESTORE'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          [[ $# -gt 1 ]]
+          args=("$@")
+          archive="${args[-1]}"
+          unset 'args[-1]'
+          [[ -f "$archive" ]]
+          exec docker exec -i "$LANGBOT_TEST_PG_CONTAINER" pg_restore "${args[@]}" < "$archive"
+          RESTORE
+          chmod +x "$clients/pg_dump" "$clients/pg_restore"
+          {
+            echo "LANGBOT_TEST_PG_CONTAINER=$PG_TEST_CONTAINER"
+            echo "LANGBOT_TEST_PG_DUMP=$clients/pg_dump"
+            echo "LANGBOT_TEST_PG_RESTORE=$clients/pg_restore"
+          } >> "$GITHUB_ENV"
+      - name: Run required PostgreSQL contracts
         run: |
           uv run --no-sync pytest --required-suite postgres \
             -q --tb=short -rs --durations=10 --junitxml=postgres-contract-results.xml
