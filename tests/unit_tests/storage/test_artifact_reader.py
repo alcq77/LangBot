@@ -5,6 +5,7 @@ import base64
 import io
 import json
 from itertools import pairwise
+from types import SimpleNamespace
 
 from PIL import Image, ImageChops
 import pytest
@@ -104,6 +105,18 @@ async def test_large_text_read_keeps_event_loop_responsive():
     result = _text(elements)
     assert result['text'] == content[:8192].decode()
     assert result['total_chars'] == len(content)
+
+
+async def test_text_scans_cooperatively_yield_between_bounded_windows(monkeypatch):
+    from langbot.pkg.storage import artifact_reader
+
+    yields = []
+    monkeypatch.setattr(artifact_reader, 'time', SimpleNamespace(sleep=yields.append))
+    content = b'a' * (artifact_reader._SCAN_WINDOW * 3 + 1)
+    result = _text(await read_artifact_content(content, _META, offset=len(content) - 1))
+    assert result['text'] == 'a'
+    assert result['total_chars'] == len(content)
+    assert yields == [0, 0, 0]
 
 
 async def test_media_fixtures_have_stable_bytes_without_markers_in_metadata():

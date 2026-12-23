@@ -7,6 +7,7 @@ import base64
 import io
 import json
 import re
+import time
 
 from ..i18n import t
 from .artifacts import ArtifactError, MAX_ARTIFACT_BYTES
@@ -213,8 +214,13 @@ def _read_content(content, metadata, mode, offset, max_chars, page_start, page_e
         text = content.decode('utf-8')
     except UnicodeDecodeError as exc:
         raise _unsupported('This file type cannot be read by the model. Download the original file instead.') from exc
-    # Bound each regex search so the worker can release the GIL between windows.
+    # Regex scanning and UTF-8 decode run on a worker, but repeated regex
+    # windows may still retain the interpreter lock over several scheduler ticks.
+    # Cooperatively yield between bounded searches so unrelated async requests
+    # can run even on older CPython versions and contended hosts.
     for start in range(0, len(text), _SCAN_WINDOW):
         if _CONTROL_CHAR.search(text, start, start + _SCAN_WINDOW):
             raise _unsupported('This file type cannot be read by the model. Download the original file instead.')
+        if start + _SCAN_WINDOW < len(text):
+            time.sleep(0)
     return _text_result(metadata, 'text', **_slice(text, offset, max_chars))

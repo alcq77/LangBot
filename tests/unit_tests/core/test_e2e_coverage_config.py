@@ -16,6 +16,7 @@ def test_e2e_coverage_environment_uses_generated_config(tmp_path):
     # Pair it with cleanup, without signalling any real operating-system PID.
     with (
         patch('subprocess.Popen', return_value=process) as popen,
+        patch('tests.e2e.utils.kafka.prepare_test_kafka') as prepare_kafka,
         patch('httpx.get') as get,
         patch('os.getpgid', return_value=1),
         patch('os.killpg'),
@@ -23,6 +24,8 @@ def test_e2e_coverage_environment_uses_generated_config(tmp_path):
         get.return_value.status_code = 200
         try:
             assert manager.start()
+            prepare_kafka.assert_called_once()
+            assert prepare_kafka.call_args.args[1] == tmp_path
             config = Path(popen.call_args.kwargs['env']['COVERAGE_PROCESS_START'])
             assert config.is_file()
             assert f'--rcfile={config}' in popen.call_args.args[0]
